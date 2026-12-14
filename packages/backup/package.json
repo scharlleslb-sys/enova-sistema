@@ -1,0 +1,17 @@
+{
+  "name": "@enova/backup",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "scripts": { "typecheck": "tsc -p tsconfig.json" },
+  "dependencies": {
+    "@enova/contracts": "workspace:*",
+    "@enova/data": "workspace:*",
+    "better-sqlite3": "^13.2.0",
+    "yauzl": "^3.4.0",
+    "yazl": "^3.3.1"
+  },
+  "devDependencies": { "@types/better-sqlite3": "^9.6.0", "@types/yauzl": "^3.4.0", "@types/yazl": "^3.3.1" }
+}

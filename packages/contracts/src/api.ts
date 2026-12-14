@@ -1,0 +1,207 @@
+import { z } from 'zod';
+import { ALL_PERMISSIONS, type Permission, type Role } from './permissions';
+
+/*
+ * Contratos das operações do ENOVA.
+ * Hoje são transportados pelo IPC do Electron; no futuro, as mesmas operações
+ * serão expostas por HTTP sem mudança nas regras de negócio.
+ */
+
+const trimmed = (min: number, max: number, msg: string) => z.string().trim().min(min, msg).max(max);
+
+export const usernameSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .min(3, 'O usuário deve ter pelo menos 3 caracteres.')
+  .max(40)
+  .regex(/^[a-z0-9._-]+$/, 'Use apenas letras sem acento, números, ponto, hífen ou sublinhado.');
+
+export const passwordSchema = z
+  .string()
+  .min(8, 'A senha deve ter pelo menos 8 caracteres.')
+  .max(128)
+  .refine((v) => /[A-Za-z]/.test(v) && /\d/.test(v), 'A senha deve conter letras e números.');
+
+const emailSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .email('E-mail inválido.')
+  .max(120)
+  .optional()
+  .nullable()
+  .or(z.literal('').transform(() => null));
+
+const permissionSchema = z.enum(ALL_PERMISSIONS as [Permission, ...Permission[]]);
+const roleSchema = z.enum(['admin', 'funcionario']);
+const idSchema = z.string().uuid();
+
+export const schemas = {
+  'system.status': z.object({}).optional(),
+  'system.setupAdmin': z.object({
+    name: trimmed(2, 120, 'Informe o nome.'),
+    username: usernameSchema,
+    email: emailSchema,
+    password: passwordSchema,
+  }),
+  'auth.login': z.object({
+    login: trimmed(1, 120, 'Informe o usuário ou e-mail.'),
+    password: z.string().min(1, 'Informe a senha.').max(128),
+    keepConnected: z.boolean().default(false),
+  }),
+  'auth.logout': z.object({}).optional(),
+  'auth.lock': z.object({}).optional(),
+  'auth.unlock': z.object({ password: z.string().min(1, 'Informe a senha.').max(128) }),
+  'auth.me': z.object({}).optional(),
+  'auth.changePassword': z.object({ currentPassword: z.string().min(1).max(128), newPassword: passwordSchema }),
+  'users.list': z.object({ includeBlocked: z.boolean().default(true) }).optional(),
+  'users.get': z.object({ id: idSchema }),
+  'users.create': z.object({
+    name: trimmed(2, 120, 'Informe o nome.'),
+    username: usernameSchema,
+    email: emailSchema,
+    role: roleSchema,
+    password: passwordSchema,
+    permissions: z.array(permissionSchema).default([]),
+  }),
+  'users.update': z.object({
+    id: idSchema,
+    name: trimmed(2, 120, 'Informe o nome.'),
+    username: usernameSchema,
+    email: emailSchema,
+    role: roleSchema,
+  }),
+  'users.setPermissions': z.object({ id: idSchema, permissions: z.array(permissionSchema) }),
+  'users.setBlocked': z.object({ id: idSchema, blocked: z.boolean(), reason: z.string().trim().max(300).optional() }),
+  'users.resetPassword': z.object({ id: idSchema, newPassword: passwordSchema }),
+  'audit.list': z
+    .object({
+      limit: z.number().int().min(1).max(500).default(100),
+      offset: z.number().int().min(0).default(0),
+      userId: idSchema.optional(),
+      action: z.string().max(80).optional(),
+    })
+    .optional(),
+  'settings.getSecurity': z.object({}).optional(),
+  'settings.updateSecurity': z.object({
+    maxLoginAttempts: z.number().int().min(3).max(20),
+    lockoutMinutes: z.number().int().min(1).max(1440),
+    idleLockMinutes: z.number().int().min(0).max(480),
+  }),
+  'backup.create': z.object({ destinationDir: z.string().min(1).optional(), note: z.string().max(200).optional() }).optional(),
+  'backup.list': z.object({}).optional(),
+  'backup.inspect': z.object({ filePath: z.string().min(1) }),
+  'backup.restore': z.object({ filePath: z.string().min(1), confirm: z.literal(true) }),
+} as const;
+
+export type OperationName = keyof typeof schemas;
+export type OperationInput<N extends OperationName> = z.input<(typeof schemas)[N]>;
+export type ParsedInput<N extends OperationName> = z.output<(typeof schemas)[N]>;
+
+// ---------- Tipos de saída ----------
+
+export interface UserDTO {
+  id: string;
+  name: string;
+  username: string;
+  email: string | null;
+  role: Role;
+  permissions: Permission[];
+  blocked: boolean;
+  blockedReason: string | null;
+  mustChangePassword: boolean;
+  lastLoginAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SessionDTO {
+  user: UserDTO;
+  expiresAt: string;
+  locked: boolean;
+  /** Permissões efetivas (administrador = todas). */
+  permissions: Permission[];
+}
+
+export interface SystemStatusDTO {
+  needsSetup: boolean;
+  appVersion: string;
+  schemaVersion: string;
+  dataDir: string;
+  deviceId: string;
+}
+
+export interface AuditEntryDTO {
+  id: string;
+  at: string;
+  userId: string | null;
+  userName: string | null;
+  action: string;
+  entity: string | null;
+  entityId: string | null;
+  summary: string;
+}
+
+export interface SecuritySettingsDTO {
+  maxLoginAttempts: number;
+  lockoutMinutes: number;
+  idleLockMinutes: number;
+}
+
+export interface BackupManifest {
+  format: 'enova-backup';
+  formatVersion: 1;
+  createdAt: string;
+  createdBy: string | null;
+  appVersion: string;
+  schemaVersion: string;
+  deviceId: string;
+  note: string | null;
+  tableCounts: Record<string, number>;
+  files: { path: string; size: number; sha256: string }[];
+}
+
+export interface BackupInfoDTO {
+  id: string;
+  filePath: string;
+  createdAt: string;
+  sizeBytes: number;
+  kind: 'manual' | 'automatico' | 'pre_migracao' | 'pre_restauracao';
+  verified: boolean;
+  note: string | null;
+}
+
+export interface BackupInspectDTO {
+  filePath: string;
+  valid: boolean;
+  problems: string[];
+  manifest: BackupManifest | null;
+}
+
+export interface OperationOutputs {
+  'system.status': SystemStatusDTO;
+  'system.setupAdmin': SessionDTO;
+  'auth.login': SessionDTO;
+  'auth.logout': { ok: true };
+  'auth.lock': { ok: true };
+  'auth.unlock': SessionDTO;
+  'auth.me': SessionDTO | null;
+  'auth.changePassword': { ok: true };
+  'users.list': UserDTO[];
+  'users.get': UserDTO;
+  'users.create': UserDTO;
+  'users.update': UserDTO;
+  'users.setPermissions': UserDTO;
+  'users.setBlocked': UserDTO;
+  'users.resetPassword': UserDTO;
+  'audit.list': { items: AuditEntryDTO[]; total: number };
+  'settings.getSecurity': SecuritySettingsDTO;
+  'settings.updateSecurity': SecuritySettingsDTO;
+  'backup.create': BackupInfoDTO;
+  'backup.list': BackupInfoDTO[];
+  'backup.inspect': BackupInspectDTO;
+  'backup.restore': { ok: true; restartRequired: true };
+}
+
+export type OperationOutput<N extends OperationName> = OperationOutputs[N];
