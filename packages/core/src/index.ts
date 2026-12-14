@@ -8,3 +8,6 @@ export * from './audit';
 export * from './settings';
 export * from './users';
 export * from './auth';
+export * from './company';
+export * from './documents';
+export * from './dashboard';

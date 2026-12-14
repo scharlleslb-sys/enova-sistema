@@ -143,3 +143,72 @@ export const backupsHistory = sqliteTable(
   },
   (t) => [index('backups_created_idx').on(t.createdAt)],
 );
+
+/** Dados da Empresa (uma linha ativa). Alterações não mudam documentos já emitidos. */
+export const companyProfile = sqliteTable('company_profile', {
+  ...common(),
+  legalName: text('legal_name').notNull(),
+  tradeName: text('trade_name'),
+  document: text('document'),
+  stateRegistration: text('state_registration'),
+  municipalRegistration: text('municipal_registration'),
+  phone: text('phone'),
+  whatsapp: text('whatsapp'),
+  email: text('email'),
+  website: text('website'),
+  cep: text('cep'),
+  street: text('street'),
+  number: text('number'),
+  complement: text('complement'),
+  district: text('district'),
+  city: text('city'),
+  state: text('state'),
+  country: text('country').notNull().default('Brasil'),
+  businessHours: text('business_hours'),
+  serviceDays: text('service_days'),
+  defaultWarrantyDays: integer('default_warranty_days'),
+  commercialNotes: text('commercial_notes'),
+  documentMessage: text('document_message'),
+  additionalInfo: text('additional_info'),
+  brandColor: text('brand_color'),
+  documentPreferencesJson: text('document_preferences_json').notNull(),
+});
+
+/** Imagens da empresa. Substituir cria um registro novo; o anterior fica inativo (histórico). */
+export const companyAssets = sqliteTable(
+  'company_assets',
+  {
+    ...common(),
+    kind: text('kind', { enum: ['logo', 'assinatura', 'carimbo'] }).notNull(),
+    relativePath: text('relative_path').notNull(),
+    mimeType: text('mime_type').notNull(),
+    width: integer('width').notNull(),
+    height: integer('height').notNull(),
+    sizeBytes: integer('size_bytes').notNull(),
+    sha256: text('sha256').notNull(),
+    active: integer('active', { mode: 'boolean' }).notNull().default(true),
+  },
+  (t) => [index('company_assets_kind_idx').on(t.kind, t.active)],
+);
+
+/**
+ * Cada documento emitido (PDF), com cópia congelada dos dados da empresa no momento da emissão.
+ * Somente inserção.
+ */
+export const documentIssues = sqliteTable(
+  'document_issues',
+  {
+    id: text('id').primaryKey(),
+    docType: text('doc_type').notNull(),
+    title: text('title').notNull(),
+    entity: text('entity'),
+    entityId: text('entity_id'),
+    issuedAt: text('issued_at').notNull(),
+    issuedBy: text('issued_by'),
+    companySnapshotJson: text('company_snapshot_json').notNull(),
+    relativePath: text('relative_path').notNull(),
+    sha256: text('sha256').notNull(),
+    deviceId: text('device_id').notNull(),
+  },
+  (t) => [index('document_issues_entity_idx').on(t.entity, t.entityId), index('document_issues_type_idx').on(t.docType, t.issuedAt)],
+);

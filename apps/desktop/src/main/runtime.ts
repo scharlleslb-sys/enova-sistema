@@ -1,11 +1,12 @@
 import { app } from 'electron';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { AuditService, AuthService, SettingsService, UserService, newId, systemClock } from '@enova/core';
+import { AuditService, AuthService, CompanyService, DashboardService, DocumentService, SettingsService, UserService, newId, systemClock } from '@enova/core';
 import {
   appliedMigrationCount,
   ensureDeviceId,
   expectedSchemaVersion,
+  lastVerifiedBackupAt,
   openDatabase,
   pendingMigrations,
   recordBackup,
@@ -16,6 +17,7 @@ import {
 import { createBackup } from '@enova/backup';
 import { databasePath, ensureDataFolders, migrationsFolder } from './config';
 import { log } from './log';
+import { DataFolderStorage, ElectronPdfRenderer, ViaCepLookup } from './adapters';
 
 export interface Runtime {
   dataDir: string;
@@ -28,6 +30,11 @@ export interface Runtime {
   users: UserService;
   settings: SettingsService;
   audit: AuditService;
+  company: CompanyService;
+  documents: DocumentService;
+  dashboard: DashboardService;
+  files: DataFolderStorage;
+  cep: ViaCepLookup;
   close(): void;
 }
 
@@ -77,7 +84,14 @@ export async function startRuntime(dataDir: string): Promise<Runtime> {
   const deviceId = ensureDeviceId(opened.sqlite, newId);
   const uow = new SqliteUnitOfWork(opened);
   const clock = systemClock;
+  const files = new DataFolderStorage(dataDir);
+  const company = new CompanyService(uow, clock, files);
   return {
+    files,
+    cep: new ViaCepLookup(),
+    company,
+    documents: new DocumentService(uow, clock, files, new ElectronPdfRenderer(), company),
+    dashboard: new DashboardService(uow, clock, { lastVerifiedBackupAt: async () => lastVerifiedBackupAt(opened.db) }),
     dataDir,
     opened,
     uow,

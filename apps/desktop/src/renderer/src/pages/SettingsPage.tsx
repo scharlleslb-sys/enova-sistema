@@ -18,7 +18,9 @@ import {
 } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { IconAlertTriangle, IconDatabaseExport, IconFolder, IconHistory, IconRestore, IconShieldLock } from '@tabler/icons-react';
+import { IconAlertTriangle, IconBuildingStore, IconDatabaseExport, IconFolder, IconHistory, IconRestore, IconShieldLock } from '@tabler/icons-react';
+import { Navigate, useNavigate, useParams } from 'react-router-dom';
+import { CompanyTab } from './settings/CompanyTab';
 import type { BackupInspectDTO, SecuritySettingsDTO } from '@enova/contracts';
 import { call, desktop } from '../lib/api';
 import { formatBytes, formatDateTime } from '../lib/format';
@@ -29,20 +31,26 @@ import { PageHeader } from '../components/PageHeader';
 export function SettingsPage() {
   const { can } = useSession();
   const tabs = [
+    can('configuracoes.visualizar') && { value: 'empresa', label: 'Dados da Empresa', icon: IconBuildingStore },
     can('configuracoes.visualizar') && { value: 'seguranca', label: 'Segurança', icon: IconShieldLock },
     (can('backup.executar') || can('backup.restaurar')) && { value: 'backup', label: 'Backup', icon: IconDatabaseExport },
     can('configuracoes.visualizar') && { value: 'dados', label: 'Pasta de dados', icon: IconFolder },
     can('auditoria.visualizar') && { value: 'historico', label: 'Histórico de atividades', icon: IconHistory },
   ].filter(Boolean) as { value: string; label: string; icon: typeof IconFolder }[];
-  const [tab, setTab] = useState<string | null>(tabs[0]?.value ?? null);
+  const params = useParams();
+  const navigate = useNavigate();
+  const tab = params['*'] || null;
 
   if (!tabs.length) {
     return <Alert color="orange">Você não tem permissão para acessar as configurações.</Alert>;
   }
+  // A aba fica no endereço (ex.: /configuracoes/backup) para os alertas do Início abrirem a tela certa.
+  if (!tab || !tabs.some((t) => t.value === tab)) return <Navigate to={`/configuracoes/${tabs[0]!.value}`} replace />;
+  const setTab = (v: string | null) => v && navigate(`/configuracoes/${v}`);
 
   return (
     <>
-      <PageHeader title="Configurações" description="Segurança, backup e dados do sistema." />
+      <PageHeader title="Configurações" description="Dados da empresa, segurança, backup e dados do sistema." />
       <Tabs value={tab} onChange={setTab} keepMounted={false}>
         <Tabs.List mb="lg">
           {tabs.map((t) => (
@@ -51,6 +59,9 @@ export function SettingsPage() {
             </Tabs.Tab>
           ))}
         </Tabs.List>
+        <Tabs.Panel value="empresa">
+          <CompanyTab />
+        </Tabs.Panel>
         <Tabs.Panel value="seguranca">
           <SecurityTab />
         </Tabs.Panel>
@@ -128,6 +139,7 @@ function BackupTab() {
     onSuccess: (b) => {
       notify.ok(`Backup gerado e verificado (${formatBytes(b.sizeBytes)}).`);
       void qc.invalidateQueries({ queryKey: ['backups'] });
+      void qc.invalidateQueries({ queryKey: ['dashboard'] });
     },
     onError: notify.error,
   });

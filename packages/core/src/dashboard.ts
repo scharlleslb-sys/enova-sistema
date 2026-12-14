@@ -1,0 +1,74 @@
+import type { DashboardAlertDTO, DashboardSummaryDTO } from '@enova/contracts';
+import type { ActorContext } from './context';
+import type { Clock } from './ids';
+import type { UnitOfWork } from './ports';
+import { can } from './authorization';
+
+export interface DashboardSources {
+  /** Data do último backup verificado, se houver. */
+  lastVerifiedBackupAt(): Promise<Date | null>;
+}
+
+/**
+ * Painel inicial. Mostra somente indicadores com dados reais.
+ * Os grupos de OS, financeiro, garantias e estoque são ligados quando os módulos existirem.
+ */
+export const DASHBOARD_SECTIONS = [
+  { key: 'os_status', available: false },
+  { key: 'financeiro', available: false },
+  { key: 'operacional', available: false },
+  { key: 'alertas', available: true },
+] as const;
+
+export class DashboardService {
+  constructor(
+    private readonly uow: UnitOfWork,
+    private readonly clock: Clock,
+    private readonly sources: DashboardSources,
+  ) {}
+
+  async summary(ctx: ActorContext): Promise<DashboardSummaryDTO> {
+    const now = this.clock.now();
+    const alerts: DashboardAlertDTO[] = [];
+
+    if (can(ctx, 'configuracoes.visualizar')) {
+      const company = await this.uow.read.company.getCurrent();
+      if (!company) {
+        alerts.push({
+          level: 'warning',
+          title: 'Dados da Empresa não cadastrados',
+          message: 'Cadastre os dados e a logo da Enova. Eles aparecem em todos os documentos.',
+          to: '/configuracoes/empresa',
+        });
+      } else if (!(await this.uow.read.company.activeAssets()).some((a) => a.kind === 'logo')) {
+        alerts.push({ level: 'info', title: 'Logo não cadastrada', message: 'Insira a logo original para usar nos documentos e na tela.', to: '/configuracoes/empresa' });
+      }
+    }
+
+    if (can(ctx, 'backup.executar')) {
+      const last = await this.sources.lastVerifiedBackupAt();
+      if (!last) {
+        alerts.push({ level: 'critical', title: 'Nenhum backup feito', message: 'Faça o primeiro backup e guarde uma cópia fora do computador.', to: '/configuracoes/backup' });
+      } else {
+        const days = Math.floor((now.getTime() - last.getTime()) / 86_400_000);
+        if (days >= 3) {
+          alerts.push({ level: 'warning', title: `Último backup há ${days} dias`, message: 'Faça um backup novo para não arriscar perder dados.', to: '/configuracoes/backup' });
+        }
+      }
+    }
+
+    if (can(ctx, 'usuarios.visualizar')) {
+      const pending = (await this.uow.read.users.list({ includeBlocked: false })).filter((u) => u.mustChangePassword && u.id !== ctx.userId);
+      if (pending.length) {
+        alerts.push({
+          level: 'info',
+          title: `${pending.length} usuário(s) ainda com senha provisória`,
+          message: pending.map((u) => u.name).join(', '),
+          to: '/usuarios',
+        });
+      }
+    }
+
+    return { generatedAt: now.toISOString(), alerts, sections: DASHBOARD_SECTIONS.map((s) => ({ ...s })) };
+  }
+}

@@ -1,10 +1,15 @@
 import { and, count, desc, eq, isNull, sql } from 'drizzle-orm';
-import type { Permission } from '@enova/contracts';
+import type { AssetKind, CompanyInput, Permission } from '@enova/contracts';
 import {
   newId,
   type AuditEntry,
   type AuditMeta,
   type AuditRepository,
+  type AssetRecord,
+  type CompanyRecord,
+  type CompanyRepository,
+  type DocumentIssueRecord,
+  type DocumentIssueRepository,
   type NewUser,
   type Repositories,
   type SessionRecord,
@@ -16,7 +21,7 @@ import {
   type UserRepository,
 } from '@enova/core';
 import type { Db, OpenedDatabase } from './database';
-import { auditLog, changeLog, sessions, settings, userPermissions, users } from './schema';
+import { auditLog, changeLog, companyAssets, companyProfile, documentIssues, sessions, settings, userPermissions, users } from './schema';
 
 const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
 const date = (s: string | null) => (s ? new Date(s) : null);
@@ -318,12 +323,143 @@ class SqliteSettingsRepository implements SettingsRepository {
   }
 }
 
+class SqliteCompanyRepository implements CompanyRepository {
+  constructor(private readonly db: Db) {}
+
+  private map(r: typeof companyProfile.$inferSelect): CompanyRecord {
+    const { documentPreferencesJson, createdAt: _c, createdBy: _cb, updatedBy: _ub, deletedAt: _d, deletedBy: _db, originDeviceId: _o, legacyId: _l, updatedAt, ...rest } = r;
+    return { ...rest, documentPreferences: JSON.parse(documentPreferencesJson), updatedAt: new Date(updatedAt) } as CompanyRecord;
+  }
+
+  private values(data: CompanyInput) {
+    const { documentPreferences, ...rest } = data;
+    return { ...rest, documentPreferencesJson: JSON.stringify(documentPreferences) };
+  }
+
+  async getCurrent() {
+    const r = this.db.select().from(companyProfile).where(isNull(companyProfile.deletedAt)).orderBy(companyProfile.createdAt).get();
+    return r ? this.map(r) : null;
+  }
+
+  async insert(id: string, data: CompanyInput, meta: AuditMeta) {
+    const at = meta.at.toISOString();
+    this.db
+      .insert(companyProfile)
+      .values({ id, ...this.values(data), createdAt: at, updatedAt: at, createdBy: meta.actorId, updatedBy: meta.actorId, originDeviceId: meta.deviceId })
+      .run();
+    const saved = (await this.getCurrent())!;
+    writeChange(this.db, 'company_profile', id, 'insert', saved.version, data, meta);
+    return saved;
+  }
+
+  async update(id: string, data: CompanyInput, meta: AuditMeta) {
+    this.db
+      .update(companyProfile)
+      .set({ ...this.values(data), updatedAt: meta.at.toISOString(), updatedBy: meta.actorId, version: sql`${companyProfile.version} + 1` })
+      .where(eq(companyProfile.id, id))
+      .run();
+    const saved = (await this.getCurrent())!;
+    writeChange(this.db, 'company_profile', id, 'update', saved.version, data, meta);
+    return saved;
+  }
+
+  async activeAssets(): Promise<AssetRecord[]> {
+    return this.db
+      .select()
+      .from(companyAssets)
+      .where(and(eq(companyAssets.active, true), isNull(companyAssets.deletedAt)))
+      .all()
+      .map((r) => ({
+        id: r.id,
+        kind: r.kind,
+        relativePath: r.relativePath,
+        mimeType: r.mimeType,
+        width: r.width,
+        height: r.height,
+        sizeBytes: r.sizeBytes,
+        sha256: r.sha256,
+        active: r.active,
+        updatedAt: new Date(r.updatedAt),
+      }));
+  }
+
+  async insertAsset(a: Omit<AssetRecord, 'updatedAt' | 'active'>, meta: AuditMeta) {
+    const at = meta.at.toISOString();
+    this.db
+      .insert(companyAssets)
+      .values({ ...a, active: true, createdAt: at, updatedAt: at, createdBy: meta.actorId, updatedBy: meta.actorId, originDeviceId: meta.deviceId })
+      .run();
+    writeChange(this.db, 'company_assets', a.id, 'insert', 1, { ...a, active: true }, meta);
+    return { ...a, active: true, updatedAt: meta.at };
+  }
+
+  async deactivateAssets(kind: AssetKind, meta: AuditMeta) {
+    const current = this.db
+      .select({ id: companyAssets.id, version: companyAssets.version })
+      .from(companyAssets)
+      .where(and(eq(companyAssets.kind, kind), eq(companyAssets.active, true)))
+      .all();
+    for (const c of current) {
+      this.db
+        .update(companyAssets)
+        .set({ active: false, updatedAt: meta.at.toISOString(), updatedBy: meta.actorId, version: c.version + 1 })
+        .where(eq(companyAssets.id, c.id))
+        .run();
+      writeChange(this.db, 'company_assets', c.id, 'update', c.version + 1, { active: false }, meta);
+    }
+  }
+}
+
+class SqliteDocumentIssueRepository implements DocumentIssueRepository {
+  constructor(private readonly db: Db) {}
+
+  async insert(r: DocumentIssueRecord) {
+    this.db
+      .insert(documentIssues)
+      .values({
+        id: r.id,
+        docType: r.docType,
+        title: r.title,
+        entity: r.entity,
+        entityId: r.entityId,
+        issuedAt: r.issuedAt.toISOString(),
+        issuedBy: r.issuedBy,
+        companySnapshotJson: JSON.stringify(r.companySnapshot),
+        relativePath: r.relativePath,
+        sha256: r.sha256,
+        deviceId: r.deviceId,
+      })
+      .run();
+    writeChange(this.db, 'document_issues', r.id, 'insert', 1, { ...r, issuedAt: r.issuedAt.toISOString() }, { actorId: r.issuedBy, deviceId: r.deviceId, at: r.issuedAt });
+  }
+
+  async findById(id: string) {
+    const r = this.db.select().from(documentIssues).where(eq(documentIssues.id, id)).get();
+    if (!r) return null;
+    return {
+      id: r.id,
+      docType: r.docType,
+      title: r.title,
+      entity: r.entity,
+      entityId: r.entityId,
+      issuedAt: new Date(r.issuedAt),
+      issuedBy: r.issuedBy,
+      companySnapshot: JSON.parse(r.companySnapshotJson),
+      relativePath: r.relativePath,
+      sha256: r.sha256,
+      deviceId: r.deviceId,
+    };
+  }
+}
+
 function createRepositories(db: Db): Repositories {
   return {
     users: new SqliteUserRepository(db),
     sessions: new SqliteSessionRepository(db),
     audit: new SqliteAuditRepository(db),
     settings: new SqliteSettingsRepository(db),
+    company: new SqliteCompanyRepository(db),
+    documents: new SqliteDocumentIssueRepository(db),
   };
 }
 

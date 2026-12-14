@@ -2,3 +2,4 @@ export * from './permissions';
 export * from './os-status';
 export * from './errors';
 export * from './api';
+export * from './validators';

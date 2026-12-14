@@ -1,5 +1,6 @@
 import { app, dialog, ipcMain, shell, type BrowserWindow } from 'electron';
-import { cp, readdir, stat } from 'node:fs/promises';
+import { cp, readdir, stat, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
 import {
@@ -16,6 +17,7 @@ import { applyRestore, createBackup, inspectBackup } from '@enova/backup';
 import type { Runtime } from './runtime';
 import type { SessionStore } from './session-store';
 import { writeConfig } from './config';
+import { previewImage } from './adapters';
 import { log } from './log';
 
 type Access = 'public' | 'session';
@@ -45,7 +47,7 @@ function buildRegistry(): Registry {
     'system.status': {
       access: 'public',
       handle: async (_i, { rt }) =>
-        rt.auth.status({ appVersion: rt.appVersion, schemaVersion: rt.schemaVersion, dataDir: rt.dataDir }),
+        rt.auth.status({ appVersion: rt.appVersion, schemaVersion: rt.schemaVersion, dataDir: rt.dataDir, branding: await rt.company.branding() }),
     },
     'system.setupAdmin': {
       access: 'public',
@@ -115,6 +117,29 @@ function buildRegistry(): Registry {
     },
     'settings.getSecurity': { access: 'session', handle: (_i, { rt, ctx }) => rt.settings.getSecurity(ctx) },
     'settings.updateSecurity': { access: 'session', handle: (input, { rt, ctx }) => rt.settings.updateSecurity(ctx, input) },
+    'company.get': { access: 'session', handle: (_i, { rt, ctx }) => rt.company.get(ctx) },
+    'company.update': { access: 'session', handle: (input, { rt, ctx }) => rt.company.update(ctx, input) },
+    'company.setAsset': { access: 'session', handle: (input, { rt, ctx }) => rt.company.setAsset(ctx, input.kind, input.filePath) },
+    'company.removeAsset': { access: 'session', handle: (input, { rt, ctx }) => rt.company.removeAsset(ctx, input.kind) },
+    'cep.lookup': {
+      access: 'session',
+      handle: async (input, { rt }) => {
+        const r = await rt.cep.lookup(input.cep);
+        if (!r) throw errors.notFound('CEP');
+        return r;
+      },
+    },
+    'documents.preview': {
+      access: 'session',
+      handle: async (_i, { rt, ctx }) => {
+        const bytes = await rt.documents.preview(ctx);
+        const filePath = join(tmpdir(), `ENOVA-modelo-${Date.now()}.pdf`);
+        await writeFile(filePath, bytes);
+        await shell.openPath(filePath);
+        return { filePath };
+      },
+    },
+    'dashboard.summary': { access: 'session', handle: (_i, { rt, ctx }) => rt.dashboard.summary(ctx) },
     'backup.list': {
       access: 'session',
       handle: async (_i, { rt, ctx }) => {
@@ -256,6 +281,15 @@ export function registerIpc(getRuntime: () => Runtime, store: SessionStore, getW
             filters: [{ name: 'Backup do ENOVA', extensions: ['enova'] }],
           });
           return { ok: true, data: r.canceled ? null : (r.filePaths[0] ?? null) };
+        }
+        case 'chooseImage': {
+          const r = await dialog.showOpenDialog(win!, {
+            properties: ['openFile'],
+            title: String(arg ?? 'Escolher imagem'),
+            filters: [{ name: 'Imagens', extensions: ['png', 'jpg', 'jpeg'] }],
+          });
+          if (r.canceled || !r.filePaths[0]) return { ok: true, data: null };
+          return { ok: true, data: await previewImage(r.filePaths[0]) };
         }
         case 'openPath': {
           const target = typeof arg === 'string' && arg ? arg : rt.dataDir;

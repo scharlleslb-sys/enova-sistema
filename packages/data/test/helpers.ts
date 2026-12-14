@@ -1,6 +1,46 @@
 import { join } from 'node:path';
-import { AuditService, AuthService, SettingsService, UserService, newId, type Clock } from '@enova/core';
-import { ensureDeviceId, openDatabase, runMigrations, SqliteUnitOfWork } from '../src';
+import { createHash } from 'node:crypto';
+import {
+  AuditService,
+  AuthService,
+  CompanyService,
+  DashboardService,
+  DocumentService,
+  SettingsService,
+  UserService,
+  newId,
+  type Clock,
+  type FileStorage,
+  type PdfRenderer,
+} from '@enova/core';
+import { ensureDeviceId, lastVerifiedBackupAt, openDatabase, runMigrations, SqliteUnitOfWork } from '../src';
+
+/** Armazenamento em memória para testes. */
+export class MemoryFiles implements FileStorage {
+  files = new Map<string, Uint8Array>();
+  async importImage(sourcePath: string, folder: string, baseName: string) {
+    const bytes = new TextEncoder().encode(`imagem:${sourcePath}`);
+    const relativePath = `${folder}/${baseName}.png`;
+    this.files.set(relativePath, bytes);
+    return { relativePath, mimeType: 'image/png', width: 400, height: 120, sizeBytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') };
+  }
+  async readDataUrl(relativePath: string, mimeType: string) {
+    const b = this.files.get(relativePath);
+    return b ? `data:${mimeType};base64,${Buffer.from(b).toString('base64')}` : null;
+  }
+  async writeFile(relativePath: string, content: Uint8Array) {
+    this.files.set(relativePath, content);
+    return { sha256: createHash('sha256').update(content).digest('hex') };
+  }
+}
+
+export class HtmlAsPdf implements PdfRenderer {
+  last = '';
+  async render(html: string) {
+    this.last = html;
+    return new TextEncoder().encode(html);
+  }
+}
 
 export const MIGRATIONS = join(import.meta.dirname, '..', 'migrations');
 
@@ -20,7 +60,15 @@ export function setup(file = ':memory:') {
   const deviceId = ensureDeviceId(opened.sqlite, newId);
   const uow = new SqliteUnitOfWork(opened);
   const clock = new FakeClock();
+  const files = new MemoryFiles();
+  const pdf = new HtmlAsPdf();
+  const company = new CompanyService(uow, clock, files);
   return {
+    files,
+    pdf,
+    company,
+    documents: new DocumentService(uow, clock, files, pdf, company),
+    dashboard: new DashboardService(uow, clock, { lastVerifiedBackupAt: async () => lastVerifiedBackupAt(opened.db) }),
     opened,
     uow,
     clock,

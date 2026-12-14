@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ALL_PERMISSIONS, type Permission, type Role } from './permissions';
+import { isHexColor, isValidCnpj, isValidCpf, onlyDigits, UFS } from './validators';
 
 /*
  * Contratos das operações do ENOVA.
@@ -32,6 +33,88 @@ const emailSchema = z
   .optional()
   .nullable()
   .or(z.literal('').transform(() => null));
+
+const optText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .nullable()
+    .optional()
+    .transform((v) => (v ? v : null));
+const digits = (max: number) =>
+  z
+    .string()
+    .nullable()
+    .optional()
+    .transform((v) => onlyDigits(v).slice(0, max) || null);
+
+export const documentPreferencesSchema = z.object({
+  logoInHeader: z.boolean().default(true),
+  companyDataPosition: z.enum(['cabecalho', 'rodape']).default('cabecalho'),
+  showContacts: z.boolean().default(true),
+  defaultObservations: optText(2000),
+  technicianSignature: z.boolean().default(true),
+  customerSignature: z.boolean().default(true),
+  useSignatureImage: z.boolean().default(false),
+  useStampImage: z.boolean().default(false),
+});
+
+export const companyInputSchema = z
+  .object({
+    legalName: z.string().trim().min(2, 'Informe a razão social.').max(160),
+    tradeName: optText(160),
+    document: digits(14),
+    stateRegistration: optText(30),
+    municipalRegistration: optText(30),
+    phone: digits(11),
+    whatsapp: digits(11),
+    email: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .max(120)
+      .nullable()
+      .optional()
+      .transform((v) => v || null)
+      .refine((v) => !v || z.string().email().safeParse(v).success, 'E-mail inválido.'),
+    website: optText(160),
+    cep: digits(8),
+    street: optText(160),
+    number: optText(20),
+    complement: optText(80),
+    district: optText(80),
+    city: optText(80),
+    state: z
+      .string()
+      .nullable()
+      .optional()
+      .transform((v) => (v ? v.toUpperCase() : null))
+      .refine((v) => !v || (UFS as readonly string[]).includes(v), 'UF inválida.'),
+    country: z.string().trim().max(60).default('Brasil'),
+    businessHours: optText(200),
+    serviceDays: optText(200),
+    defaultWarrantyDays: z.number().int().min(0).max(3650).nullable().optional().transform((v) => v ?? null),
+    commercialNotes: optText(2000),
+    documentMessage: optText(1000),
+    additionalInfo: optText(2000),
+    brandColor: z
+      .string()
+      .nullable()
+      .optional()
+      .transform((v) => v || null)
+      .refine((v) => !v || isHexColor(v), 'Use o formato #RRGGBB.'),
+    documentPreferences: documentPreferencesSchema,
+  })
+  .superRefine((v, ctx) => {
+    if (v.document) {
+      const ok = v.document.length === 11 ? isValidCpf(v.document) : v.document.length === 14 ? isValidCnpj(v.document) : false;
+      if (!ok) ctx.addIssue({ code: 'custom', path: ['document'], message: 'CPF ou CNPJ inválido.' });
+    }
+    if (v.cep && v.cep.length !== 8) ctx.addIssue({ code: 'custom', path: ['cep'], message: 'CEP deve ter 8 dígitos.' });
+  });
+
+export const assetKindSchema = z.enum(['logo', 'assinatura', 'carimbo']);
 
 const permissionSchema = z.enum(ALL_PERMISSIONS as [Permission, ...Permission[]]);
 const roleSchema = z.enum(['admin', 'funcionario']);
@@ -89,6 +172,13 @@ export const schemas = {
     lockoutMinutes: z.number().int().min(1).max(1440),
     idleLockMinutes: z.number().int().min(0).max(480),
   }),
+  'company.get': z.object({}).optional(),
+  'company.update': companyInputSchema,
+  'company.setAsset': z.object({ kind: assetKindSchema, filePath: z.string().min(1) }),
+  'company.removeAsset': z.object({ kind: assetKindSchema }),
+  'cep.lookup': z.object({ cep: z.string().transform((v) => onlyDigits(v)).refine((v) => v.length === 8, 'CEP deve ter 8 dígitos.') }),
+  'documents.preview': z.object({}).optional(),
+  'dashboard.summary': z.object({}).optional(),
   'backup.create': z.object({ destinationDir: z.string().min(1).optional(), note: z.string().max(200).optional() }).optional(),
   'backup.list': z.object({}).optional(),
   'backup.inspect': z.object({ filePath: z.string().min(1) }),
@@ -126,8 +216,15 @@ export interface SessionDTO {
   idleLockMinutes: number;
 }
 
+export interface BrandingDTO {
+  companyName: string | null;
+  logoDataUrl: string | null;
+  brandColor: string | null;
+}
+
 export interface SystemStatusDTO {
   needsSetup: boolean;
+  branding: BrandingDTO;
   appVersion: string;
   schemaVersion: string;
   dataDir: string;
@@ -181,7 +278,57 @@ export interface BackupInspectDTO {
   manifest: BackupManifest | null;
 }
 
+export type DocumentPreferences = z.output<typeof documentPreferencesSchema>;
+export type CompanyInput = z.output<typeof companyInputSchema>;
+export type AssetKind = z.output<typeof assetKindSchema>;
+
+export interface CompanyAssetDTO {
+  id: string;
+  kind: AssetKind;
+  dataUrl: string;
+  width: number;
+  height: number;
+  updatedAt: string;
+}
+
+export interface CompanyDTO extends CompanyInput {
+  id: string | null;
+  updatedAt: string | null;
+  assets: Partial<Record<AssetKind, CompanyAssetDTO>>;
+}
+
+export interface CepDTO {
+  cep: string;
+  street: string | null;
+  complement: string | null;
+  district: string | null;
+  city: string | null;
+  state: string | null;
+}
+
+export interface DashboardAlertDTO {
+  level: 'info' | 'warning' | 'critical';
+  title: string;
+  message: string;
+  /** Rota da tela onde o usuário resolve o alerta. */
+  to: string | null;
+}
+
+export interface DashboardSummaryDTO {
+  generatedAt: string;
+  alerts: DashboardAlertDTO[];
+  /** Módulos de dados ainda não implementados; os cartões aparecem quando forem entregues. */
+  sections: { key: string; available: boolean }[];
+}
+
 export interface OperationOutputs {
+  'company.get': CompanyDTO;
+  'company.update': CompanyDTO;
+  'company.setAsset': CompanyDTO;
+  'company.removeAsset': CompanyDTO;
+  'cep.lookup': CepDTO;
+  'documents.preview': { filePath: string };
+  'dashboard.summary': DashboardSummaryDTO;
   'system.status': SystemStatusDTO;
   'system.setupAdmin': SessionDTO;
   'auth.login': SessionDTO;
@@ -207,3 +354,11 @@ export interface OperationOutputs {
 }
 
 export type OperationOutput<N extends OperationName> = OperationOutputs[N];
+
+/** Cópia congelada dos dados da empresa guardada em cada documento emitido. */
+export interface CompanySnapshot {
+  takenAt: string;
+  companyVersion: number | null;
+  profile: CompanyInput;
+  assets: Partial<Record<AssetKind, { assetId: string; sha256: string; relativePath: string; mimeType: string; width: number; height: number }>>;
+}

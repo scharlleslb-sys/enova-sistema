@@ -3,7 +3,7 @@ import { defineConfig } from 'electron-vite';
 import react from '@vitejs/plugin-react';
 
 // Os pacotes do próprio ENOVA são incorporados no bundle; dependências nativas ficam externas.
-const workspace = ['@enova/backup', '@enova/contracts', '@enova/core', '@enova/data'];
+const workspace = ['@enova/backup', '@enova/contracts', '@enova/core', '@enova/data', '@enova/documents'];
 
 export default defineConfig({
   main: {

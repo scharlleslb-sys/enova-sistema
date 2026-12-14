@@ -27,6 +27,7 @@
     "@enova/contracts": "workspace:*",
     "@enova/core": "workspace:*",
     "@enova/data": "workspace:*",
+    "@enova/documents": "workspace:*",
     "@mantine/core": "^9.9.1",
     "@mantine/form": "^9.9.1",
     "@mantine/hooks": "^9.9.1",

@@ -1,4 +1,4 @@
-import { desc } from 'drizzle-orm';
+import { and, desc, eq } from 'drizzle-orm';
 import type { BackupInfoDTO, BackupManifest } from '@enova/contracts';
 import type { Db } from './database';
 import { backupsHistory } from './schema';
@@ -38,4 +38,15 @@ export function listBackups(db: Db, limit = 100): BackupInfoDTO[] {
       verified: r.verified,
       note: r.note,
     }));
+}
+
+export function lastVerifiedBackupAt(db: Db): Date | null {
+  const r = db
+    .select({ at: backupsHistory.createdAt })
+    .from(backupsHistory)
+    .where(and(eq(backupsHistory.verified, true)))
+    .orderBy(desc(backupsHistory.createdAt))
+    .limit(1)
+    .get();
+  return r ? new Date(r.at) : null;
 }

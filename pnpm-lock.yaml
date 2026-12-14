@@ -63,6 +63,9 @@ importers:
       '@enova/data':
         specifier: workspace:*
         version: link:../../packages/data
+      '@enova/documents':
+        specifier: workspace:*
+        version: link:../../packages/documents
       '@mantine/core':
         specifier: ^9.9.1
         version: 9.9.1(@mantine/hooks@9.9.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -154,6 +157,9 @@ importers:
       '@enova/contracts':
         specifier: workspace:*
         version: link:../contracts
+      '@enova/documents':
+        specifier: workspace:*
+        version: link:../documents
       '@node-rs/argon2':
         specifier: ^2.2.2
         version: 2.2.2
@@ -182,6 +188,12 @@ importers:
       '@types/better-sqlite3':
         specifier: ^9.6.0
         version: 9.6.0
+
+  packages/documents:
+    dependencies:
+      '@enova/contracts':
+        specifier: workspace:*
+        version: link:../contracts
 
 packages:
 

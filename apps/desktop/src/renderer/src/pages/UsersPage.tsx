@@ -41,7 +41,7 @@ export function UsersPage() {
   const [resetOf, setResetOf] = useState<UserDTO | null>(null);
   const [blockOf, setBlockOf] = useState<UserDTO | null>(null);
 
-  const invalidate = () => qc.invalidateQueries({ queryKey: ['users'] });
+  const invalidate = () => Promise.all([qc.invalidateQueries({ queryKey: ['users'] }), qc.invalidateQueries({ queryKey: ['dashboard'] })]);
 
   const unblock = useMutation({
     mutationFn: (u: UserDTO) => call('users.setBlocked', { id: u.id, blocked: false }),

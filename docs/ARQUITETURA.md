@@ -77,6 +77,9 @@ reinicia usando o novo local e mantém a pasta antiga.
 | change_log | registro de alterações por registro, futura fila de sincronização |
 | settings | configurações (ex.: `security`) |
 | backups_history | backups gerados e verificados |
+| company_profile | dados da empresa (cadastro, endereço, informações comerciais, cor da marca, preferências dos documentos) |
+| company_assets | logo, assinatura e carimbo; trocar uma imagem desativa a anterior, que fica guardada no histórico |
+| document_issues | cada documento emitido, com a cópia congelada (snapshot) dos dados e das imagens da empresa no momento da emissão |
 
 Modelo completo planejado (próximas etapas): ver seção "Modelagem inicial do banco" do planejamento aprovado.
 
@@ -89,6 +92,17 @@ Modelo completo planejado (próximas etapas): ver seção "Modelagem inicial do 
 - Restauração: confere o arquivo, faz backup de segurança, substitui o banco (o anterior é guardado como
   `enova.db.antes-da-restauracao-<data>`), copia os arquivos sem apagar os atuais e reinicia.
 - Backup agendado, segundo destino e retenção: Etapa 12 (o manual já permite escolher qualquer pasta).
+
+## 6.1 Dados da Empresa e documentos
+
+- Os dados da empresa ficam em `company_profile`; as imagens são copiadas para `ENOVA/Empresa/` (PNG, reduzidas
+  só acima de 2400 px, sempre mantendo a proporção) e registradas em `company_assets` com SHA-256.
+- Todo documento é gerado pelo pacote `documents` (HTML A4 → PDF pelo próprio Electron). Cabeçalho, rodapé,
+  contatos, assinaturas, carimbo, observações padrão e mensagem vêm das preferências da empresa.
+- Ao emitir, o documento grava em `document_issues` a cópia dos dados da empresa daquele momento.
+  Alterar os dados depois **não muda** documentos já emitidos.
+- A cor da marca (`brandColor`) gera a paleta da tela em tempo de execução e é usada como cor de destaque nos documentos.
+- CEP: consulta ao ViaCEP pela internet; sem conexão, o endereço é digitado manualmente.
 
 ## 7. Segurança
 
@@ -110,6 +124,7 @@ Não há sincronização simulada: nenhuma tela de sincronização existe até e
 
 ## 9. Pendências conhecidas
 
-- Logo e código do verde original da Enova: o verde atual é provisório (`theme.ts`). Entram com Dados da Empresa (Etapa 2).
-- Ícone do instalador: depende da logo (Etapa 2).
+- Logo e código do verde original da Enova: o sistema já aceita os dois (Configurações › Dados da Empresa).
+  Até serem cadastrados, a tela usa o verde padrão de `theme.ts` e o nome ENOVA em texto.
+- Ícone do instalador: depende do arquivo da logo original (precisa ser incluído no código para o instalador).
 - Instalador sem assinatura digital (certificado é opcional e pago).

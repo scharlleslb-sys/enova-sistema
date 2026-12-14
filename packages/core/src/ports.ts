@@ -1,4 +1,4 @@
-import type { Permission, Role } from '@enova/contracts';
+import type { AssetKind, CompanyInput, Permission, Role } from '@enova/contracts';
 
 /*
  * Interfaces de acesso a dados. As regras de negócio dependem só delas;
@@ -108,12 +108,91 @@ export interface SettingsRepository {
   set<T>(key: string, value: T, meta: AuditMeta): Promise<void>;
 }
 
+export interface CompanyRecord extends CompanyInput {
+  id: string;
+  updatedAt: Date;
+  version: number;
+}
+
+export interface AssetRecord {
+  id: string;
+  kind: AssetKind;
+  relativePath: string;
+  mimeType: string;
+  width: number;
+  height: number;
+  sizeBytes: number;
+  sha256: string;
+  active: boolean;
+  updatedAt: Date;
+}
+
+export interface CompanyRepository {
+  getCurrent(): Promise<CompanyRecord | null>;
+  insert(id: string, data: CompanyInput, meta: AuditMeta): Promise<CompanyRecord>;
+  update(id: string, data: CompanyInput, meta: AuditMeta): Promise<CompanyRecord>;
+  activeAssets(): Promise<AssetRecord[]>;
+  insertAsset(asset: Omit<AssetRecord, 'updatedAt' | 'active'>, meta: AuditMeta): Promise<AssetRecord>;
+  deactivateAssets(kind: AssetKind, meta: AuditMeta): Promise<void>;
+}
+
+export interface DocumentIssueRecord {
+  id: string;
+  docType: string;
+  title: string;
+  entity: string | null;
+  entityId: string | null;
+  issuedAt: Date;
+  issuedBy: string | null;
+  companySnapshot: unknown;
+  relativePath: string;
+  sha256: string;
+  deviceId: string;
+}
+
+export interface DocumentIssueRepository {
+  insert(record: DocumentIssueRecord): Promise<void>;
+  findById(id: string): Promise<DocumentIssueRecord | null>;
+}
+
 /** Conjunto de repositórios disponível dentro de uma transação. */
 export interface Repositories {
   users: UserRepository;
   sessions: SessionRepository;
   audit: AuditRepository;
   settings: SettingsRepository;
+  company: CompanyRepository;
+  documents: DocumentIssueRepository;
+}
+
+// ---------- Serviços externos (implementados fora do core) ----------
+
+export interface StoredImage {
+  relativePath: string;
+  mimeType: string;
+  width: number;
+  height: number;
+  sizeBytes: number;
+  sha256: string;
+}
+
+/** Guarda arquivos na pasta de dados. */
+export interface FileStorage {
+  /** Importa uma imagem (logo, assinatura, carimbo) sem distorcer; devolve os metadados. */
+  importImage(sourcePath: string, folder: string, baseName: string): Promise<StoredImage>;
+  /** Lê um arquivo da pasta de dados como data URL (para exibir ou embutir em documentos). */
+  readDataUrl(relativePath: string, mimeType: string): Promise<string | null>;
+  /** Grava um arquivo gerado (ex.: PDF) e devolve o hash. */
+  writeFile(relativePath: string, content: Uint8Array): Promise<{ sha256: string }>;
+}
+
+export interface CepLookup {
+  lookup(cep: string): Promise<import('@enova/contracts').CepDTO | null>;
+}
+
+/** Converte HTML em PDF (no desktop, pelo Electron). */
+export interface PdfRenderer {
+  render(html: string): Promise<Uint8Array>;
 }
 
 /**

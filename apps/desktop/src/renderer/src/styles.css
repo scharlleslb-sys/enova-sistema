@@ -8,7 +8,7 @@ body {
 }
 .enova-auth-bg {
   min-height: 100vh;
-  background: linear-gradient(135deg, #23272e 0%, #2f343c 60%, #1f3b2a 100%);
+  background: linear-gradient(135deg, #23272e 0%, #2f343c 60%, color-mix(in srgb, var(--mantine-color-enova-9) 45%, #23272e) 100%);
 }
 .enova-nav-link {
   border-radius: 8px;
@@ -18,6 +18,51 @@ body {
   background: rgba(255, 255, 255, 0.06);
 }
 .enova-nav-link[data-active] {
-  background: rgba(39, 171, 76, 0.18);
+  background: color-mix(in srgb, var(--mantine-color-enova-6) 22%, transparent);
   color: #ffffff;
+}
+.enova-logo-chip {
+  background: #ffffff;
+  border-radius: 8px;
+  padding: 6px 10px;
+  display: inline-flex;
+  align-items: center;
+}
+.enova-logo-chip img {
+  display: block;
+  object-fit: contain;
+}
+.enova-alert-link {
+  cursor: pointer;
+  transition: transform 0.08s ease;
+}
+.enova-alert-link:hover {
+  transform: translateX(2px);
+}
+.enova-image-frame {
+  background-color: #ffffff;
+  background-image: linear-gradient(45deg, #eef0f2 25%, transparent 25%), linear-gradient(-45deg, #eef0f2 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #eef0f2 75%), linear-gradient(-45deg, transparent 75%, #eef0f2 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+  border: 1px solid var(--mantine-color-gray-3);
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.enova-image-frame img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+.enova-save-bar {
+  position: sticky;
+  bottom: 0;
+  background: rgba(244, 246, 248, 0.94);
+  backdrop-filter: blur(4px);
+  padding: 12px 0;
+  border-top: 1px solid var(--mantine-color-gray-3);
+  z-index: 5;
 }
