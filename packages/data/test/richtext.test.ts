@@ -59,6 +59,32 @@ describe('laudo técnico com formatação', () => {
     const html = env.pdf.last!;
     expect(html).toContain('<strong>CI de carga</strong>');
     expect(html.indexOf('Avaliação visual e estado físico')).toBeLessThan(html.indexOf('Laudo técnico'));
+
+    // Laudo técnico em PDF próprio
+    await env.orders.printReport(ctx, os.id);
+    const laudo = env.pdf.last!;
+    expect(laudo).toContain('<strong>CI de carga</strong>');
+    expect(laudo).toContain('OS nº <strong>' + os.number + '</strong>');
+    expect(laudo.indexOf('Avaliação visual e estado físico')).toBeLessThan(laudo.indexOf('Laudo técnico</h3>'));
+    const after = await env.orders.get(ctx, os.id);
+    expect(after.events.some((x) => x.summary === `Emitiu o PDF do laudo técnico da OS nº ${os.number}.`)).toBe(true);
+  });
+
+  it('não gera o laudo em PDF sem laudo escrito', async () => {
+    const env = setup();
+    const { ctx } = await withAdmin(env);
+    const c = await env.customers.create(ctx, schemas['customers.create'].parse({ data: customerInputSchema.parse({ name: 'Bia' }) }));
+    const e = await env.equipment.create(ctx, equipmentInputSchema.parse({ customerId: c.id, type: 'notebook', brand: 'Dell' }));
+    const os = await env.orders.open(
+      ctx,
+      schemas['orders.open'].parse({
+        customerId: c.id,
+        equipmentId: e.id,
+        reportedDefect: 'Não liga.',
+        inspection: { generalCondition: 'bom', items: [], accessories: [] },
+      }),
+    );
+    await expect(env.orders.printReport(ctx, os.id)).rejects.toThrow('Escreva e salve o laudo técnico');
   });
 });
 

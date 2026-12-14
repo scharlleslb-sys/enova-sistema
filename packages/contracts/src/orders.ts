@@ -204,6 +204,7 @@ export const orderSchemas = {
     description: optText(500),
   }),
   'orders.print': z.object({ id }),
+  'orders.printReport': z.object({ id }),
   'orders.counts': z.object({}).optional(),
   'orders.openForEquipment': z.object({ equipmentId: id }),
 } as const;
@@ -216,6 +217,7 @@ export interface OrderOutputs {
   'orders.changeStatus': OsDTO;
   'orders.addPhotos': PhotoDTO[];
   'orders.print': { filePath: string };
+  'orders.printReport': { filePath: string };
   'orders.counts': OsCountsDTO;
   'orders.openForEquipment': OsListItemDTO[];
 }

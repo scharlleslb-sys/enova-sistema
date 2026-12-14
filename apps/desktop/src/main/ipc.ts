@@ -226,6 +226,15 @@ function buildRegistry(): Registry {
         return { filePath };
       },
     },
+    'orders.printReport': {
+      access: 'session',
+      handle: async (input, { rt, ctx }) => {
+        const issued = await rt.orders.printReport(ctx, input.id);
+        const filePath = rt.files.absolute(issued.relativePath);
+        await shell.openPath(filePath);
+        return { filePath };
+      },
+    },
     'photos.report': {
       access: 'session',
       handle: async (input, { rt, ctx }) => {

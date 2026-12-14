@@ -424,10 +424,8 @@ export class OrderService {
   // ---------------- Documento ----------------
 
   /** Via da OS (entrada do equipamento) em PDF, com cópia congelada dos dados da empresa. */
-  async print(ctx: ActorContext, id: string) {
-    requirePermission(ctx, 'os.visualizar');
-    const d = await this.get(ctx, id);
-    const o = d.order;
+  /** Trechos comuns aos PDFs da OS e do laudo: cliente, equipamento e avaliação visual. */
+  private docParts(d: OsDetailDTO) {
     const c = d.customer;
     const e = d.equipment;
     const row = (k: string, v: string | null | undefined) => (v ? `<tr><th>${escapeHtml(k)}</th><td>${escapeHtml(v)}</td></tr>` : '');
@@ -435,7 +433,6 @@ export class OrderService {
       .filter(Boolean)
       .join(' · ');
     const config = EQUIPMENT_CONFIG_FIELDS[e.type].map((f) => row(EQUIPMENT_CONFIG_LABELS[f], e[f])).join('');
-    const status = OS_STATUS_BY_KEY[o.status];
     const ins = d.inspection;
     const inspectionHtml = ins
       ? `<h3>Avaliação visual e estado físico do equipamento</h3>
@@ -452,6 +449,37 @@ export class OrderService {
          }.</p>
          ${ins.notes ? `<p><strong>Observações da avaliação:</strong> ${escapeHtml(ins.notes)}</p>` : ''}`
       : '';
+    const css = `
+        table.kv{border-collapse:collapse;width:100%}
+        table.kv th{text-align:left;width:130px;color:#555;font-weight:600;padding:2px 6px;vertical-align:top}
+        table.kv td{padding:2px 6px}
+        .cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+        .box{border:1px solid #ddd;border-radius:6px;padding:8px 10px;margin-top:8px}
+        h3{margin:12px 0 4px;font-size:13px}
+        .rich p{margin:0 0 4px}
+        .rich ul,.rich ol{margin:2px 0 4px 18px;padding:0}`;
+    const peopleHtml = `<div class="cols">
+        <div class="box"><h3>Cliente</h3><table class="kv">${row('Nome', c.name)}${row(c.kind === 'pj' ? 'CNPJ' : 'CPF', c.document ? formatDocument(c.document) : null)}${row(
+          'Telefone',
+          [c.phone, c.whatsapp]
+            .filter(Boolean)
+            .map((p) => formatPhone(p))
+            .join(' / ') || null,
+        )}${row('E-mail', c.email)}${row('Endereço', address || null)}</table></div>
+        <div class="box"><h3>Equipamento</h3><table class="kv">${row('Equipamento', equipmentLabel(e))}${row('Nº de série', e.serialNumber)}${row('TAG', e.tag)}${config}</table></div>
+      </div>`;
+    const defectHtml = `<div class="box"><h3>Defeito relatado pelo cliente</h3><p>${escapeHtml(d.order.reportedDefect).replace(/\n/g, '<br/>')}</p></div>`;
+    return { css, peopleHtml, defectHtml, inspectionHtml: inspectionHtml ? `<div class="box">${inspectionHtml}</div>` : '' };
+  }
+
+  /** Via da OS (entrada do equipamento) em PDF, com cópia congelada dos dados da empresa. */
+  async print(ctx: ActorContext, id: string) {
+    requirePermission(ctx, 'os.visualizar');
+    const d = await this.get(ctx, id);
+    const o = d.order;
+    const c = d.customer;
+    const status = OS_STATUS_BY_KEY[o.status];
+    const parts = this.docParts(d);
     const t = d.totals;
     const money = (c: number) => escapeHtml(formatMoney(c));
     const itemTable = (kind: 'servico' | 'produto', title: string) => {
@@ -490,31 +518,15 @@ export class OrderService {
         table.totals th{text-align:right;font-weight:400;color:#555;padding:2px 10px}
         table.totals td{text-align:right;padding:2px 6px;white-space:nowrap}
         table.totals tr.grand th,table.totals tr.grand td{font-weight:700;font-size:14px;color:#111;border-top:1px solid #ccc;padding-top:4px}
-        table.kv{border-collapse:collapse;width:100%}
-        table.kv th{text-align:left;width:130px;color:#555;font-weight:600;padding:2px 6px;vertical-align:top}
-        table.kv td{padding:2px 6px}
-        .cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-        .box{border:1px solid #ddd;border-radius:6px;padding:8px 10px;margin-top:8px}
         .status{display:inline-block;padding:2px 8px;border-radius:10px;color:#fff;font-size:11px;background:${status.color}}
-        h3{margin:12px 0 4px;font-size:13px}
-        .rich p{margin:0 0 4px}
-        .rich ul,.rich ol{margin:2px 0 4px 18px;padding:0}
+        ${parts.css}
       </style>
       <p>Entrada: <strong>${escapeHtml(brDateTime.format(new Date(o.enteredAt)))}</strong> · Status: <span class="status">${escapeHtml(status.label)}</span>${
         o.openedByName ? ` · Atendente: ${escapeHtml(o.openedByName)}` : ''
       }</p>
-      <div class="cols">
-        <div class="box"><h3>Cliente</h3><table class="kv">${row('Nome', c.name)}${row(c.kind === 'pj' ? 'CNPJ' : 'CPF', c.document ? formatDocument(c.document) : null)}${row(
-          'Telefone',
-          [c.phone, c.whatsapp]
-            .filter(Boolean)
-            .map((p) => formatPhone(p))
-            .join(' / ') || null,
-        )}${row('E-mail', c.email)}${row('Endereço', address || null)}</table></div>
-        <div class="box"><h3>Equipamento</h3><table class="kv">${row('Equipamento', equipmentLabel(e))}${row('Nº de série', e.serialNumber)}${row('TAG', e.tag)}${config}</table></div>
-      </div>
-      <div class="box"><h3>Defeito relatado pelo cliente</h3><p>${escapeHtml(o.reportedDefect).replace(/\n/g, '<br/>')}</p></div>
-      ${inspectionHtml ? `<div class="box">${inspectionHtml}</div>` : ''}
+      ${parts.peopleHtml}
+      ${parts.defectHtml}
+      ${parts.inspectionHtml}
       ${o.diagnosis ? `<div class="box"><h3>Laudo técnico</h3><div class="rich">${richTextToHtml(o.diagnosis)}</div></div>` : ''}
       ${itemsHtml}
       ${d.photos.length ? `<p>${d.photos.length} fotografia(s) registrada(s) na entrada.</p>` : ''}
@@ -532,6 +544,48 @@ export class OrderService {
       entityId: o.id,
     });
     await this.uow.run((repos) => this.event(repos, ctx, this.clock.now(), o.id, 'documento', `Emitiu o PDF da OS nº ${o.number}.`));
+    return issued;
+  }
+
+  /** Laudo técnico em PDF: identificação, defeito, avaliação visual, laudo formatado e itens lançados (sem valores). */
+  async printReport(ctx: ActorContext, id: string) {
+    requirePermission(ctx, 'os.visualizar');
+    const d = await this.get(ctx, id);
+    const o = d.order;
+    if (!o.diagnosis || !richTextToPlain(o.diagnosis).trim())
+      throw errors.invalidState('Escreva e salve o laudo técnico antes de gerar o PDF.');
+    const parts = this.docParts(d);
+    const list = (kind: 'servico' | 'produto', title: string) => {
+      const items = d.items.filter((i) => i.kind === kind);
+      if (!items.length) return '';
+      return `<h3>${title}</h3><ul>${items
+        .map(
+          (i) => `<li>${escapeHtml(i.name)}${i.quantity > 1 ? ` (${i.quantity})` : ''}${i.detail ? ` · ${escapeHtml(i.detail)}` : ''}</li>`,
+        )
+        .join('')}</ul>`;
+    };
+    const itemsHtml = list('servico', 'Serviços previstos ou realizados') + list('produto', 'Peças e produtos');
+    const bodyHtml = `<style>${parts.css}</style>
+      <p>OS nº <strong>${o.number}</strong> · Entrada: ${escapeHtml(brDateTime.format(new Date(o.enteredAt)))}</p>
+      ${parts.peopleHtml}
+      ${parts.defectHtml}
+      ${parts.inspectionHtml}
+      <div class="box"><h3>Laudo técnico</h3><div class="rich">${richTextToHtml(o.diagnosis)}</div></div>
+      ${itemsHtml ? `<div class="box">${itemsHtml}</div>` : ''}`;
+    const issued = await this.documents.issue(ctx, {
+      docType: 'laudo',
+      folder: 'Laudos',
+      title: 'Laudo técnico',
+      subtitle: `OS nº ${o.number}`,
+      bodyHtml,
+      technicianName: ctx.userName,
+      customerName: d.customer.name,
+      entity: 'service_orders',
+      entityId: o.id,
+    });
+    await this.uow.run((repos) =>
+      this.event(repos, ctx, this.clock.now(), o.id, 'documento', `Emitiu o PDF do laudo técnico da OS nº ${o.number}.`),
+    );
     return issued;
   }
 }

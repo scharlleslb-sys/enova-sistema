@@ -123,6 +123,13 @@ test('abertura guiada da OS, status, diagnóstico, impressão, cancelamento e pa
   await page.screenshot({ path: 'test-results/45-laudo.png' });
   await page.getByRole('button', { name: 'Salvar' }).click();
   await expect(page.getByText('OS atualizada.')).toBeVisible();
+  await page.getByRole('button', { name: 'Laudo em PDF' }).click();
+  await expect(page.getByText('Laudo em PDF gerado e aberto.')).toBeVisible();
+  const laudoPdf = (await app.evaluate(() => (globalThis as Record<string, unknown>).__opened as string[])).find((f) =>
+    f.includes('Laudos'),
+  )!;
+  expect(existsSync(laudoPdf)).toBe(true);
+  copyFileSync(laudoPdf, 'test-results/46-laudo.pdf');
 
   // Histórico imutável
   await page.getByRole('tab', { name: /Histórico/ }).click();
@@ -134,9 +141,8 @@ test('abertura guiada da OS, status, diagnóstico, impressão, cancelamento e pa
   await page.getByRole('button', { name: 'Imprimir OS' }).click();
   await expect(page.getByText('PDF da OS gerado e guardado na pasta OrdensServico.')).toBeVisible();
   const opened = await app.evaluate(() => (globalThis as Record<string, unknown>).__opened as string[]);
-  const pdf = opened.find((f) => f.endsWith('.pdf'));
+  const pdf = opened.find((f) => f.includes('OrdensServico'));
   expect(pdf).toBeTruthy();
-  expect(pdf).toContain('OrdensServico');
   expect(existsSync(pdf!)).toBe(true);
   copyFileSync(pdf!, 'test-results/44-os.pdf');
 

@@ -31,9 +31,14 @@ export function PaymentsPanel({ detail, onChange }: { detail: OsDetailDTO; onCha
   const f = detail.financial;
   const [registering, setRegistering] = useState(false);
   const [reversing, setReversing] = useState<PaymentDTO | null>(null);
+  // Pagamento recém-registrado: pergunta se já gera o recibo daquele valor.
+  const [askReceipt, setAskReceipt] = useState<PaymentDTO | null>(null);
   const receipt = useMutation({
     mutationFn: (id: string) => call('payments.receipt', { id }),
-    onSuccess: () => notify.ok('Comprovante gerado.'),
+    onSuccess: () => {
+      notify.ok('Comprovante gerado.');
+      setAskReceipt(null);
+    },
     onError: notify.error,
   });
   const canPay = can('os.registrar_pagamento') && detail.order.status !== 'cancelada';
@@ -162,13 +167,43 @@ export function PaymentsPanel({ detail, onChange }: { detail: OsDetailDTO; onCha
           </Table>
         )}
       </Card>
-      {registering && <RegisterModal detail={detail} onClose={() => setRegistering(false)} onSaved={onChange} />}
+      {registering && (
+        <RegisterModal
+          detail={detail}
+          onClose={() => setRegistering(false)}
+          onSaved={(p) => {
+            onChange();
+            setAskReceipt(p);
+          }}
+        />
+      )}
+      <Modal opened={!!askReceipt} onClose={() => setAskReceipt(null)} title="Gerar recibo?" centered>
+        {askReceipt && (
+          <Stack>
+            <Text size="sm">
+              Pagamento de <b>{formatMoney(askReceipt.amountCents)}</b> ({askReceipt.methodName}) registrado com o nº{' '}
+              {askReceipt.receiptNumber}. Deseja gerar o recibo deste valor agora?
+            </Text>
+            <Text size="xs" c="dimmed">
+              Se preferir, o recibo pode ser gerado depois pela lista de pagamentos.
+            </Text>
+            <Group justify="flex-end">
+              <Button variant="default" onClick={() => setAskReceipt(null)}>
+                Agora não
+              </Button>
+              <Button leftSection={<IconFileTypePdf size={16} />} loading={receipt.isPending} onClick={() => receipt.mutate(askReceipt.id)}>
+                Gerar recibo
+              </Button>
+            </Group>
+          </Stack>
+        )}
+      </Modal>
       {reversing && <ReverseModal payment={reversing} onClose={() => setReversing(null)} onSaved={onChange} />}
     </Stack>
   );
 }
 
-function RegisterModal({ detail, onClose, onSaved }: { detail: OsDetailDTO; onClose(): void; onSaved(): void }) {
+function RegisterModal({ detail, onClose, onSaved }: { detail: OsDetailDTO; onClose(): void; onSaved(p: PaymentDTO): void }) {
   // Gerado ao abrir: se o mesmo envio chegar duas vezes, o pagamento não duplica.
   const requestId = useMemo(() => crypto.randomUUID(), []);
   const methods = useQuery({
@@ -202,9 +237,8 @@ function RegisterModal({ detail, onClose, onSaved }: { detail: OsDetailDTO; onCl
       return call('payments.register', input.data);
     },
     onSuccess: (p) => {
-      onSaved();
-      notify.ok(`Pagamento de ${formatMoney(p.amountCents)} registrado (comprovante nº ${p.receiptNumber}).`);
       onClose();
+      onSaved(p);
     },
     onError: (e) => {
       if (e instanceof ApiError && (e.payload.details as { kind?: string } | undefined)?.kind === 'excess') setExcess(e.message);

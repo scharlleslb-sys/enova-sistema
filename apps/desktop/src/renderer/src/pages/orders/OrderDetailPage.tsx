@@ -282,6 +282,14 @@ function TextsCard({ detail, final, onSaved }: { detail: OsDetailDTO; final: boo
     },
     onError: notify.error,
   });
+  const report = useMutation({
+    mutationFn: () => call('orders.printReport', { id: o.id }),
+    onSuccess: () => {
+      notify.ok('Laudo em PDF gerado e aberto.');
+      onSaved();
+    },
+    onError: notify.error,
+  });
 
   return (
     <Card>
@@ -304,13 +312,23 @@ function TextsCard({ detail, final, onSaved }: { detail: OsDetailDTO; final: boo
           placeholder={editable ? undefined : 'Sem laudo registrado.'}
         />
         <Textarea label="Observações" autosize minRows={2} readOnly={!editable} {...form.getInputProps('notes')} />
-        {editable && (
-          <Group justify="flex-end">
+        <Group justify="flex-end">
+          <Button
+            variant="default"
+            leftSection={<IconFileTypePdf size={16} />}
+            onClick={() => report.mutate()}
+            loading={report.isPending}
+            disabled={!o.diagnosis || form.isDirty()}
+            title={form.isDirty() ? 'Salve o laudo antes de gerar o PDF.' : !o.diagnosis ? 'Escreva e salve o laudo primeiro.' : undefined}
+          >
+            Laudo em PDF
+          </Button>
+          {editable && (
             <Button onClick={() => save.mutate()} disabled={!form.isDirty()} loading={save.isPending}>
               Salvar
             </Button>
-          </Group>
-        )}
+          )}
+        </Group>
       </Stack>
     </Card>
   );

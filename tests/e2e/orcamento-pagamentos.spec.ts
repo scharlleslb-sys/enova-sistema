@@ -131,7 +131,12 @@ test('orçamento com desconto e aprovação, pagamentos parciais, crédito, esto
   await page.getByRole('option', { name: 'Dinheiro' }).click();
   await dlg.getByLabel('Observação').fill('sinal');
   await dlg.getByRole('button', { name: 'Registrar', exact: true }).click();
-  await expect(page.getByText('Pagamento de R$ 100,00 registrado (comprovante nº 1).')).toBeVisible();
+  // Ao registrar, pergunta se gera o recibo daquele valor.
+  dlg = page.getByRole('dialog', { name: 'Gerar recibo?' });
+  await expect(dlg.getByText(/Pagamento de R\$ 100,00 \(Dinheiro\) registrado com o nº 1/)).toBeVisible();
+  await dlg.getByRole('button', { name: 'Gerar recibo' }).click();
+  await expect(page.getByText('Comprovante gerado.')).toBeVisible();
+  await expect(dlg).toBeHidden();
   await expect(page.getByText('Parcial · falta R$ 170,00')).toBeVisible();
 
   await page.getByRole('button', { name: 'Registrar pagamento' }).click();
@@ -142,6 +147,7 @@ test('orçamento com desconto e aprovação, pagamentos parciais, crédito, esto
   await dlg.getByRole('button', { name: 'Registrar', exact: true }).click();
   await expect(dlg.getByText(/passa do saldo de R\$ 170,00 em R\$ 30,00/)).toBeVisible();
   await dlg.getByRole('button', { name: 'Confirmar com crédito' }).click();
+  await page.getByRole('dialog', { name: 'Gerar recibo?' }).getByRole('button', { name: 'Agora não' }).click();
   await expect(page.getByText('O cliente pagou R$ 30,00 a mais que o total')).toBeVisible();
   await expect(page.getByText('Pago', { exact: true }).first()).toBeVisible();
   await page.screenshot({ path: 'test-results/62-pagamentos.png' });
@@ -156,8 +162,8 @@ test('orçamento com desconto e aprovação, pagamentos parciais, crédito, esto
   await expect(page.getByText('Parcial · falta R$ 170,00')).toBeVisible();
 
   // Comprovante
-  await page.getByRole('button', { name: 'Comprovante nº 1' }).click();
-  await expect(page.getByText('Comprovante gerado.')).toBeVisible();
+  await page.getByRole('button', { name: 'Comprovante nº 2' }).click();
+  await expect(page.getByText('Comprovante gerado.').first()).toBeVisible();
   const opened = await app.evaluate(() => (globalThis as Record<string, unknown>).__opened as string[]);
   const pdf = opened.find((f) => f.includes('Comprovantes'))!;
   expect(existsSync(pdf)).toBe(true);
