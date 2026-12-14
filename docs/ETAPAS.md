@@ -258,7 +258,7 @@ Igual à Etapa 1 (`pnpm dev`). A migration `0001_dados_empresa` é aplicada auto
 - Taxas e prazos de cartão (valor líquido que cai na conta): feito na Etapa 8.
 
 
-## Etapa 8 — Estoque e financeiro (2026-12-14, aguardando aprovação)
+## Etapa 8 — Estoque e financeiro (concluída em 2026-12-14)
 
 ### O que foi desenvolvido
 - **Estoque** no menu: saldo por produto (valor pelo custo, no mínimo, negativos, reservado em OS), entradas com custo
@@ -296,3 +296,12 @@ Igual à Etapa 1 (`pnpm dev`). A migration `0001_dados_empresa` é aplicada auto
 
 ### Pendente
 - Relatório do total que entrou no mês: Etapa 10 (Relatórios), como pedido.
+
+## Etapa 9 — Laudos técnicos e garantias (2026-12-14, aguardando aprovação)
+- Menu **Laudos**: lista com filtros, novo laudo avulso, editor do rascunho, emissão (trava o laudo), cancelamento com motivo e PDF.
+- Menu **Garantias**: lista por situação (vigente, vencendo, vencida, em análise, encerrada), garantia avulsa, edição, termos padrão, solicitações com análise e parecer, encerramento e comprovante em PDF.
+- Garantias geradas automaticamente na entrega da OS.
+- Aba "Laudos e garantias" na OS (botão "Criar laudo técnico") e abas Laudos/Garantias no equipamento.
+- Alertas no painel.
+- Arquivos: `packages/contracts/src/aftersales.ts`, `packages/core/src/aftersales.ts`, `packages/data/src/repositories-aftersales.ts`, migration `0009_laudos_garantias.sql`, `apps/desktop/src/renderer/src/pages/aftersales/*`.
+- Testes: `packages/data/test/aftersales.test.ts`, `tests/e2e/laudos-garantias.spec.ts`.

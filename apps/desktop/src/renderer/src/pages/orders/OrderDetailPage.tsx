@@ -30,6 +30,7 @@ import {
   IconFileTypePdf,
   IconHistory,
   IconCash,
+  IconCertificate,
   IconPhoto,
   IconReceipt,
   IconTool,
@@ -63,6 +64,8 @@ import { ItemsPanel } from './ItemsPanel';
 import { QuotePanel } from './QuotePanel';
 import { PaymentsPanel } from './PaymentsPanel';
 import { RichTextField, toEditorHtml } from '../../components/RichTextField';
+import { ReportsTable } from '../aftersales/TechReportsPage';
+import { WarrantiesTable } from '../aftersales/WarrantiesPage';
 
 function Field({ label, value }: { label: string; value: string | null | undefined }) {
   return (
@@ -225,6 +228,9 @@ export function OrderDetailPage() {
           <Tabs.Tab value="fotos" leftSection={<IconPhoto size={16} />}>
             Fotos ({d.photos.length})
           </Tabs.Tab>
+          <Tabs.Tab value="laudos" leftSection={<IconCertificate size={16} />}>
+            Laudos e garantias
+          </Tabs.Tab>
           <Tabs.Tab value="historico" leftSection={<IconHistory size={16} />}>
             Histórico ({d.events.length})
           </Tabs.Tab>
@@ -251,6 +257,9 @@ export function OrderDetailPage() {
         </Tabs.Panel>
         <Tabs.Panel value="fotos">
           <PhotosPanel equipmentId={d.equipment.id} orderId={o.id} photos={d.photos} editable={!final && session.can('os.editar')} />
+        </Tabs.Panel>
+        <Tabs.Panel value="laudos">
+          <AftersalesPanel orderId={o.id} />
         </Tabs.Panel>
         <Tabs.Panel value="historico">
           <EventsCard detail={d} />
@@ -650,5 +659,36 @@ function StatusModal({
         </Group>
       </Stack>
     </Modal>
+  );
+}
+
+function AftersalesPanel({ orderId }: { orderId: string }) {
+  const navigate = useNavigate();
+  const session = useSession();
+  const create = useMutation({
+    mutationFn: () => call('techReports.fromOrder', { orderId }),
+    onSuccess: (r) => navigate(`/laudos/${r.id}`),
+    onError: (e) => notify.error(e),
+  });
+  return (
+    <Stack>
+      <Card withBorder>
+        <Group justify="space-between" mb="sm">
+          <Title order={5}>Laudos técnicos</Title>
+          {session.can('laudos.cadastrar') && (
+            <Button size="xs" leftSection={<IconCertificate size={14} />} loading={create.isPending} onClick={() => create.mutate()}>
+              Criar laudo técnico
+            </Button>
+          )}
+        </Group>
+        <ReportsTable filter={{ orderId }} />
+      </Card>
+      <Card withBorder>
+        <Title order={5} mb="sm">
+          Garantias
+        </Title>
+        <WarrantiesTable filter={{ orderId }} />
+      </Card>
+    </Stack>
   );
 }

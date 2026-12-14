@@ -12,6 +12,8 @@ import { useSession } from '../../lib/session';
 import { PageHeader } from '../../components/PageHeader';
 import { HistoryList } from '../../components/HistoryList';
 import { RelatedOrders } from '../../components/RelatedOrders';
+import { ReportsTable } from '../aftersales/TechReportsPage';
+import { WarrantiesTable } from '../aftersales/WarrantiesPage';
 import { EquipmentFormModal } from './EquipmentForm';
 import { PhotosPanel } from './PhotosPanel';
 import { InspectionPanel } from './InspectionPanel';
@@ -136,6 +138,8 @@ export function EquipmentDetailPage() {
               Ordens de serviço
             </Tabs.Tab>
           )}
+          {can('laudos.visualizar') && <Tabs.Tab value="laudos">Laudos</Tabs.Tab>}
+          {can('garantias.visualizar') && <Tabs.Tab value="garantias">Garantias</Tabs.Tab>}
           <Tabs.Tab value="historico" leftSection={<IconHistory size={16} />}>
             Histórico
           </Tabs.Tab>
@@ -151,6 +155,16 @@ export function EquipmentDetailPage() {
             <RelatedOrders customerId={e.customerId} equipmentId={e.id} />
           </Tabs.Panel>
         )}
+        <Tabs.Panel value="laudos">
+          <Card withBorder>
+            <ReportsTable filter={{ equipmentId: e.id }} />
+          </Card>
+        </Tabs.Panel>
+        <Tabs.Panel value="garantias">
+          <Card withBorder p={0}>
+            <WarrantiesTable filter={{ equipmentId: e.id }} />
+          </Card>
+        </Tabs.Panel>
         <Tabs.Panel value="historico">
           <Card>
             <HistoryList items={history.data} loading={history.isLoading} />
