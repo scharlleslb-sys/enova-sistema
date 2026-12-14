@@ -161,8 +161,8 @@ describe('ordens de serviço', () => {
     os = await env.orders.updateTexts(ctx, { id: os.id, version: os.version, reportedDefect: os.reportedDefect, diagnosis: 'Curto no CI de carga; trocar o CI.', notes: null });
     const ev = (await env.orders.get(ctx, os.id)).events.filter((x) => x.kind === 'diagnostico');
     expect(ev.map((x) => [x.summary, x.before, x.after])).toEqual([
-      ['Alterou o diagnóstico técnico.', 'Curto no circuito de carga.', 'Curto no CI de carga; trocar o CI.'],
-      ['Registrou o diagnóstico técnico.', null, 'Curto no circuito de carga.'],
+      ['Alterou o laudo técnico.', 'Curto no circuito de carga.', 'Curto no CI de carga; trocar o CI.'],
+      ['Registrou o laudo técnico.', null, 'Curto no circuito de carga.'],
     ]);
     expect(os.reportedDefect).toBe('Não liga depois que caiu café no teclado.');
   });

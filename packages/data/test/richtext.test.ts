@@ -1,0 +1,42 @@
+import { describe, expect, it } from 'vitest';
+import { companyInputSchema, customerInputSchema, equipmentInputSchema, richTextToHtml, richTextToPlain, sanitizeRichText, schemas } from '@enova/contracts';
+import { setup, withAdmin } from './helpers';
+
+describe('laudo técnico com formatação', () => {
+  it('mantém só negrito, itálico, sublinhado, listas e tamanhos permitidos', () => {
+    const dirty =
+      '<p>Placa <strong>queimada</strong> <em>perto</em> <u>do</u> <span style="font-size: 18px; color: red">CI</span><script>alert(1)</script><img src=x onerror=alert(1)></p><p onclick="x()">ok <span style="font-size: 99px">grande</span></p>';
+    expect(sanitizeRichText(dirty)).toBe(
+      '<p>Placa <strong>queimada</strong> <em>perto</em> <u>do</u> <span style="font-size: 18px">CI</span>alert(1)</p><p>ok <span>grande</span></p>',
+    );
+    expect(richTextToPlain('<p>Linha <strong>1</strong></p><ul><li>a &amp; b</li></ul>')).toBe('Linha 1\na & b');
+    // texto antigo (simples) continua funcionando
+    expect(richTextToHtml('a < b\nc')).toBe('a &lt; b<br/>c');
+    // editor vazio vira "sem laudo"
+    const id = '0190f5c2-0000-7000-8000-000000000000';
+    expect(schemas['orders.updateTexts'].parse({ id, version: 1, reportedDefect: 'Não liga', diagnosis: '<p></p>', notes: null }).diagnosis).toBeNull();
+  });
+
+  it('no PDF a avaliação visual vem antes do laudo, com a formatação', async () => {
+    const env = setup();
+    const { ctx } = await withAdmin(env);
+    await env.company.update(ctx, companyInputSchema.parse({ legalName: 'Enova Informática LTDA', documentPreferences: {} }));
+    const c = await env.customers.create(ctx, schemas['customers.create'].parse({ data: customerInputSchema.parse({ name: 'Ana' }) }));
+    const e = await env.equipment.create(ctx, equipmentInputSchema.parse({ customerId: c.id, type: 'notebook', brand: 'Dell' }));
+    const os = await env.orders.open(
+      ctx,
+      schemas['orders.open'].parse({ customerId: c.id, equipmentId: e.id, reportedDefect: 'Não liga.', inspection: { generalCondition: 'bom', items: [], accessories: [] } }),
+    );
+    const saved = await env.orders.updateTexts(
+      ctx,
+      schemas['orders.updateTexts'].parse({ id: os.id, version: os.version, reportedDefect: 'Não liga.', diagnosis: '<p>Curto no <strong>CI de carga</strong>.</p>', notes: null }),
+    );
+    expect(saved.diagnosis).toBe('<p>Curto no <strong>CI de carga</strong>.</p>');
+    const d = await env.orders.get(ctx, os.id);
+    expect(d.events.find((x) => x.kind === 'diagnostico')?.after).toBe('Curto no CI de carga.');
+    await env.orders.print(ctx, os.id);
+    const html = env.pdf.last!;
+    expect(html).toContain('<strong>CI de carga</strong>');
+    expect(html.indexOf('Avaliação visual e estado físico')).toBeLessThan(html.indexOf('Laudo técnico'));
+  });
+});

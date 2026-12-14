@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { OsItemDTO, OsTotalsDTO } from './catalog';
+import { isRichText, richTextToPlain, sanitizeRichText } from './richtext';
 import { checkInspection, inspectionFieldsSchema, type CustomerDTO, type EquipmentDTO, type InspectionDTO, type PhotoDTO } from './customers';
 import { OS_STATUSES, type OsStatusKey } from './os-status';
 
@@ -161,7 +162,8 @@ export const orderSchemas = {
     id,
     version: z.number().int(),
     reportedDefect: z.string().trim().min(3, 'Descreva o defeito relatado pelo cliente.').max(4000),
-    diagnosis: optText(8000),
+    /** Laudo técnico: texto formatado (negrito, itálico, sublinhado, tamanho) ou texto simples. */
+    diagnosis: optText(20000).transform((v) => (v && isRichText(v) ? (richTextToPlain(v) ? sanitizeRichText(v) : null) : v)),
     notes: optText(4000),
   }),
   'orders.changeStatus': z

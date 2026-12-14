@@ -110,9 +110,17 @@ test('abertura guiada da OS, status, diagnóstico, impressão, cancelamento e pa
   await dlg.getByRole('button', { name: 'Confirmar' }).click();
   await expect(page.getByText('OS nº 1: Em avaliação.')).toBeVisible();
 
-  // Diagnóstico técnico
-  await page.getByRole('tab', { name: /Defeito e diagnóstico/ }).click();
-  await page.getByLabel('Diagnóstico técnico').fill('Curto na placa-mãe, linha de 19V.');
+  // Laudo técnico com formatação
+  await page.getByRole('tab', { name: /Defeito e laudo/ }).click();
+  const laudo = page.getByRole('textbox', { name: 'Laudo técnico' });
+  await laudo.click();
+  await page.keyboard.type('Curto na placa-mãe, ');
+  await page.getByRole('button', { name: 'Negrito' }).click();
+  await page.keyboard.type('linha de 19V');
+  await page.getByRole('button', { name: 'Negrito' }).click();
+  await page.keyboard.type('.');
+  await expect(laudo.locator('strong')).toHaveText('linha de 19V');
+  await page.screenshot({ path: 'test-results/45-laudo.png' });
   await page.getByRole('button', { name: 'Salvar' }).click();
   await expect(page.getByText('OS atualizada.')).toBeVisible();
 

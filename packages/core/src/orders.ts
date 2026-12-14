@@ -1,6 +1,8 @@
 import {
   ACCESSORIES,
   computeTotals,
+  richTextToHtml,
+  richTextToPlain,
   formatMoney,
   formatPercent,
   PRODUCT_USAGES,
@@ -289,9 +291,9 @@ export class OrderService {
       if (before.reportedDefect !== input.reportedDefect)
         await this.event(repos, ctx, at, input.id, 'defeito', 'Alterou o defeito relatado.', { before: before.reportedDefect, after: input.reportedDefect });
       if ((before.diagnosis ?? null) !== input.diagnosis)
-        await this.event(repos, ctx, at, input.id, 'diagnostico', before.diagnosis ? 'Alterou o diagnóstico técnico.' : 'Registrou o diagnóstico técnico.', {
-          before: before.diagnosis,
-          after: input.diagnosis,
+        await this.event(repos, ctx, at, input.id, 'diagnostico', before.diagnosis ? 'Alterou o laudo técnico.' : 'Registrou o laudo técnico.', {
+          before: richTextToPlain(before.diagnosis) || null,
+          after: richTextToPlain(input.diagnosis) || null,
         });
       if ((before.notes ?? null) !== input.notes)
         await this.event(repos, ctx, at, input.id, 'observacao', 'Alterou as observações.', { before: before.notes, after: input.notes });
@@ -404,6 +406,8 @@ export class OrderService {
         .box{border:1px solid #ddd;border-radius:6px;padding:8px 10px;margin-top:8px}
         .status{display:inline-block;padding:2px 8px;border-radius:10px;color:#fff;font-size:11px;background:${status.color}}
         h3{margin:12px 0 4px;font-size:13px}
+        .rich p{margin:0 0 4px}
+        .rich ul,.rich ol{margin:2px 0 4px 18px;padding:0}
       </style>
       <p>Entrada: <strong>${escapeHtml(brDateTime.format(new Date(o.enteredAt)))}</strong> · Status: <span class="status">${escapeHtml(status.label)}</span>${
         o.openedByName ? ` · Atendente: ${escapeHtml(o.openedByName)}` : ''
@@ -416,8 +420,8 @@ export class OrderService {
         <div class="box"><h3>Equipamento</h3><table class="kv">${row('Equipamento', equipmentLabel(e))}${row('Nº de série', e.serialNumber)}${row('TAG', e.tag)}${config}</table></div>
       </div>
       <div class="box"><h3>Defeito relatado pelo cliente</h3><p>${escapeHtml(o.reportedDefect).replace(/\n/g, '<br/>')}</p></div>
-      ${o.diagnosis ? `<div class="box"><h3>Diagnóstico técnico</h3><p>${escapeHtml(o.diagnosis).replace(/\n/g, '<br/>')}</p></div>` : ''}
       ${inspectionHtml ? `<div class="box">${inspectionHtml}</div>` : ''}
+      ${o.diagnosis ? `<div class="box"><h3>Laudo técnico</h3><div class="rich">${richTextToHtml(o.diagnosis)}</div></div>` : ''}
       ${itemsHtml}
       ${d.photos.length ? `<p>${d.photos.length} fotografia(s) registrada(s) na entrada.</p>` : ''}
       ${o.notes ? `<p><strong>Observações:</strong> ${escapeHtml(o.notes)}</p>` : ''}`;

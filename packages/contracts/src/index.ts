@@ -6,3 +6,4 @@ export * from './validators';
 export * from './customers';
 export * from './orders';
 export * from './catalog';
+export * from './richtext';

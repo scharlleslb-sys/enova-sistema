@@ -25,6 +25,7 @@ import { useSession } from '../../lib/session';
 import { OsStatusBadge } from '../../components/OsStatusBadge';
 import { PhotosPanel } from '../equipment/PhotosPanel';
 import { ItemsPanel } from './ItemsPanel';
+import { RichTextField, toEditorHtml } from '../../components/RichTextField';
 
 function Field({ label, value }: { label: string; value: string | null | undefined }) {
   return (
@@ -153,7 +154,7 @@ export function OrderDetailPage() {
       <Tabs defaultValue="atendimento" keepMounted={false}>
         <Tabs.List mb="md">
           <Tabs.Tab value="atendimento" leftSection={<IconTool size={16} />}>
-            Defeito e diagnóstico
+            Defeito e laudo
           </Tabs.Tab>
           <Tabs.Tab value="itens" leftSection={<IconReceipt size={16} />}>
             Serviços e produtos ({d.items.length})
@@ -195,9 +196,9 @@ function TextsCard({ detail, final, onSaved }: { detail: OsDetailDTO; final: boo
   const session = useSession();
   const o = detail.order;
   const editable = !final && session.can('os.editar');
-  const form = useForm({ initialValues: { reportedDefect: o.reportedDefect, diagnosis: o.diagnosis ?? '', notes: o.notes ?? '' } });
+  const form = useForm({ initialValues: { reportedDefect: o.reportedDefect, diagnosis: toEditorHtml(o.diagnosis), notes: o.notes ?? '' } });
   useEffect(() => {
-    const v = { reportedDefect: o.reportedDefect, diagnosis: o.diagnosis ?? '', notes: o.notes ?? '' };
+    const v = { reportedDefect: o.reportedDefect, diagnosis: toEditorHtml(o.diagnosis), notes: o.notes ?? '' };
     form.setValues(v);
     form.resetDirty(v);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -222,14 +223,14 @@ function TextsCard({ detail, final, onSaved }: { detail: OsDetailDTO; final: boo
           readOnly={!editable}
           {...form.getInputProps('reportedDefect')}
         />
-        <Textarea
-          label="Diagnóstico técnico"
-          description="O que o técnico constatou. Cada alteração fica guardada no histórico."
-          autosize
-          minRows={4}
+        <RichTextField
+          label="Laudo técnico"
+          description="O que o técnico constatou. Use negrito, itálico e tamanho de letra se quiser. Cada alteração fica no histórico."
+          value={form.values.diagnosis}
+          onChange={(html) => form.setFieldValue('diagnosis', html)}
           readOnly={!editable}
-          placeholder={editable ? 'Descreva o diagnóstico depois da avaliação.' : 'Sem diagnóstico registrado.'}
-          {...form.getInputProps('diagnosis')}
+          resetKey={o.version}
+          placeholder={editable ? undefined : 'Sem laudo registrado.'}
         />
         <Textarea label="Observações" autosize minRows={2} readOnly={!editable} {...form.getInputProps('notes')} />
         {editable && (
