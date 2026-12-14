@@ -191,6 +191,9 @@ Modelo completo planejado (próximas etapas): ver seção "Modelagem inicial do 
   só com o caixa aberto; os de OS seguem o pagamento (desfaz-se estornando na OS).
 - Fechamento grava esperado, contado, diferença e justificativa (obrigatória se houver diferença) e gera o
   relatório em PDF (`Caixa/`). Reabrir: somente administrador, com motivo; o fechamento anterior fica na auditoria.
+- Saldo atual do caixa = valor inicial + todas as entradas − todas as saídas = dinheiro na gaveta + PIX/cartões/outros.
+- Previsão de entrada (`cashForecast`): soma do saldo a receber das OS com orçamento aprovado e não canceladas; OS
+  com pagamento parcial entra só pelo que falta. Não faz parte do saldo do caixa.
 - Permissões: `caixa.visualizar`, `caixa.abrir_fechar`, `caixa.lancar`, `caixa.reabrir` (+ perfil administrador).
 
 ## 7. Segurança

@@ -5,6 +5,8 @@ import {
   formatMoney,
   PAYMENT_KINDS,
   type CashCurrentDTO,
+  type CashForecastDTO,
+  financialSummary,
   type CashMovementDTO,
   type CashNoSessionRule,
   type CashSessionDetailDTO,
@@ -28,6 +30,8 @@ import type {
 import { can, requireAdmin, requirePermission } from './authorization';
 import { recordAudit } from './audit';
 import type { DocumentService } from './documents';
+import { toItemDTO } from './catalog';
+import { toPaymentDTO, toQuoteDTO } from './payments';
 
 /*
  * Etapa 7: caixa.
@@ -171,6 +175,29 @@ async function postReversal(repos: Repositories, ctx: ActorContext, at: Date, se
 }
 
 /**
+ * Previsão de entrada: OS com orçamento aprovado (não canceladas) que ainda têm saldo a receber.
+ * OS sem pagamento entra pelo total; com pagamento parcial, só pelo que resta.
+ */
+export async function cashForecast(repos: Repositories): Promise<CashForecastDTO> {
+  const items: CashForecastDTO['items'] = [];
+  for (const o of await repos.orders.listQuoteApproved()) {
+    const quote = toQuoteDTO(o, (await repos.orderItems.listByOrder(o.id)).map(toItemDTO));
+    const fin = financialSummary(quote.finalCents, (await repos.payments.listByOrder(o.id)).map(toPaymentDTO));
+    if (fin.balanceCents > 0)
+      items.push({
+        orderId: o.id,
+        orderNumber: o.number,
+        customerName: o.customerName,
+        totalCents: fin.totalCents,
+        paidCents: fin.paidCents,
+        balanceCents: fin.balanceCents,
+      });
+  }
+  items.sort((a, b) => a.orderNumber - b.orderNumber);
+  return { totalCents: items.reduce((a, i) => a + i.balanceCents, 0), items };
+}
+
+/**
  * Chamado pelo registro de pagamento (dentro da mesma transação).
  * Devolve o caixa em que entrou, ou null se ficou pendente. Lança erro se a regra for bloquear.
  */
@@ -221,6 +248,7 @@ export class CashService {
     let summary: CashSummaryDTO | null = null;
     if (open) summary = (await this.detail(repos, open)).summary;
     return {
+      forecast: await cashForecast(repos),
       session: open ? toCashSessionDTO(open) : null,
       summary,
       pending: { count: pending.length, totalCents: pending.reduce((a, p) => a + p.amountCents, 0) },
@@ -555,8 +583,12 @@ export class CashService {
           ${row('Despesas, compras e retiradas', `− ${money(sum.expensesCents)}`)}
           ${row('Sangrias', `− ${money(sum.sangriaCents)}`)}
           ${row('Estornos de OS', `− ${money(sum.reversalsCents)}`)}
-          ${row('Total de entradas', money(sum.inCents), 'strong')}
+          ${row('Saldo inicial', money(sum.openingCashCents))}
+          ${row('Total de entradas', money(sum.inCents))}
           ${row('Total de saídas', `− ${money(sum.outCents)}`)}
+          ${row(closed ? 'Saldo do caixa no fechamento' : 'Saldo atual do caixa', money(sum.balanceCents), 'strong')}
+          ${row('Em dinheiro (gaveta)', money(sum.expectedCashCents))}
+          ${row('Em PIX, cartões e outros', money(sum.nonCashNetCents))}
         </table></div>
       </div>
       <div class="box"><h3>Por forma de pagamento</h3>

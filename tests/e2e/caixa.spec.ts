@@ -158,6 +158,14 @@ test('caixa: pagamento com caixa fechado, abertura, lançamentos, fechamento com
 
   // Dinheiro esperado = 50 + 80 + 20 − 15 − 100 = 35; PIX 120 fora da gaveta
   await expect(page.getByText('R$ 35,00').first()).toBeVisible();
+  const saldo = page.getByLabel('Saldo atual do caixa');
+  await expect(saldo.getByText('R$ 155,00')).toBeVisible();
+  await expect(saldo.getByText('Inicial R$ 50,00 + entradas R$ 220,00 − saídas R$ 115,00')).toBeVisible();
+  await page.getByRole('heading', { name: 'Caixa', exact: true }).scrollIntoViewIfNeeded();
+  await page.screenshot({ path: 'test-results/70-caixa-saldo.png' });
+  await expect(
+    page.getByLabel('Previsão de entrada').getByText('Saldo a receber das OS com orçamento aprovado', { exact: false }),
+  ).toBeVisible();
   const kinds = page.getByRole('table', { name: 'Totais por forma de pagamento' });
   await expect(kinds.getByRole('row', { name: /PIX R\$ 120,00 R\$ 0,00 R\$ 120,00/ })).toBeVisible();
   await page.screenshot({ path: 'test-results/71-caixa-aberto.png' });

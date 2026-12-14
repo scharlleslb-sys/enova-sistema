@@ -124,6 +124,8 @@ export interface CashSummaryDTO {
   expensesCents: number;
   reversalsCents: number;
   byKind: CashKindTotals[];
+  /** Saldo atual do caixa = valor inicial + todas as entradas − todas as saídas (dinheiro + outras formas). */
+  balanceCents: number;
   /** Dinheiro que deveria estar na gaveta: abertura + entradas em dinheiro − saídas em dinheiro. */
   expectedCashCents: number;
   /** Recebido por PIX, cartões, transferência, boleto e outras formas (não está na gaveta). */
@@ -136,7 +138,14 @@ export interface CashSessionDetailDTO {
   summary: CashSummaryDTO;
 }
 
+/** OS aprovadas com saldo a receber: a previsão soma só o que falta receber de cada uma. */
+export interface CashForecastDTO {
+  totalCents: number;
+  items: { orderId: string; orderNumber: number; customerName: string; totalCents: number; paidCents: number; balanceCents: number }[];
+}
+
 export interface CashCurrentDTO {
+  forecast: CashForecastDTO;
   session: CashSessionDTO | null;
   summary: CashSummaryDTO | null;
   /** Pagamentos de OS recebidos com o caixa fechado, que entram na próxima abertura. */
@@ -159,10 +168,13 @@ export function cashSummary(
     return { kind, label: PAYMENT_KINDS[kind], inCents, outCents, netCents: inCents - outCents };
   });
   const cash = byKind.find((k) => k.kind === 'dinheiro')!;
+  const inCents = sum((m) => m.direction === 'entrada');
+  const outCents = sum((m) => m.direction === 'saida');
   return {
     openingCashCents,
-    inCents: sum((m) => m.direction === 'entrada'),
-    outCents: sum((m) => m.direction === 'saida'),
+    inCents,
+    outCents,
+    balanceCents: openingCashCents + inCents - outCents,
     receivedFromOrdersCents: sum((m) => m.kind === 'entrada_os'),
     manualInCents: sum((m) => m.kind === 'entrada_manual'),
     suprimentoCents: sum((m) => m.kind === 'suprimento'),

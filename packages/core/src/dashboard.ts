@@ -3,6 +3,7 @@ import type { ActorContext } from './context';
 import type { Clock } from './ids';
 import type { UnitOfWork } from './ports';
 import { can } from './authorization';
+import { cashForecast } from './cash';
 
 export interface DashboardSources {
   /** Data do último backup verificado, se houver. */
@@ -156,11 +157,15 @@ export class DashboardService {
     if (can(ctx, 'caixa.visualizar')) {
       const open = await this.uow.read.cashSessions.findOpen();
       const pending = await this.uow.read.payments.listWithoutCash();
+      const forecast = await cashForecast(this.uow.read);
       const sum = open ? cashSummary(open.openingCashCents, await this.uow.read.cashMovements.listBySession(open.id)) : null;
       cash = {
         openNumber: open?.number ?? null,
         openedAt: open?.openedAt.toISOString() ?? null,
         openedByName: open?.openedByName ?? null,
+        balanceCents: sum?.balanceCents ?? 0,
+        forecastCents: forecast.totalCents,
+        forecastCount: forecast.items.length,
         expectedCashCents: sum?.expectedCashCents ?? 0,
         inCents: sum?.inCents ?? 0,
         outCents: sum?.outCents ?? 0,

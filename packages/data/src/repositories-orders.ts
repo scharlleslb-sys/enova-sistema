@@ -1,4 +1,4 @@
-import { and, count, desc, eq, inArray, isNotNull, like, lt, or, sql, gte, type SQL } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, isNotNull, isNull, like, lt, ne, or, sql, gte, type SQL } from 'drizzle-orm';
 import { normalizeSearch, onlyDigits, OPEN_STATUSES, type OsStatusKey } from '@enova/contracts';
 import type { AuditMeta, OrderEventRecord, OrderPatch, OrderRecord, OrderRepository, OrderRow } from '@enova/core';
 import type { Db } from './database';
@@ -203,6 +203,13 @@ class SqliteOrderRepository implements OrderRepository {
     const saved = this.mapRecord(this.db.select().from(serviceOrders).where(eq(serviceOrders.id, id)).get()!);
     writeChange(this.db, 'service_orders', id, 'update', saved.version, saved, meta);
     return saved;
+  }
+
+  async listQuoteApproved() {
+    return this.rows()
+      .where(and(isNull(serviceOrders.deletedAt), eq(serviceOrders.quoteStatus, 'aprovado'), ne(serviceOrders.status, 'cancelada')))
+      .all()
+      .map((r) => this.mapRow(r));
   }
 
   async countByStatus() {

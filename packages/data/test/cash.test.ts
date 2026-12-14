@@ -15,11 +15,11 @@ const fail = async (p: Promise<unknown>) => {
   }
 };
 
-async function scenario(env: Env, ctx: Ctx) {
+async function scenario(env: Env, ctx: Ctx, n = 1) {
   await env.company.update(ctx, companyInputSchema.parse({ legalName: 'Enova Informática LTDA', documentPreferences: {} }));
   const c = await env.customers.create(
     ctx,
-    schemas['customers.create'].parse({ data: customerInputSchema.parse({ name: 'João da Silva' }) }),
+    schemas['customers.create'].parse({ data: customerInputSchema.parse({ name: ['João da Silva', 'Ana Prado', 'Bruno Costa', 'Carla Dias'][n - 1] }) }),
   );
   const e = await env.equipment.create(ctx, equipmentInputSchema.parse({ customerId: c.id, type: 'notebook', brand: 'Dell' }));
   const os = await env.orders.open(
@@ -31,7 +31,7 @@ async function scenario(env: Env, ctx: Ctx) {
       inspection: { generalCondition: 'bom', items: [], accessories: [] },
     }),
   );
-  const s = await env.catalog.createService(ctx, schemas['services.create'].parse({ name: 'Reparo de placa', priceCents: 50000 }));
+  const s = await env.catalog.createService(ctx, schemas['services.create'].parse({ name: `Reparo de placa ${n}`, priceCents: 50000 }));
   await env.catalog.addItem(
     ctx,
     schemas['orders.addItem'].parse({ orderId: os.id, kind: 'servico', catalogId: s.id, values: { quantity: 1, unitPriceCents: 50000 } }),
@@ -71,6 +71,9 @@ describe('cálculo do caixa', () => {
     expect(s.byKind.find((k) => k.kind === 'pix')!.inCents).toBe(20000);
     expect(s.inCents).toBe(43000);
     expect(s.outCents).toBe(5000);
+    // Saldo atual = inicial + entradas − saídas (todas as formas) = gaveta + fora da gaveta
+    expect(s.balanceCents).toBe(48000);
+    expect(s.balanceCents).toBe(s.expectedCashCents + s.nonCashNetCents);
   });
 });
 
@@ -249,5 +252,40 @@ describe('lançamentos, fechamento e reabertura', () => {
     expect(await fail(open(env, emp, 0))).toContain('FORBIDDEN');
     await open(env, ctx, 0);
     expect(await fail(move(env, emp, { kind: 'suprimento', amountCents: 100 }))).toContain('FORBIDDEN');
+  });
+});
+
+describe('previsão de entrada', () => {
+  it('soma o que falta receber das OS aprovadas', async () => {
+    const env = setup();
+    const { ctx } = await withAdmin(env);
+    const approve = async (orderId: string) => {
+      const v = (await env.orders.get(ctx, orderId)).order.version;
+      await env.payments.decide(
+        ctx,
+        schemas['quotes.decide'].parse({ orderId, version: v, decision: 'aprovado', customerName: 'Cliente', channel: 'presencial' }),
+      );
+    };
+    // OS 1 aprovada sem pagamento: entra pelo total (R$ 500)
+    const a = await scenario(env, ctx);
+    await approve(a.os.id);
+    // OS 2 aprovada com R$ 100 pago: entra só o que falta (R$ 400)
+    const b = await scenario(env, ctx, 2);
+    await approve(b.os.id);
+    await pay(env, ctx, b.os.id, b.m.dinheiro, 10000);
+    // OS 3 não aprovada: fora
+    await scenario(env, ctx, 3);
+    // OS 4 aprovada e paga: fora
+    const d = await scenario(env, ctx, 4);
+    await approve(d.os.id);
+    await pay(env, ctx, d.os.id, d.m.pix, 50000);
+
+    const f = (await env.cash.current(ctx)).forecast;
+    expect(f.items.map((i) => [i.orderNumber, i.balanceCents])).toEqual([
+      [a.os.number, 50000],
+      [b.os.number, 40000],
+    ]);
+    expect(f.totalCents).toBe(90000);
+    expect((await env.dashboard.summary(ctx)).cash).toMatchObject({ forecastCents: 90000, forecastCount: 2 });
   });
 });

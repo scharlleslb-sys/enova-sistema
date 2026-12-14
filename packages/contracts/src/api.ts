@@ -392,6 +392,10 @@ export interface DashboardSummaryDTO {
     openNumber: number | null;
     openedAt: string | null;
     openedByName: string | null;
+    balanceCents: number;
+    /** Previsão de entrada: saldo a receber das OS aprovadas. */
+    forecastCents: number;
+    forecastCount: number;
     expectedCashCents: number;
     inCents: number;
     outCents: number;

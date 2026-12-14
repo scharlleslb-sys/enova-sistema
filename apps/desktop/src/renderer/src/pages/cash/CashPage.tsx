@@ -38,6 +38,7 @@ import {
   CASH_OUT_CATEGORIES,
   formatMoney,
   schemas,
+  type CashForecastDTO,
   type CashMovementDTO,
   type CashNoSessionRule,
   type CashSessionDetailDTO,
@@ -140,10 +141,15 @@ export function CashPage() {
         <Tabs.Panel value="atual">
           {current.isLoading || (isOpen && !d) ? (
             <Loader />
-          ) : isOpen && d ? (
-            <SessionView detail={d} onChange={refresh} />
           ) : (
-            <OpenCard pending={current.data!.pending} rule={current.data!.rule} onOpened={refresh} />
+            <Stack>
+              {isOpen && d ? (
+                <SessionView detail={d} onChange={refresh} />
+              ) : (
+                <OpenCard pending={current.data!.pending} rule={current.data!.rule} onOpened={refresh} />
+              )}
+              <ForecastCard forecast={current.data!.forecast} />
+            </Stack>
           )}
         </Tabs.Panel>
         <Tabs.Panel value="historico">
@@ -153,6 +159,57 @@ export function CashPage() {
       {moving && d && <MovementModal kind={moving} detail={d} onClose={() => setMoving(null)} onSaved={refresh} />}
       {closing && d && <CloseModal detail={d} onClose={() => setClosing(false)} onSaved={refresh} />}
     </>
+  );
+}
+
+/** Previsão de entrada: quanto falta receber das OS com orçamento aprovado. */
+function ForecastCard({ forecast }: { forecast: CashForecastDTO }) {
+  const navigate = useNavigate();
+  return (
+    <Card aria-label="Previsão de entrada">
+      <Group justify="space-between" align="flex-start" mb={forecast.items.length ? 'sm' : 0}>
+        <Stack gap={2}>
+          <Text size="sm" c="dimmed">
+            Previsão de entrada
+          </Text>
+          <Text fw={800} fz={26} c="blue.8">
+            {formatMoney(forecast.totalCents)}
+          </Text>
+          <Text size="xs" c="dimmed">
+            Saldo a receber das OS com orçamento aprovado. OS já paga em parte entra só pelo que falta. Não faz parte do saldo do caixa.
+          </Text>
+        </Stack>
+        <Badge variant="light" color="blue">
+          {forecast.items.length} OS
+        </Badge>
+      </Group>
+      {forecast.items.length > 0 && (
+        <Table highlightOnHover verticalSpacing={4} aria-label="OS na previsão de entrada">
+          <Table.Thead>
+            <Table.Tr>
+              <Table.Th>OS</Table.Th>
+              <Table.Th>Cliente</Table.Th>
+              <Table.Th ta="right">Total</Table.Th>
+              <Table.Th ta="right">Já recebido</Table.Th>
+              <Table.Th ta="right">Falta receber</Table.Th>
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
+            {forecast.items.map((i) => (
+              <Table.Tr key={i.orderId} style={{ cursor: 'pointer' }} onClick={() => navigate(`/os/${i.orderId}`)}>
+                <Table.Td>Nº {i.orderNumber}</Table.Td>
+                <Table.Td>{i.customerName}</Table.Td>
+                <Table.Td ta="right">{formatMoney(i.totalCents)}</Table.Td>
+                <Table.Td ta="right">{formatMoney(i.paidCents)}</Table.Td>
+                <Table.Td ta="right" fw={600}>
+                  {formatMoney(i.balanceCents)}
+                </Table.Td>
+              </Table.Tr>
+            ))}
+          </Table.Tbody>
+        </Table>
+      )}
+    </Card>
   );
 }
 
@@ -287,11 +344,57 @@ function SessionView({ detail, onChange }: { detail: CashSessionDetailDTO; onCha
           </Text>
         )}
       </Card>
-      <SimpleGrid cols={{ base: 2, md: 4 }}>
-        {box('Dinheiro esperado na gaveta', formatMoney(sum.expectedCashCents), 'Inicial + entradas − saídas em dinheiro', 'green.8')}
-        {box('Entradas', formatMoney(sum.inCents), `${formatMoney(sum.receivedFromOrdersCents)} das OS`)}
-        {box('Saídas', formatMoney(sum.outCents), `Sangrias ${formatMoney(sum.sangriaCents)}`, sum.outCents ? 'red.7' : undefined)}
-        {box('Recebido fora da gaveta', formatMoney(sum.nonCashNetCents), 'PIX, cartões, transferência, boleto')}
+      <Card withBorder padding="md" aria-label="Saldo atual do caixa">
+        <Group justify="space-between" align="flex-start" wrap="wrap" gap="lg">
+          <Stack gap={2}>
+            <Text size="sm" c="dimmed">
+              {closed ? 'Saldo do caixa no fechamento' : 'Saldo atual do caixa'}
+            </Text>
+            <Text fw={800} fz={32} c="enova">
+              {formatMoney(sum.balanceCents)}
+            </Text>
+            <Text size="sm" c="dimmed">
+              Inicial {formatMoney(sum.openingCashCents)} + entradas {formatMoney(sum.inCents)} − saídas {formatMoney(sum.outCents)}
+            </Text>
+          </Stack>
+          <SimpleGrid cols={2} spacing="lg">
+            <Stack gap={2}>
+              <Text size="sm" c="dimmed">
+                Em dinheiro (gaveta)
+              </Text>
+              <Text fw={700} fz="xl">
+                {formatMoney(sum.expectedCashCents)}
+              </Text>
+              <Text size="xs" c="dimmed">
+                É o que deve ser contado no fechamento
+              </Text>
+            </Stack>
+            <Stack gap={2}>
+              <Text size="sm" c="dimmed">
+                Em PIX, cartões e outros
+              </Text>
+              <Text fw={700} fz="xl">
+                {formatMoney(sum.nonCashNetCents)}
+              </Text>
+              <Text size="xs" c="dimmed">
+                Vai para a conta, não fica na gaveta
+              </Text>
+            </Stack>
+          </SimpleGrid>
+        </Group>
+      </Card>
+      <SimpleGrid cols={{ base: 1, md: 2 }}>
+        {box(
+          'Entradas',
+          formatMoney(sum.inCents),
+          `OS ${formatMoney(sum.receivedFromOrdersCents)} · avulsas ${formatMoney(sum.manualInCents)} · suprimentos ${formatMoney(sum.suprimentoCents)}`,
+        )}
+        {box(
+          'Saídas (já descontadas do saldo)',
+          `− ${formatMoney(sum.outCents)}`,
+          `Despesas e retiradas ${formatMoney(sum.expensesCents)} · sangrias ${formatMoney(sum.sangriaCents)} · estornos ${formatMoney(sum.reversalsCents)}`,
+          sum.outCents ? 'red.7' : undefined,
+        )}
       </SimpleGrid>
       {closed && (
         <Card withBorder padding="sm">
@@ -324,7 +427,7 @@ function SessionView({ detail, onChange }: { detail: CashSessionDetailDTO; onCha
                 <Table.Th>Forma</Table.Th>
                 <Table.Th ta="right">Entradas</Table.Th>
                 <Table.Th ta="right">Saídas</Table.Th>
-                <Table.Th ta="right">Líquido</Table.Th>
+                <Table.Th ta="right">Líquido (sem o valor inicial)</Table.Th>
               </Table.Tr>
             </Table.Thead>
             <Table.Tbody>

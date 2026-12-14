@@ -228,6 +228,8 @@ Igual à Etapa 1 (`pnpm dev`). A migration `0001_dados_empresa` é aplicada auto
   data, forma, usuário e comprovante de origem), sem lançar de novo e sem duplicar; entradas avulsas; saídas
   (despesa, compra, fornecedor, retirada); sangria; suprimento; cancelamento de lançamento com motivo.
 - Dinheiro da gaveta separado de PIX, cartões, transferência, boleto e outras formas; totais por forma.
+- Cartão em destaque com o **saldo atual do caixa** (inicial + entradas − saídas), dividido em dinheiro e outras
+  formas, e a **previsão de entrada** (o que falta receber das OS aprovadas), pedidos pelo Scharlles.
 - **Fechamento**: saldo inicial, entradas, saídas, totais por forma, dinheiro esperado, contado, diferença,
   justificativa e saldo final; relatório em PDF. Histórico de caixas. Reabertura só pelo administrador, com motivo
   e auditoria.

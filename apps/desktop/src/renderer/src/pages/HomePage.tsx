@@ -86,10 +86,11 @@ function CashOverview({ cash }: { cash: NonNullable<DashboardSummaryDTO['cash']>
   const open = cash.openNumber != null;
   const items = open
     ? [
-        { label: 'Saldo do caixa (dinheiro na gaveta)', value: formatMoney(cash.expectedCashCents) },
-        { label: 'Entradas no caixa', value: formatMoney(cash.inCents) },
-        { label: 'Saídas do caixa', value: formatMoney(cash.outCents) },
-        { label: 'Recebido por PIX, cartões e outros', value: formatMoney(cash.nonCashNetCents) },
+        { label: 'Saldo atual do caixa', value: formatMoney(cash.balanceCents) },
+        { label: 'Em dinheiro (gaveta)', value: formatMoney(cash.expectedCashCents) },
+        { label: 'Em PIX, cartões e outros', value: formatMoney(cash.nonCashNetCents) },
+        { label: 'Saídas do caixa', value: `− ${formatMoney(cash.outCents)}` },
+        { label: `Previsão de entrada (${cash.forecastCount} OS aprovadas)`, value: formatMoney(cash.forecastCents) },
       ]
     : [];
   return (
@@ -105,7 +106,7 @@ function CashOverview({ cash }: { cash: NonNullable<DashboardSummaryDTO['cash']>
         </Button>
       </Group>
       {open ? (
-        <SimpleGrid cols={{ base: 2, md: 4 }} spacing="sm">
+        <SimpleGrid cols={{ base: 2, md: 5 }} spacing="sm">
           {items.map((i) => (
             <Card key={i.label} withBorder padding="sm">
               <Text size="xs" c="dimmed">
@@ -121,6 +122,7 @@ function CashOverview({ cash }: { cash: NonNullable<DashboardSummaryDTO['cash']>
         <Text size="sm" c="dimmed">
           Nenhum caixa aberto.
           {cash.pendingCount ? ` ${cash.pendingCount} pagamento(s) (${formatMoney(cash.pendingTotalCents)}) aguardam a abertura.` : ''}
+          {cash.forecastCents ? ` Previsão de entrada: ${formatMoney(cash.forecastCents)} (${cash.forecastCount} OS aprovadas).` : ''}
         </Text>
       )}
     </Card>

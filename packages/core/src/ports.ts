@@ -380,6 +380,8 @@ export interface OrderRepository {
   }): Promise<{ items: OrderRow[]; total: number }>;
   update(id: string, expectedVersion: number, patch: OrderPatch, meta: AuditMeta): Promise<OrderRecord | null>;
   countByStatus(): Promise<Partial<Record<OsStatusKey, number>>>;
+  /** OS com orçamento aprovado e não canceladas (para a previsão de entrada). */
+  listQuoteApproved(): Promise<OrderRow[]>;
   insertEvent(e: OrderEventRecord): Promise<void>;
   listEvents(orderId: string): Promise<OrderEventRecord[]>;
   /** Indicadores do painel (intervalos em UTC). */
