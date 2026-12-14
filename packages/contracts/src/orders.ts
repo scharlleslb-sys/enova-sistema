@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { OsItemDTO, OsTotalsDTO } from './catalog';
+import type { FinancialSummaryDTO, PaymentDTO, QuoteDTO } from './payments';
 import { isRichText, richTextToPlain, sanitizeRichText } from './richtext';
 import {
   checkInspection,
@@ -88,6 +89,9 @@ export const OS_EVENT_KINDS = {
   cancelamento: 'Cancelamento',
   documento: 'Documento emitido',
   item: 'Serviços e produtos',
+  orcamento: 'Orçamento',
+  pagamento: 'Pagamento',
+  estorno: 'Estorno',
 } as const;
 export type OsEventKind = keyof typeof OS_EVENT_KINDS;
 
@@ -144,6 +148,9 @@ export interface OsDetailDTO {
   nextStatuses: OsStatusKey[];
   items: OsItemDTO[];
   totals: OsTotalsDTO;
+  quote: QuoteDTO;
+  payments: PaymentDTO[];
+  financial: FinancialSummaryDTO;
 }
 
 export interface OsCountsDTO {
@@ -184,7 +191,11 @@ export const orderSchemas = {
     })
     .superRefine((v, ctx) => {
       if (v.to === 'cancelada' && (!v.note || v.note.length < 5))
-        ctx.addIssue({ code: 'custom', path: ['note'], message: 'Informe a justificativa do cancelamento.' });
+        ctx.addIssue({
+          code: 'custom',
+          path: ['note'],
+          message: 'Informe a justificativa do cancelamento.',
+        });
     }),
   'orders.addPhotos': z.object({
     id,

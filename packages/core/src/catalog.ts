@@ -19,13 +19,18 @@ import { newId, type Clock } from './ids';
 import type { AuditMeta, FileStorage, OrderItemRecord, ProductRecord, Repositories, ServiceRecord, UnitOfWork } from './ports';
 import { requirePermission } from './authorization';
 import { recordAudit } from './audit';
+import { markQuoteChanged } from './payments';
 
 /*
  * Etapa 5: cadastro de serviços e produtos e lançamento deles na OS.
  * O preço cobrado na OS é do item; mudar o cadastro nunca altera OS já lançadas.
  */
 
-const meta = (ctx: ActorContext, at: Date): AuditMeta => ({ actorId: ctx.userId, deviceId: ctx.deviceId, at });
+const meta = (ctx: ActorContext, at: Date): AuditMeta => ({
+  actorId: ctx.userId,
+  deviceId: ctx.deviceId,
+  at,
+});
 const FINAL = ['entregue', 'cancelada'];
 
 /** Lista o que mudou entre duas versões de um cadastro (para auditoria). */
@@ -38,7 +43,12 @@ function diff<T extends object>(before: T, after: T, keys: (keyof T)[]) {
 
 export function toServiceDTO(r: ServiceRecord, usageCount: number): ServiceDTO {
   const { createdAt, updatedAt, ...rest } = r;
-  return { ...rest, createdAt: createdAt.toISOString(), updatedAt: updatedAt.toISOString(), usageCount };
+  return {
+    ...rest,
+    createdAt: createdAt.toISOString(),
+    updatedAt: updatedAt.toISOString(),
+    usageCount,
+  };
 }
 
 export function toProductDTO(r: ProductRecord, usageCount: number): ProductDTO {
@@ -108,7 +118,10 @@ export class CatalogService {
       'servico',
       r.items.map((i) => i.id),
     );
-    return { total: r.total, items: r.items.map((i) => toServiceDTO(i, usage[i.id] ?? 0)) };
+    return {
+      total: r.total,
+      items: r.items.map((i) => toServiceDTO(i, usage[i.id] ?? 0)),
+    };
   }
 
   private async mustGetService(repos: Repositories, id: string) {
@@ -205,7 +218,10 @@ export class CatalogService {
       'produto',
       r.items.map((i) => i.id),
     );
-    return { total: r.total, items: r.items.map((i) => toProductDTO(i, usage[i.id] ?? 0)) };
+    return {
+      total: r.total,
+      items: r.items.map((i) => toProductDTO(i, usage[i.id] ?? 0)),
+    };
   }
 
   private async mustGetProduct(repos: Repositories, id: string) {
@@ -242,7 +258,11 @@ export class CatalogService {
 
   private async importPhoto(productId: string, filePath: string) {
     const f = await this.files.importPhoto(filePath, `Fotografias/Produtos/${productId}`, newId());
-    return { photoPath: f.relativePath, photoThumbPath: f.thumbPath, photoMime: f.mimeType };
+    return {
+      photoPath: f.relativePath,
+      photoThumbPath: f.thumbPath,
+      photoMime: f.mimeType,
+    };
   }
 
   async createProduct(ctx: ActorContext, input: ParsedInput<'products.create'>) {
@@ -410,13 +430,22 @@ export class CatalogService {
     const at = this.clock.now();
     return this.uow.run(async (repos) => {
       const o = await this.openOrder(repos, input.orderId);
-      const v = { ...input.values, ...(input.kind === 'servico' ? { usage: null, serialNumber: null } : {}) };
+      const v = {
+        ...input.values,
+        ...(input.kind === 'servico' ? { usage: null, serialNumber: null } : {}),
+      };
       let snap: Pick<OrderItemRecord, 'name' | 'category' | 'detail' | 'warrantyDays' | 'catalogPriceCents'>;
       if (input.kind === 'servico') {
         const s = await repos.services.findById(input.catalogId);
         if (!s) throw errors.notFound('Serviço');
         if (!s.active) throw errors.invalidState(`O serviço "${s.name}" está inativo.`);
-        snap = { name: s.name, category: s.category, detail: s.description, warrantyDays: s.warrantyDays, catalogPriceCents: s.priceCents };
+        snap = {
+          name: s.name,
+          category: s.category,
+          detail: s.description,
+          warrantyDays: s.warrantyDays,
+          catalogPriceCents: s.priceCents,
+        };
       } else {
         const p = await repos.products.findById(input.catalogId);
         if (!p) throw errors.notFound('Produto');
@@ -431,10 +460,21 @@ export class CatalogService {
       }
       const c = computeItem(v.quantity, v.unitPriceCents, v.discountType, v.discountValue);
       const saved = await repos.orderItems.insert(
-        { id: newId(), orderId: o.id, kind: input.kind, catalogId: input.catalogId, ...snap, ...v, ...c },
+        {
+          id: newId(),
+          orderId: o.id,
+          kind: input.kind,
+          catalogId: input.catalogId,
+          ...snap,
+          ...v,
+          ...c,
+        },
         meta(ctx, at),
       );
-      const text = CatalogService.describe(input.kind, { ...v, name: snap.name });
+      const text = CatalogService.describe(input.kind, {
+        ...v,
+        name: snap.name,
+      });
       await this.event(repos, ctx, at, o.id, `Incluiu ${ITEM_KINDS[input.kind].toLowerCase()}: ${text}.`);
       await recordAudit(repos, ctx, at, {
         action: 'os.item_incluir',
@@ -442,6 +482,7 @@ export class CatalogService {
         entityId: o.id,
         summary: `OS nº ${o.number}: incluiu ${text}.`,
       });
+      await markQuoteChanged(repos, ctx, at, o.id);
       return toItemDTO(saved);
     });
   }
@@ -453,7 +494,10 @@ export class CatalogService {
       const before = await repos.orderItems.findById(input.id);
       if (!before) throw errors.notFound('Item da OS');
       const o = await this.openOrder(repos, before.orderId);
-      const v = { ...input.values, ...(before.kind === 'servico' ? { usage: null, serialNumber: null } : {}) };
+      const v = {
+        ...input.values,
+        ...(before.kind === 'servico' ? { usage: null, serialNumber: null } : {}),
+      };
       const c = computeItem(v.quantity, v.unitPriceCents, v.discountType, v.discountValue);
       const saved = await repos.orderItems.update(input.id, input.version, { ...v, ...c }, meta(ctx, at));
       if (!saved) throw errors.conflict('Este item foi alterado por outra pessoa. Abra a OS de novo e refaça a alteração.');
@@ -468,6 +512,7 @@ export class CatalogService {
           summary: `OS nº ${o.number}: alterou "${before.name}".`,
           details: { antes: b, depois: a },
         });
+        await markQuoteChanged(repos, ctx, at, o.id);
       }
       return toItemDTO(saved);
     });
@@ -489,6 +534,7 @@ export class CatalogService {
         entityId: o.id,
         summary: `OS nº ${o.number}: removeu ${text}.`,
       });
+      await markQuoteChanged(repos, ctx, at, o.id);
       return { ok: true as const };
     });
   }

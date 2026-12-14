@@ -92,6 +92,8 @@ reinicia usando o novo local e mantém a pasta antiga.
 | services | serviços cadastrados (preço padrão, tempo estimado, garantia, ativo/inativo); `search_text` para pesquisa |
 | products | produtos e componentes (códigos interno e de barras únicos, custo, preço, estoque atual e mínimo, fornecedor, garantia, foto em `Fotografias/Produtos/<id>/`) |
 | service_order_items | serviços e produtos lançados na OS: cópia do nome, detalhe, garantia e preço do cadastro no momento; quantidade, valor unitário, desconto (R$ ou %), totais em centavos, uso da peça e nº de série; remover = exclusão lógica + evento no histórico |
+| payment_methods | formas de pagamento: 6 padrão (dinheiro, PIX, cartões, transferência, boleto) e outras cadastráveis; `kind` separa dinheiro físico do resto para o caixa |
+| payments | pagamentos das OS: valor, data, forma (cópia do nome e do tipo), quem recebeu, nº de comprovante sequencial, `request_id` único contra duplicidade, excedente (crédito do cliente), estorno com justificativa; gatilhos impedem apagar e alterar valores; `cash_session_id` reservado para o caixa |
 | document_issues | cada documento emitido, com a cópia congelada (snapshot) dos dados e das imagens da empresa no momento da emissão |
 
 Modelo completo planejado (próximas etapas): ver seção "Modelagem inicial do banco" do planejamento aprovado.
@@ -153,6 +155,22 @@ Modelo completo planejado (próximas etapas): ver seção "Modelagem inicial do 
 - Estoque: nesta etapa o estoque atual é editado no cadastro (com auditoria). Lançar produto na OS **não** baixa
   estoque; a baixa e as movimentações entram no módulo de estoque (Etapa 8).
 - Alerta no Início para produtos ativos no estoque mínimo ou abaixo.
+
+## 6.5 Orçamento e pagamentos
+
+- Orçamento = itens da OS → desconto do grupo (serviços/produtos, em R$ ou %) → desconto geral. Conta única em
+  `computeQuote` (`contracts/payments.ts`). Campos do orçamento ficam em `service_orders`.
+- Aprovação/recusa registra quem decidiu, como (presencial, telefone, WhatsApp, e-mail), observação/motivo, o valor
+  e o funcionário. Permissão própria (`os.aprovar_orcamento`). Aprovar com a OS em "Aguardando aprovação" passa para
+  "Serviço em andamento". Mudar itens ou descontos depois da decisão marca o orçamento como "Alterado" (nova decisão).
+- Aprovar não é pagar. Pagamentos: vários por OS, parciais, qualquer forma; saldo = total final − pagamentos válidos.
+  Acima do saldo só com confirmação, e a diferença fica registrada como crédito do cliente.
+- Pagamento não é alterado nem apagado (também no banco, por gatilho). Estorno exige permissão e justificativa e
+  mantém o registro. Tudo vai para o histórico da OS e para a auditoria.
+- PDFs: orçamento (`Orcamentos/`) e comprovante de pagamento (`Comprovantes/`, marcado ESTORNADO quando for o caso).
+- Laudo técnico (campo `diagnosis`) aceita texto formatado; o HTML é limpo por lista de marcações permitidas
+  (`contracts/richtext.ts`) antes de gravar e ao gerar documentos.
+- Código formatado com Prettier (`.prettierrc`, 140 colunas).
 
 ## 7. Segurança
 

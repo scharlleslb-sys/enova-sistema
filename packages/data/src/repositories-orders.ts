@@ -44,6 +44,20 @@ class SqliteOrderRepository implements OrderRepository {
       deliveredTo: r.deliveredTo,
       cancelledAt: date(r.cancelledAt),
       cancelReason: r.cancelReason,
+      servicesDiscountType: r.servicesDiscountType,
+      servicesDiscountValue: r.servicesDiscountValue,
+      productsDiscountType: r.productsDiscountType,
+      productsDiscountValue: r.productsDiscountValue,
+      generalDiscountType: r.generalDiscountType,
+      generalDiscountValue: r.generalDiscountValue,
+      quoteStatus: r.quoteStatus,
+      quoteDecidedAt: date(r.quoteDecidedAt),
+      quoteDecidedBy: r.quoteDecidedBy,
+      quoteDecidedByName: r.quoteDecidedByName,
+      quoteCustomerName: r.quoteCustomerName,
+      quoteChannel: r.quoteChannel,
+      quoteNote: r.quoteNote,
+      quoteDecidedTotalCents: r.quoteDecidedTotalCents,
       createdBy: r.createdBy,
       createdAt: new Date(r.createdAt),
       updatedAt: new Date(r.updatedAt),
@@ -177,7 +191,12 @@ class SqliteOrderRepository implements OrderRepository {
     }
     const res = this.db
       .update(serviceOrders)
-      .set({ ...values, updatedAt: meta.at.toISOString(), updatedBy: meta.actorId, version: expectedVersion + 1 })
+      .set({
+        ...values,
+        updatedAt: meta.at.toISOString(),
+        updatedBy: meta.actorId,
+        version: expectedVersion + 1,
+      })
       .where(and(eq(serviceOrders.id, id), eq(serviceOrders.version, expectedVersion)))
       .run();
     if (res.changes === 0) return null;

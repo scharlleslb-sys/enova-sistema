@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { customerSchemas, type CustomerOutputs } from './customers';
 import { orderSchemas, type OrderOutputs } from './orders';
 import { catalogSchemas, type CatalogOutputs } from './catalog';
+import { paymentSchemas, type PaymentOutputs } from './payments';
 import { ALL_PERMISSIONS, type Permission, type Role } from './permissions';
 import type { OsStatusKey } from './os-status';
 import { isHexColor, isValidCnpj, isValidCpf, onlyDigits, UFS } from './validators';
@@ -120,9 +121,19 @@ export const companyInputSchema = z
   .superRefine((v, ctx) => {
     if (v.document) {
       const ok = v.document.length === 11 ? isValidCpf(v.document) : v.document.length === 14 ? isValidCnpj(v.document) : false;
-      if (!ok) ctx.addIssue({ code: 'custom', path: ['document'], message: 'CPF ou CNPJ inválido.' });
+      if (!ok)
+        ctx.addIssue({
+          code: 'custom',
+          path: ['document'],
+          message: 'CPF ou CNPJ inválido.',
+        });
     }
-    if (v.cep && v.cep.length !== 8) ctx.addIssue({ code: 'custom', path: ['cep'], message: 'CEP deve ter 8 dígitos.' });
+    if (v.cep && v.cep.length !== 8)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['cep'],
+        message: 'CEP deve ter 8 dígitos.',
+      });
   });
 
 export const assetKindSchema = z.enum(['logo', 'assinatura', 'carimbo']);
@@ -146,9 +157,14 @@ export const schemas = {
   }),
   'auth.logout': z.object({}).optional(),
   'auth.lock': z.object({}).optional(),
-  'auth.unlock': z.object({ password: z.string().min(1, 'Informe a senha.').max(128) }),
+  'auth.unlock': z.object({
+    password: z.string().min(1, 'Informe a senha.').max(128),
+  }),
   'auth.me': z.object({}).optional(),
-  'auth.changePassword': z.object({ currentPassword: z.string().min(1).max(128), newPassword: passwordSchema }),
+  'auth.changePassword': z.object({
+    currentPassword: z.string().min(1).max(128),
+    newPassword: passwordSchema,
+  }),
   'users.list': z.object({ includeBlocked: z.boolean().default(true) }).optional(),
   'users.get': z.object({ id: idSchema }),
   'users.create': z.object({
@@ -166,9 +182,19 @@ export const schemas = {
     email: emailSchema,
     role: roleSchema,
   }),
-  'users.setPermissions': z.object({ id: idSchema, permissions: z.array(permissionSchema) }),
-  'users.setBlocked': z.object({ id: idSchema, blocked: z.boolean(), reason: z.string().trim().max(300).optional() }),
-  'users.resetPassword': z.object({ id: idSchema, newPassword: passwordSchema }),
+  'users.setPermissions': z.object({
+    id: idSchema,
+    permissions: z.array(permissionSchema),
+  }),
+  'users.setBlocked': z.object({
+    id: idSchema,
+    blocked: z.boolean(),
+    reason: z.string().trim().max(300).optional(),
+  }),
+  'users.resetPassword': z.object({
+    id: idSchema,
+    newPassword: passwordSchema,
+  }),
   'audit.list': z
     .object({
       limit: z.number().int().min(1).max(500).default(100),
@@ -185,7 +211,10 @@ export const schemas = {
   }),
   'company.get': z.object({}).optional(),
   'company.update': companyInputSchema,
-  'company.setAsset': z.object({ kind: assetKindSchema, filePath: z.string().min(1) }),
+  'company.setAsset': z.object({
+    kind: assetKindSchema,
+    filePath: z.string().min(1),
+  }),
   'company.removeAsset': z.object({ kind: assetKindSchema }),
   'cep.lookup': z.object({
     cep: z
@@ -195,13 +224,22 @@ export const schemas = {
   }),
   'documents.preview': z.object({}).optional(),
   'dashboard.summary': z.object({}).optional(),
-  'backup.create': z.object({ destinationDir: z.string().min(1).optional(), note: z.string().max(200).optional() }).optional(),
+  'backup.create': z
+    .object({
+      destinationDir: z.string().min(1).optional(),
+      note: z.string().max(200).optional(),
+    })
+    .optional(),
   'backup.list': z.object({}).optional(),
   'backup.inspect': z.object({ filePath: z.string().min(1) }),
-  'backup.restore': z.object({ filePath: z.string().min(1), confirm: z.literal(true) }),
+  'backup.restore': z.object({
+    filePath: z.string().min(1),
+    confirm: z.literal(true),
+  }),
   ...customerSchemas,
   ...orderSchemas,
   ...catalogSchemas,
+  ...paymentSchemas,
 } as const;
 
 export type OperationName = keyof typeof schemas;
@@ -349,7 +387,7 @@ export interface DashboardSummaryDTO {
   } | null;
 }
 
-export interface OperationOutputs extends CustomerOutputs, OrderOutputs, CatalogOutputs {
+export interface OperationOutputs extends CustomerOutputs, OrderOutputs, CatalogOutputs, PaymentOutputs {
   'company.get': CompanyDTO;
   'company.update': CompanyDTO;
   'company.setAsset': CompanyDTO;
@@ -389,6 +427,16 @@ export interface CompanySnapshot {
   companyVersion: number | null;
   profile: CompanyInput;
   assets: Partial<
-    Record<AssetKind, { assetId: string; sha256: string; relativePath: string; mimeType: string; width: number; height: number }>
+    Record<
+      AssetKind,
+      {
+        assetId: string;
+        sha256: string;
+        relativePath: string;
+        mimeType: string;
+        width: number;
+        height: number;
+      }
+    >
   >;
 }

@@ -189,3 +189,35 @@ Igual à Etapa 1 (`pnpm dev`). A migration `0001_dados_empresa` é aplicada auto
 ### Pendente
 - Baixa de estoque e movimentações: Etapa 8. Orçamento com desconto geral, aprovação e pagamentos: Etapa 6.
 
+## Etapa 6 — Orçamentos e pagamentos (concluída em 2026-12-14)
+
+### O que foi desenvolvido
+- **Orçamento na OS**: subtotal de serviços e de produtos, desconto nos serviços, nos produtos e geral (R$ ou %),
+  total final; aprovação ou recusa registrada (quem, como, quando, valor, motivo); PDF do orçamento.
+- **Pagamentos**: um ou vários por OS, parciais, qualquer forma (6 padrão + cadastráveis em Configurações › Formas
+  de pagamento), data/hora, observação e funcionário. Resumo: total, pago, saldo e situação (pendente, parcial,
+  pago, estornado). Valor acima do saldo pede confirmação e vira crédito do cliente. Proteção contra pagamento
+  duplicado. Estorno com justificativa, sem apagar. Comprovante de pagamento em PDF.
+- Ajustes pedidos pelo Scharlles: laudo técnico com negrito, itálico, sublinhado e tamanho de letra; avaliação
+  visual antes do laudo no PDF da OS; acessórios com bateria interna, externa ou sem bateria; cadastrar serviço
+  ou produto novo direto na tela de lançar na OS.
+
+### Arquivos principais
+- `packages/contracts/src/payments.ts`, `contracts/src/richtext.ts`, `packages/core/src/payments.ts`
+- `packages/data/src/repositories-payments.ts`, `migrations/0005_orcamentos_pagamentos.sql`
+- `apps/desktop/src/renderer/src/pages/orders/QuotePanel.tsx`, `PaymentsPanel.tsx`,
+  `pages/settings/PaymentMethodsTab.tsx`, `components/RichTextField.tsx`
+
+### Testes realizados
+- 80 testes de regras (Node e Electron): composição do orçamento, situação financeira, aprovação e permissões,
+  orçamento alterado após decisão, pagamentos parciais, duplicidade, excedente, estorno, gatilhos do banco,
+  comprovante, formas de pagamento, OS cancelada, texto formatado e limpeza de HTML, bateria.
+- Ponta a ponta no aplicativo real: forma de pagamento nova; OS com serviço cadastrado na hora; desconto geral de
+  10%; aprovação por WhatsApp; pagamento parcial em dinheiro; PIX acima do saldo com crédito; estorno; comprovante;
+  histórico; laudo com negrito; bateria exclusiva.
+- Não regressão: 6 de 6 testes de tela passando.
+
+### Pendente
+- Entrada automática dos pagamentos no caixa e regra para pagamento sem caixa aberto: Etapa 7.
+- Uso do crédito do cliente em outra OS: a definir.
+

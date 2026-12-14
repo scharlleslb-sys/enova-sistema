@@ -14,6 +14,10 @@ import type {
   ProductInput,
   Role,
   ServiceInput,
+  DiscountType,
+  QuoteStatus,
+  ApprovalChannel,
+  PaymentKind,
 } from '@enova/contracts';
 
 /*
@@ -187,11 +191,10 @@ export interface CustomerRecord extends CustomerInput {
 
 export interface CustomerRepository {
   findById(id: string): Promise<CustomerRecord | null>;
-  search(q: {
-    query?: string;
-    limit: number;
-    offset: number;
-  }): Promise<{ items: (CustomerRecord & { equipmentCount: number })[]; total: number }>;
+  search(q: { query?: string; limit: number; offset: number }): Promise<{
+    items: (CustomerRecord & { equipmentCount: number })[];
+    total: number;
+  }>;
   /** Clientes ativos com o mesmo documento, telefone/WhatsApp, e-mail ou nome. */
   findSimilar(q: {
     excludeId?: string;
@@ -278,7 +281,7 @@ export interface PhotoRepository {
 
 // ---------- Etapa 4: Ordens de Serviço ----------
 
-export interface OrderRecord {
+export interface OrderRecord extends Partial<OrderQuoteFields> {
   id: string;
   number: number;
   customerId: string;
@@ -298,6 +301,24 @@ export interface OrderRecord {
   createdAt: Date;
   updatedAt: Date;
   version: number;
+}
+
+/** Orçamento guardado na OS (Etapa 6). */
+export interface OrderQuoteFields {
+  servicesDiscountType: DiscountType;
+  servicesDiscountValue: number;
+  productsDiscountType: DiscountType;
+  productsDiscountValue: number;
+  generalDiscountType: DiscountType;
+  generalDiscountValue: number;
+  quoteStatus: QuoteStatus;
+  quoteDecidedAt: Date | null;
+  quoteDecidedBy: string | null;
+  quoteDecidedByName: string | null;
+  quoteCustomerName: string | null;
+  quoteChannel: ApprovalChannel | null;
+  quoteNote: string | null;
+  quoteDecidedTotalCents: number | null;
 }
 
 export interface OrderRow extends OrderRecord {
@@ -322,7 +343,8 @@ export type OrderPatch = Partial<
     | 'deliveredTo'
     | 'cancelledAt'
     | 'cancelReason'
-  >
+  > &
+    OrderQuoteFields
 >;
 
 export interface OrderEventRecord {
@@ -384,6 +406,63 @@ export interface Repositories {
   services: ServiceRepository;
   products: ProductRepository;
   orderItems: OrderItemRepository;
+  paymentMethods: PaymentMethodRepository;
+  payments: PaymentRepository;
+}
+
+// ---------- Etapa 6: formas de pagamento e pagamentos ----------
+
+export interface PaymentMethodRecord {
+  id: string;
+  name: string;
+  kind: PaymentKind;
+  active: boolean;
+  builtIn: boolean;
+  version: number;
+}
+
+export interface PaymentMethodRepository {
+  list(includeInactive: boolean): Promise<PaymentMethodRecord[]>;
+  findById(id: string): Promise<PaymentMethodRecord | null>;
+  findByName(name: string): Promise<PaymentMethodRecord | null>;
+  insert(r: Omit<PaymentMethodRecord, 'version'>, meta: AuditMeta): Promise<PaymentMethodRecord>;
+  setActive(id: string, expectedVersion: number, active: boolean, meta: AuditMeta): Promise<PaymentMethodRecord | null>;
+}
+
+export interface PaymentRecord {
+  id: string;
+  orderId: string;
+  customerId: string;
+  receiptNumber: number;
+  requestId: string;
+  amountCents: number;
+  excessCents: number;
+  paidAt: Date;
+  methodId: string;
+  methodName: string;
+  methodKind: PaymentKind;
+  notes: string | null;
+  receivedBy: string | null;
+  receivedByName: string | null;
+  status: 'valido' | 'estornado';
+  reversedAt: Date | null;
+  reversedByName: string | null;
+  reverseReason: string | null;
+  createdAt: Date;
+  version: number;
+}
+
+export interface PaymentRepository {
+  /** Próximo número de comprovante (dentro da transação). */
+  nextReceiptNumber(): Promise<number>;
+  insert(
+    r: Omit<PaymentRecord, 'status' | 'reversedAt' | 'reversedByName' | 'reverseReason' | 'createdAt' | 'version' | 'receivedBy'>,
+    meta: AuditMeta,
+  ): Promise<PaymentRecord>;
+  findById(id: string): Promise<PaymentRecord | null>;
+  findByRequestId(requestId: string): Promise<PaymentRecord | null>;
+  listByOrder(orderId: string): Promise<PaymentRecord[]>;
+  reverse(id: string, reason: string, byName: string | null, meta: AuditMeta): Promise<PaymentRecord | null>;
 }
 
 // ---------- Etapa 5: serviços, produtos e itens da OS ----------

@@ -7,3 +7,4 @@ export * from './customers';
 export * from './orders';
 export * from './catalog';
 export * from './richtext';
+export * from './payments';

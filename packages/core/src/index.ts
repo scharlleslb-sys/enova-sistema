@@ -14,3 +14,4 @@ export * from './dashboard';
 export * from './customers';
 export * from './orders';
 export * from './catalog';
+export * from './payments';

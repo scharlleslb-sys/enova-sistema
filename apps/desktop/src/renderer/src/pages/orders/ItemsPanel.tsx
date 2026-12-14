@@ -35,6 +35,8 @@ import {
 import { call } from '../../lib/api';
 import { notify } from '../../lib/notify';
 import { useSession } from '../../lib/session';
+import { ServiceFormModal } from '../catalog/ServicesPage';
+import { ProductFormModal } from '../catalog/ProductsPage';
 
 /** Serviços e produtos lançados na OS, com totais. */
 export function ItemsPanel({
@@ -43,14 +45,20 @@ export function ItemsPanel({
   totals,
   editable,
   onChange,
+  summary,
 }: {
   orderId: string;
   items: OsItemDTO[];
   totals: OsTotalsDTO;
   editable: boolean;
   onChange(): void;
+  /** Substitui o quadro de totais (ex.: composição do orçamento). */
+  summary?: React.ReactNode;
 }) {
-  const [editing, setEditing] = useState<{ kind: ItemKind; item: OsItemDTO | null } | null>(null);
+  const [editing, setEditing] = useState<{
+    kind: ItemKind;
+    item: OsItemDTO | null;
+  } | null>(null);
   const remove = useMutation({
     mutationFn: (id: string) => call('orders.removeItem', { id }),
     onSuccess: () => {
@@ -149,7 +157,10 @@ export function ItemsPanel({
                               modals.openConfirmModal({
                                 title: 'Remover da OS',
                                 children: <Text size="sm">Remover "{i.name}" desta OS? A remoção fica registrada no histórico.</Text>,
-                                labels: { confirm: 'Remover', cancel: 'Voltar' },
+                                labels: {
+                                  confirm: 'Remover',
+                                  cancel: 'Voltar',
+                                },
                                 confirmProps: { color: 'red' },
                                 onConfirm: () => remove.mutate(i.id),
                               })
@@ -184,20 +195,22 @@ export function ItemsPanel({
     <Stack>
       {section('servico', 'Serviços', <IconTool size={18} />)}
       {section('produto', 'Produtos e peças', <IconPackage size={18} />)}
-      <Card>
-        <Stack gap={4} maw={360} ml="auto">
-          {line('Subtotal de serviços', totals.servicesGrossCents)}
-          {line('Desconto nos serviços', totals.servicesDiscountCents, true)}
-          {line('Subtotal de produtos', totals.productsGrossCents)}
-          {line('Desconto nos produtos', totals.productsDiscountCents, true)}
-          <Group justify="space-between" pt={4} style={{ borderTop: '1px solid var(--mantine-color-gray-3)' }}>
-            <Text fw={700}>Total</Text>
-            <Text fw={700} fz="lg" aria-label="Total da OS">
-              {formatMoney(totals.totalCents)}
-            </Text>
-          </Group>
-        </Stack>
-      </Card>
+      {summary ?? (
+        <Card>
+          <Stack gap={4} maw={360} ml="auto">
+            {line('Subtotal de serviços', totals.servicesGrossCents)}
+            {line('Desconto nos serviços', totals.servicesDiscountCents, true)}
+            {line('Subtotal de produtos', totals.productsGrossCents)}
+            {line('Desconto nos produtos', totals.productsDiscountCents, true)}
+            <Group justify="space-between" pt={4} style={{ borderTop: '1px solid var(--mantine-color-gray-3)' }}>
+              <Text fw={700}>Total</Text>
+              <Text fw={700} fz="lg" aria-label="Total da OS">
+                {formatMoney(totals.totalCents)}
+              </Text>
+            </Group>
+          </Stack>
+        </Card>
+      )}
       {editing && (
         <ItemModal orderId={orderId} kind={editing.kind} item={editing.item} onClose={() => setEditing(null)} onSaved={onChange} />
       )}
@@ -236,19 +249,38 @@ function ItemModal({
   const [usage, setUsage] = useState<ProductUsage | null>(item?.usage ?? null);
   const [serial, setSerial] = useState(item?.serialNumber ?? '');
   const canSee = can(kind === 'servico' ? 'servicos.visualizar' : 'produtos.visualizar');
+  const canCreate = can(kind === 'servico' ? 'servicos.cadastrar' : 'produtos.cadastrar');
+  const [creating, setCreating] = useState(false);
+  const picked = (id: string, priceCents: number) => {
+    setCatalogId(id);
+    setUnit(priceCents);
+    void options.refetch();
+  };
 
   const options = useQuery({
     queryKey: [kind === 'servico' ? 'services' : 'products', 'pick'],
     enabled: !item && canSee,
     queryFn: async (): Promise<CatalogOption[]> =>
       kind === 'servico'
-        ? (await call('services.list', { status: 'ativos', limit: 500, offset: 0 })).items.map((s) => ({
+        ? (
+            await call('services.list', {
+              status: 'ativos',
+              limit: 500,
+              offset: 0,
+            })
+          ).items.map((s) => ({
             value: s.id,
             label: s.name,
             priceCents: s.priceCents,
             hint: s.category,
           }))
-        : (await call('products.list', { status: 'ativos', limit: 500, offset: 0 })).items.map((p) => ({
+        : (
+            await call('products.list', {
+              status: 'ativos',
+              limit: 500,
+              offset: 0,
+            })
+          ).items.map((p) => ({
             value: p.id,
             label: [p.name, [p.brand, p.model].filter(Boolean).join(' ')].filter(Boolean).join(' · '),
             priceCents: p.priceCents,
@@ -270,18 +302,29 @@ function ItemModal({
         serialNumber: kind === 'produto' ? serial || null : null,
       };
       if (item) {
-        const input = schemas['orders.updateItem'].safeParse({ id: item.id, version: item.version, values });
+        const input = schemas['orders.updateItem'].safeParse({
+          id: item.id,
+          version: item.version,
+          values,
+        });
         if (!input.success) throw new Error(input.error.issues[0]?.message);
         return call('orders.updateItem', input.data);
       }
       if (!catalogId) throw new Error(`Escolha o ${kind === 'servico' ? 'serviço' : 'produto'}.`);
-      const input = schemas['orders.addItem'].safeParse({ orderId, kind, catalogId, values });
+      const input = schemas['orders.addItem'].safeParse({
+        orderId,
+        kind,
+        catalogId,
+        values,
+      });
       if (!input.success) throw new Error(input.error.issues[0]?.message);
       return call('orders.addItem', input.data);
     },
     onSuccess: () => {
       onSaved();
-      void qc.invalidateQueries({ queryKey: [kind === 'servico' ? 'services' : 'products'] });
+      void qc.invalidateQueries({
+        queryKey: [kind === 'servico' ? 'services' : 'products'],
+      });
       notify.ok(item ? 'Item alterado.' : `${ITEM_KINDS[kind]} incluído na OS.`);
       onClose();
     },
@@ -294,25 +337,36 @@ function ItemModal({
       <Stack>
         {!item &&
           (canSee ? (
-            <Select
-              label={kind === 'servico' ? 'Serviço' : 'Produto'}
-              withAsterisk
-              searchable
-              placeholder={kind === 'servico' ? 'Pesquise o serviço cadastrado' : 'Pesquise por nome, marca, código'}
-              data={data.map((o) => ({ value: o.value, label: o.hint ? `${o.label} (${o.hint})` : o.label }))}
-              value={catalogId}
-              onChange={(id) => {
-                setCatalogId(id);
-                const o = data.find((x) => x.value === id);
-                if (o) setUnit(o.priceCents);
-              }}
-              nothingFoundMessage={
-                options.isLoading
-                  ? 'Carregando...'
-                  : `Nenhum ${kind === 'servico' ? 'serviço' : 'produto'} ativo encontrado. Cadastre em ${kind === 'servico' ? 'Serviços' : 'Produtos'}.`
-              }
-              data-autofocus
-            />
+            <Group align="flex-end" gap="xs" wrap="nowrap">
+              <Select
+                style={{ flex: 1 }}
+                label={kind === 'servico' ? 'Serviço' : 'Produto'}
+                withAsterisk
+                searchable
+                placeholder={kind === 'servico' ? 'Pesquise o serviço cadastrado' : 'Pesquise por nome, marca, código'}
+                data={data.map((o) => ({
+                  value: o.value,
+                  label: o.hint ? `${o.label} (${o.hint})` : o.label,
+                }))}
+                value={catalogId}
+                onChange={(id) => {
+                  setCatalogId(id);
+                  const o = data.find((x) => x.value === id);
+                  if (o) setUnit(o.priceCents);
+                }}
+                nothingFoundMessage={
+                  options.isLoading
+                    ? 'Carregando...'
+                    : `Nenhum ${kind === 'servico' ? 'serviço' : 'produto'} ativo encontrado. Cadastre em ${kind === 'servico' ? 'Serviços' : 'Produtos'}.`
+                }
+                data-autofocus
+              />
+              {canCreate && (
+                <Button variant="light" leftSection={<IconPlus size={16} />} onClick={() => setCreating(true)}>
+                  {kind === 'servico' ? 'Novo serviço' : 'Novo produto'}
+                </Button>
+              )}
+            </Group>
           ) : (
             <Text size="sm" c="red">
               Você não tem permissão para ver o cadastro de {kind === 'servico' ? 'serviços' : 'produtos'}.
@@ -380,7 +434,10 @@ function ItemModal({
             <Select
               label="Tipo de uso"
               clearable
-              data={Object.entries(PRODUCT_USAGES).map(([value, label]) => ({ value, label }))}
+              data={Object.entries(PRODUCT_USAGES).map(([value, label]) => ({
+                value,
+                label,
+              }))}
               value={usage}
               onChange={(x) => setUsage(x as ProductUsage | null)}
             />
@@ -409,6 +466,12 @@ function ItemModal({
         <Text size="xs" c="dimmed">
           Alterar o valor aqui vale só para esta OS; o preço do cadastro não muda.
         </Text>
+        {creating &&
+          (kind === 'servico' ? (
+            <ServiceFormModal service={null} onClose={() => setCreating(false)} onSaved={(x) => picked(x.id, x.priceCents)} />
+          ) : (
+            <ProductFormModal product={null} onClose={() => setCreating(false)} onSaved={(x) => picked(x.id, x.priceCents)} />
+          ))}
         <Group justify="flex-end">
           <Button variant="default" onClick={onClose}>
             Cancelar

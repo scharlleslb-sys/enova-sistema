@@ -50,7 +50,14 @@ export function ProductsPage() {
   const q = useDebounced(query, 250);
   const list = useQuery({
     queryKey: ['products', q, status, lowOnly, page],
-    queryFn: () => call('products.list', { query: q, status, lowStockOnly: lowOnly || undefined, limit: PAGE, offset: (page - 1) * PAGE }),
+    queryFn: () =>
+      call('products.list', {
+        query: q,
+        status,
+        lowStockOnly: lowOnly || undefined,
+        limit: PAGE,
+        offset: (page - 1) * PAGE,
+      }),
     placeholderData: (prev) => prev,
   });
 
@@ -185,7 +192,15 @@ const emptyProduct: ProductInput = {
   active: true,
 };
 
-function ProductFormModal({ product: initial, onClose }: { product: ProductDTO | null; onClose(): void }) {
+export function ProductFormModal({
+  product: initial,
+  onClose,
+  onSaved,
+}: {
+  product: ProductDTO | null;
+  onClose(): void;
+  onSaved?(p: ProductDTO): void;
+}) {
   const { can } = useSession();
   const qc = useQueryClient();
   const [product, setProduct] = useState(initial);
@@ -193,7 +208,10 @@ function ProductFormModal({ product: initial, onClose }: { product: ProductDTO |
   const [v, setV] = useState<ProductInput>(initial ?? emptyProduct);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [newPhoto, setNewPhoto] = useState<PickedImage | null>(null);
-  const categories = useQuery({ queryKey: ['products', 'categories'], queryFn: () => call('products.categories') });
+  const categories = useQuery({
+    queryKey: ['products', 'categories'],
+    queryFn: () => call('products.categories'),
+  });
   const photo = useQuery({
     queryKey: ['products', 'photo', product?.id, product?.version],
     queryFn: () => call('products.photo', { id: product!.id }),
@@ -213,10 +231,18 @@ function ProductFormModal({ product: initial, onClose }: { product: ProductDTO |
         throw new Error(parsed.error.issues[0]?.message);
       }
       return product
-        ? call('products.update', { id: product.id, version: product.version, data: parsed.data })
-        : call('products.create', { data: parsed.data, photoPath: newPhoto?.path ?? null });
+        ? call('products.update', {
+            id: product.id,
+            version: product.version,
+            data: parsed.data,
+          })
+        : call('products.create', {
+            data: parsed.data,
+            photoPath: newPhoto?.path ?? null,
+          });
     },
-    onSuccess: () => {
+    onSuccess: (saved) => {
+      onSaved?.(saved);
       refresh();
       notify.ok(product ? 'Produto atualizado.' : 'Produto cadastrado.');
       onClose();
@@ -228,7 +254,10 @@ function ProductFormModal({ product: initial, onClose }: { product: ProductDTO |
       const img = await desktop<PickedImage | null>('chooseImage', 'Escolher foto do produto');
       if (!img) return;
       if (!product) return setNewPhoto(img);
-      const saved = await call('products.setPhoto', { id: product.id, filePath: img.path });
+      const saved = await call('products.setPhoto', {
+        id: product.id,
+        filePath: img.path,
+      });
       setProduct(saved);
       refresh();
       notify.ok('Foto do produto salva.');

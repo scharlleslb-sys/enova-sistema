@@ -141,7 +141,9 @@ export const backupsHistory = sqliteTable(
     filePath: text('file_path').notNull(),
     createdAt: text('created_at').notNull(),
     createdBy: text('created_by'),
-    kind: text('kind', { enum: ['manual', 'automatico', 'pre_migracao', 'pre_restauracao'] }).notNull(),
+    kind: text('kind', {
+      enum: ['manual', 'automatico', 'pre_migracao', 'pre_restauracao'],
+    }).notNull(),
     sizeBytes: integer('size_bytes').notNull(),
     verified: integer('verified', { mode: 'boolean' }).notNull().default(false),
     note: text('note'),
@@ -257,7 +259,9 @@ export const equipment = sqliteTable(
     customerId: text('customer_id')
       .notNull()
       .references(() => customers.id),
-    type: text('type', { enum: ['notebook', 'notebook_gamer', 'pc_office', 'pc_gamer', 'console', 'outro'] }).notNull(),
+    type: text('type', {
+      enum: ['notebook', 'notebook_gamer', 'pc_office', 'pc_gamer', 'console', 'outro'],
+    }).notNull(),
     brand: text('brand'),
     model: text('model'),
     serialNumber: text('serial_number'),
@@ -286,7 +290,9 @@ export const visualInspections = sqliteTable(
       .notNull()
       .references(() => equipment.id),
     serviceOrderId: text('service_order_id'),
-    generalCondition: text('general_condition', { enum: ['excelente', 'bom', 'regular', 'ruim', 'danificado'] }).notNull(),
+    generalCondition: text('general_condition', {
+      enum: ['excelente', 'bom', 'regular', 'ruim', 'danificado'],
+    }).notNull(),
     itemsJson: text('items_json').notNull(),
     accessoriesJson: text('accessories_json').notNull(),
     notes: text('notes'),
@@ -365,6 +371,39 @@ export const serviceOrders = sqliteTable(
     deliveredTo: text('delivered_to'),
     cancelledAt: text('cancelled_at'),
     cancelReason: text('cancel_reason'),
+    // Etapa 6: orçamento (descontos por grupo e geral, aprovação)
+    servicesDiscountType: text('services_discount_type', {
+      enum: ['valor', 'percentual'],
+    })
+      .notNull()
+      .default('valor'),
+    servicesDiscountValue: integer('services_discount_value').notNull().default(0),
+    productsDiscountType: text('products_discount_type', {
+      enum: ['valor', 'percentual'],
+    })
+      .notNull()
+      .default('valor'),
+    productsDiscountValue: integer('products_discount_value').notNull().default(0),
+    generalDiscountType: text('general_discount_type', {
+      enum: ['valor', 'percentual'],
+    })
+      .notNull()
+      .default('valor'),
+    generalDiscountValue: integer('general_discount_value').notNull().default(0),
+    quoteStatus: text('quote_status', {
+      enum: ['em_elaboracao', 'aprovado', 'recusado', 'alterado'],
+    })
+      .notNull()
+      .default('em_elaboracao'),
+    quoteDecidedAt: text('quote_decided_at'),
+    quoteDecidedBy: text('quote_decided_by'),
+    quoteDecidedByName: text('quote_decided_by_name'),
+    quoteCustomerName: text('quote_customer_name'),
+    quoteChannel: text('quote_channel', {
+      enum: ['presencial', 'telefone', 'whatsapp', 'email', 'outro'],
+    }),
+    quoteNote: text('quote_note'),
+    quoteDecidedTotalCents: integer('quote_decided_total_cents'),
   },
   (t) => [
     uniqueIndex('service_orders_number_uq').on(t.number),
@@ -475,7 +514,9 @@ export const serviceOrderItems = sqliteTable(
     catalogPriceCents: integer('catalog_price_cents').notNull(),
     quantity: integer('quantity').notNull(),
     unitPriceCents: integer('unit_price_cents').notNull(),
-    discountType: text('discount_type', { enum: ['valor', 'percentual'] }).notNull(),
+    discountType: text('discount_type', {
+      enum: ['valor', 'percentual'],
+    }).notNull(),
     discountValue: integer('discount_value').notNull(),
     grossCents: integer('gross_cents').notNull(),
     discountCents: integer('discount_cents').notNull(),
@@ -488,5 +529,71 @@ export const serviceOrderItems = sqliteTable(
     index('os_items_order_idx').on(t.orderId),
     index('os_items_service_idx').on(t.serviceId),
     index('os_items_product_idx').on(t.productId),
+  ],
+);
+
+// ---------------- Etapa 6: formas de pagamento e pagamentos ----------------
+
+export const paymentMethods = sqliteTable(
+  'payment_methods',
+  {
+    ...common(),
+    name: text('name').notNull(),
+    kind: text('kind', {
+      enum: ['dinheiro', 'pix', 'cartao_credito', 'cartao_debito', 'transferencia', 'boleto', 'outro'],
+    }).notNull(),
+    active: integer('active', { mode: 'boolean' }).notNull().default(true),
+    builtIn: integer('built_in', { mode: 'boolean' }).notNull().default(false),
+  },
+  (t) => [
+    uniqueIndex('payment_methods_name_uq')
+      .on(t.name)
+      .where(sql`${t.deletedAt} is null`),
+  ],
+);
+
+/**
+ * Pagamentos recebidos nas OS. Nunca são alterados nem apagados: o estorno muda só o status, com justificativa.
+ * `request_id` (gerado pela tela) impede gravar duas vezes o mesmo pagamento.
+ * `cash_session_id` será preenchido pelo caixa (Etapa 7).
+ */
+export const payments = sqliteTable(
+  'payments',
+  {
+    ...common(),
+    orderId: text('order_id')
+      .notNull()
+      .references(() => serviceOrders.id),
+    customerId: text('customer_id')
+      .notNull()
+      .references(() => customers.id),
+    receiptNumber: integer('receipt_number').notNull(),
+    requestId: text('request_id').notNull(),
+    amountCents: integer('amount_cents').notNull(),
+    excessCents: integer('excess_cents').notNull().default(0),
+    paidAt: text('paid_at').notNull(),
+    methodId: text('method_id')
+      .notNull()
+      .references(() => paymentMethods.id),
+    methodName: text('method_name').notNull(),
+    methodKind: text('method_kind', {
+      enum: ['dinheiro', 'pix', 'cartao_credito', 'cartao_debito', 'transferencia', 'boleto', 'outro'],
+    }).notNull(),
+    notes: text('notes'),
+    receivedByName: text('received_by_name'),
+    status: text('status', { enum: ['valido', 'estornado'] })
+      .notNull()
+      .default('valido'),
+    reversedAt: text('reversed_at'),
+    reversedBy: text('reversed_by'),
+    reversedByName: text('reversed_by_name'),
+    reverseReason: text('reverse_reason'),
+    cashSessionId: text('cash_session_id'),
+  },
+  (t) => [
+    uniqueIndex('payments_request_uq').on(t.requestId),
+    uniqueIndex('payments_receipt_uq').on(t.receiptNumber),
+    index('payments_order_idx').on(t.orderId),
+    index('payments_paid_idx').on(t.paidAt),
   ],
 );

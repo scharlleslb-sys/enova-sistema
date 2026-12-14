@@ -48,7 +48,13 @@ export function ServicesPage() {
   const q = useDebounced(query, 250);
   const list = useQuery({
     queryKey: ['services', q, status, page],
-    queryFn: () => call('services.list', { query: q, status, limit: PAGE, offset: (page - 1) * PAGE }),
+    queryFn: () =>
+      call('services.list', {
+        query: q,
+        status,
+        limit: PAGE,
+        offset: (page - 1) * PAGE,
+      }),
     placeholderData: (prev) => prev,
   });
 
@@ -164,13 +170,24 @@ const emptyService: ServiceInput = {
   active: true,
 };
 
-function ServiceFormModal({ service, onClose }: { service: ServiceDTO | null; onClose(): void }) {
+export function ServiceFormModal({
+  service,
+  onClose,
+  onSaved,
+}: {
+  service: ServiceDTO | null;
+  onClose(): void;
+  onSaved?(s: ServiceDTO): void;
+}) {
   const { can } = useSession();
   const qc = useQueryClient();
   const editable = service ? can('servicos.editar') : can('servicos.cadastrar');
   const [v, setV] = useState<ServiceInput>(service ?? emptyService);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const categories = useQuery({ queryKey: ['services', 'categories'], queryFn: () => call('services.categories') });
+  const categories = useQuery({
+    queryKey: ['services', 'categories'],
+    queryFn: () => call('services.categories'),
+  });
   const set = <K extends keyof ServiceInput>(k: K, val: ServiceInput[K]) => setV((x) => ({ ...x, [k]: val }));
   useEffect(() => setErrors({}), [v]);
 
@@ -187,10 +204,17 @@ function ServiceFormModal({ service, onClose }: { service: ServiceDTO | null; on
         throw new Error(parsed.error.issues[0]?.message);
       }
       return service
-        ? call('services.update', { id: service.id, version: service.version, data: parsed.data })
+        ? call('services.update', {
+            id: service.id,
+            version: service.version,
+            data: parsed.data,
+          })
         : call('services.create', parsed.data);
     },
-    onSuccess: () => done(service ? 'Serviço atualizado.' : 'Serviço cadastrado.'),
+    onSuccess: (saved) => {
+      onSaved?.(saved);
+      done(service ? 'Serviço atualizado.' : 'Serviço cadastrado.');
+    },
     onError: notify.error,
   });
   const remove = useMutation({

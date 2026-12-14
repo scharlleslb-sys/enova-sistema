@@ -187,6 +187,34 @@ function buildRegistry(): Registry {
     'products.setPhoto': { access: 'session', handle: (input, { rt, ctx }) => rt.catalog.setProductPhoto(ctx, input) },
     'products.removePhoto': { access: 'session', handle: (input, { rt, ctx }) => rt.catalog.removeProductPhoto(ctx, input.id) },
     'products.photo': { access: 'session', handle: (input, { rt, ctx }) => rt.catalog.productPhoto(ctx, input.id) },
+    'quotes.setDiscounts': { access: 'session', handle: (input, { rt, ctx }) => rt.payments.setDiscounts(ctx, input) },
+    'quotes.decide': { access: 'session', handle: (input, { rt, ctx }) => rt.payments.decide(ctx, input) },
+    'quotes.print': {
+      access: 'session',
+      handle: async (input, { rt, ctx }) => {
+        const issued = await rt.payments.printQuote(ctx, input.orderId);
+        const filePath = rt.files.absolute(issued.relativePath);
+        await shell.openPath(filePath);
+        return { filePath };
+      },
+    },
+    'paymentMethods.list': {
+      access: 'session',
+      handle: (input, { rt, ctx }) => rt.payments.listMethods(ctx, input?.includeInactive ?? false),
+    },
+    'paymentMethods.create': { access: 'session', handle: (input, { rt, ctx }) => rt.payments.createMethod(ctx, input.name) },
+    'paymentMethods.setActive': { access: 'session', handle: (input, { rt, ctx }) => rt.payments.setMethodActive(ctx, input) },
+    'payments.register': { access: 'session', handle: (input, { rt, ctx }) => rt.payments.register(ctx, input) },
+    'payments.reverse': { access: 'session', handle: (input, { rt, ctx }) => rt.payments.reverse(ctx, input) },
+    'payments.receipt': {
+      access: 'session',
+      handle: async (input, { rt, ctx }) => {
+        const issued = await rt.payments.receipt(ctx, input.id);
+        const filePath = rt.files.absolute(issued.relativePath);
+        await shell.openPath(filePath);
+        return { filePath };
+      },
+    },
     'orders.counts': { access: 'session', handle: (_i, { rt, ctx }) => rt.orders.counts(ctx) },
     'orders.openForEquipment': { access: 'session', handle: (input, { rt, ctx }) => rt.orders.openForEquipment(ctx, input.equipmentId) },
     'orders.print': {

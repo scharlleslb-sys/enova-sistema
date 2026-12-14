@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   Alert,
   Anchor,
+  Badge,
   Button,
   Card,
   Group,
@@ -20,9 +21,21 @@ import {
 } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { IconArrowLeft, IconClipboardCheck, IconFileTypePdf, IconHistory, IconPhoto, IconReceipt, IconTool } from '@tabler/icons-react';
+import {
+  IconArrowLeft,
+  IconClipboardCheck,
+  IconFileTypePdf,
+  IconHistory,
+  IconCash,
+  IconPhoto,
+  IconReceipt,
+  IconTool,
+} from '@tabler/icons-react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
+  FINANCIAL_STATUS_COLORS,
+  FINANCIAL_STATUSES,
+  formatMoney,
   ACCESSORIES,
   CUSTOMER_KINDS,
   EQUIPMENT_CONFIG_FIELDS,
@@ -43,6 +56,8 @@ import { useSession } from '../../lib/session';
 import { OsStatusBadge } from '../../components/OsStatusBadge';
 import { PhotosPanel } from '../equipment/PhotosPanel';
 import { ItemsPanel } from './ItemsPanel';
+import { QuotePanel } from './QuotePanel';
+import { PaymentsPanel } from './PaymentsPanel';
 import { RichTextField, toEditorHtml } from '../../components/RichTextField';
 
 function Field({ label, value }: { label: string; value: string | null | undefined }) {
@@ -61,7 +76,10 @@ export function OrderDetailPage() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const session = useSession();
-  const detail = useQuery({ queryKey: ['order', id], queryFn: () => call('orders.get', { id }) });
+  const detail = useQuery({
+    queryKey: ['order', id],
+    queryFn: () => call('orders.get', { id }),
+  });
   const [target, setTarget] = useState<OsStatusKey | null>(null);
 
   const refresh = () => {
@@ -95,6 +113,12 @@ export function OrderDetailPage() {
           <Group gap="sm">
             <Title order={2}>OS nº {o.number}</Title>
             <OsStatusBadge status={o.status} size="lg" />
+            {d.financial.status !== 'sem_valor' && (
+              <Badge size="lg" variant="light" color={FINANCIAL_STATUS_COLORS[d.financial.status]}>
+                {FINANCIAL_STATUSES[d.financial.status]}
+                {d.financial.balanceCents ? ` · falta ${formatMoney(d.financial.balanceCents)}` : ''}
+              </Badge>
+            )}
           </Group>
           <Text size="sm" c="dimmed">
             Entrada em {formatDateTime(o.enteredAt)}
@@ -175,7 +199,10 @@ export function OrderDetailPage() {
             Defeito e laudo
           </Tabs.Tab>
           <Tabs.Tab value="itens" leftSection={<IconReceipt size={16} />}>
-            Serviços e produtos ({d.items.length})
+            Orçamento ({d.items.length})
+          </Tabs.Tab>
+          <Tabs.Tab value="pagamentos" leftSection={<IconCash size={16} />}>
+            Pagamentos ({d.payments.length})
           </Tabs.Tab>
           <Tabs.Tab value="avaliacao" leftSection={<IconClipboardCheck size={16} />}>
             Avaliação de entrada
@@ -191,7 +218,17 @@ export function OrderDetailPage() {
           <TextsCard detail={d} final={final} onSaved={refresh} />
         </Tabs.Panel>
         <Tabs.Panel value="itens">
-          <ItemsPanel orderId={o.id} items={d.items} totals={d.totals} editable={!final && session.can('os.editar')} onChange={refresh} />
+          <ItemsPanel
+            orderId={o.id}
+            items={d.items}
+            totals={d.totals}
+            editable={!final && session.can('os.editar')}
+            onChange={refresh}
+            summary={<QuotePanel detail={d} editable={!final && session.can('os.editar')} onChange={refresh} />}
+          />
+        </Tabs.Panel>
+        <Tabs.Panel value="pagamentos">
+          <PaymentsPanel detail={d} onChange={refresh} />
         </Tabs.Panel>
         <Tabs.Panel value="avaliacao">
           <InspectionCard detail={d} />
@@ -213,9 +250,19 @@ function TextsCard({ detail, final, onSaved }: { detail: OsDetailDTO; final: boo
   const session = useSession();
   const o = detail.order;
   const editable = !final && session.can('os.editar');
-  const form = useForm({ initialValues: { reportedDefect: o.reportedDefect, diagnosis: toEditorHtml(o.diagnosis), notes: o.notes ?? '' } });
+  const form = useForm({
+    initialValues: {
+      reportedDefect: o.reportedDefect,
+      diagnosis: toEditorHtml(o.diagnosis),
+      notes: o.notes ?? '',
+    },
+  });
   useEffect(() => {
-    const v = { reportedDefect: o.reportedDefect, diagnosis: toEditorHtml(o.diagnosis), notes: o.notes ?? '' };
+    const v = {
+      reportedDefect: o.reportedDefect,
+      diagnosis: toEditorHtml(o.diagnosis),
+      notes: o.notes ?? '',
+    };
     form.setValues(v);
     form.resetDirty(v);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -342,7 +389,17 @@ function EventsCard({ detail }: { detail: OsDetailDTO }) {
           return (
             <Timeline.Item
               key={e.id}
-              bullet={<span style={{ display: 'block', width: 14, height: 14, borderRadius: 7, background: color }} />}
+              bullet={
+                <span
+                  style={{
+                    display: 'block',
+                    width: 14,
+                    height: 14,
+                    borderRadius: 7,
+                    background: color,
+                  }}
+                />
+              }
               title={<Text size="sm">{e.summary}</Text>}
             >
               <Text size="xs" c="dimmed">
@@ -355,7 +412,9 @@ function EventsCard({ detail }: { detail: OsDetailDTO }) {
                   showLabel="Ver antes e depois"
                   hideLabel="Ocultar"
                   mt={2}
-                  styles={{ control: { fontSize: 'var(--mantine-font-size-xs)' } }}
+                  styles={{
+                    control: { fontSize: 'var(--mantine-font-size-xs)' },
+                  }}
                 >
                   <SimpleGrid cols={2} mt={4}>
                     <div>

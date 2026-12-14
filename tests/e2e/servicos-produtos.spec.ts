@@ -10,7 +10,12 @@ let base: string;
 async function launch(): Promise<{ app: ElectronApplication; page: Page }> {
   const app = await electron.launch({
     args: [appDir, ...(process.platform === 'linux' ? ['--no-sandbox'] : [])],
-    env: { ...process.env, ENOVA_DATA_DIR: join(base, 'dados'), ENOVA_USER_DATA: join(base, 'perfil'), ELECTRON_RENDERER_URL: '' },
+    env: {
+      ...process.env,
+      ENOVA_DATA_DIR: join(base, 'dados'),
+      ENOVA_USER_DATA: join(base, 'perfil'),
+      ELECTRON_RENDERER_URL: '',
+    },
   });
   const page = await app.firstWindow();
   await page.waitForLoadState('domcontentloaded');
@@ -21,7 +26,10 @@ const tb = (scope: Page | ReturnType<Page['getByRole']>, name: string) => scope.
 
 async function stubDialogs(app: ElectronApplication, files: string[]) {
   await app.evaluate(({ dialog, shell }, paths) => {
-    dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: paths })) as typeof dialog.showOpenDialog;
+    dialog.showOpenDialog = (async () => ({
+      canceled: false,
+      filePaths: paths,
+    })) as typeof dialog.showOpenDialog;
     const g = globalThis as Record<string, unknown>;
     g.__opened ??= [];
     shell.openPath = (async (f: string) => {
@@ -42,7 +50,10 @@ test('cadastro de serviços e produtos e lançamento na OS com descontos e total
   makePng(foto, 600, 600, [60, 60, 60]);
   await stubDialogs(app, [foto]);
   await app.evaluate(({ dialog }, f) => {
-    dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [f] })) as typeof dialog.showOpenDialog;
+    dialog.showOpenDialog = (async () => ({
+      canceled: false,
+      filePaths: [f],
+    })) as typeof dialog.showOpenDialog;
   }, foto);
 
   await page.getByLabel('Nome completo').fill('Scharlles Teste');
@@ -120,7 +131,7 @@ test('cadastro de serviços e produtos e lançamento na OS com descontos e total
   await page.getByRole('button', { name: 'Abrir OS' }).click();
   await expect(page.getByRole('heading', { name: 'OS nº 1' })).toBeVisible();
 
-  await page.getByRole('tab', { name: /Serviços e produtos/ }).click();
+  await page.getByRole('tab', { name: /^Orçamento/ }).click();
   await page.getByRole('button', { name: 'Adicionar serviço' }).click();
   dlg = page.getByRole('dialog', { name: 'Adicionar serviço' });
   await dlg.getByLabel(/^Serviço/).click();
@@ -158,6 +169,20 @@ test('cadastro de serviços e produtos e lançamento na OS com descontos e total
   await page.getByRole('button', { name: 'Remover SSD 480GB' }).click();
   await page.getByRole('dialog', { name: 'Remover da OS' }).getByRole('button', { name: 'Remover' }).click();
   await expect(page.getByLabel('Total da OS')).toHaveText('R$ 140,00');
+
+  // cadastrar um serviço novo ali mesmo e já lançar
+  await page.getByRole('button', { name: 'Adicionar serviço' }).click();
+  dlg = page.getByRole('dialog', { name: 'Adicionar serviço' });
+  await dlg.getByRole('button', { name: 'Novo serviço' }).click();
+  const nested = page.getByRole('dialog', { name: 'Novo serviço' });
+  await nested.getByLabel(/^Nome do serviço/).fill('Limpeza interna');
+  await nested.getByLabel(/^Preço padrão/).fill('60');
+  await nested.getByRole('button', { name: 'Salvar' }).click();
+  await expect(nested).toHaveCount(0);
+  await expect(dlg.getByLabel(/^Valor unitário/)).toHaveValue('R$ 60,00');
+  await expect(dlg.getByLabel(/^Serviço/)).toHaveValue(/Limpeza interna/);
+  await dlg.getByRole('button', { name: 'Adicionar' }).click();
+  await expect(page.getByLabel('Total da OS')).toHaveText('R$ 200,00');
 
   // histórico registra tudo
   await page.getByRole('tab', { name: /Histórico/ }).click();

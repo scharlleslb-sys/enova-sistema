@@ -24,6 +24,7 @@ import type { Db, OpenedDatabase } from './database';
 import { createCustomerRepositories } from './repositories-customers';
 import { createOrderRepositories } from './repositories-orders';
 import { createCatalogRepositories } from './repositories-catalog';
+import { createPaymentRepositories } from './repositories-payments';
 import { auditLog, changeLog, companyAssets, companyProfile, documentIssues, sessions, settings, userPermissions, users } from './schema';
 
 const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
@@ -144,7 +145,14 @@ class SqliteUserRepository implements UserRepository {
     if (unique.length) {
       this.db
         .insert(userPermissions)
-        .values(unique.map((permission) => ({ userId, permission, grantedAt: meta.at.toISOString(), grantedBy: meta.actorId })))
+        .values(
+          unique.map((permission) => ({
+            userId,
+            permission,
+            grantedAt: meta.at.toISOString(),
+            grantedBy: meta.actorId,
+          })),
+        )
         .run();
     }
   }
@@ -353,7 +361,12 @@ class SqliteSettingsRepository implements SettingsRepository {
       .values({ key, valueJson: json, updatedAt: at, updatedBy: meta.actorId })
       .onConflictDoUpdate({
         target: settings.key,
-        set: { valueJson: json, updatedAt: at, updatedBy: meta.actorId, version: sql`${settings.version} + 1` },
+        set: {
+          valueJson: json,
+          updatedAt: at,
+          updatedBy: meta.actorId,
+          version: sql`${settings.version} + 1`,
+        },
       })
       .run();
     const version = this.db.select({ v: settings.version }).from(settings).where(eq(settings.key, key)).get()?.v ?? 1;
@@ -377,12 +390,19 @@ class SqliteCompanyRepository implements CompanyRepository {
       updatedAt,
       ...rest
     } = r;
-    return { ...rest, documentPreferences: JSON.parse(documentPreferencesJson), updatedAt: new Date(updatedAt) } as CompanyRecord;
+    return {
+      ...rest,
+      documentPreferences: JSON.parse(documentPreferencesJson),
+      updatedAt: new Date(updatedAt),
+    } as CompanyRecord;
   }
 
   private values(data: CompanyInput) {
     const { documentPreferences, ...rest } = data;
-    return { ...rest, documentPreferencesJson: JSON.stringify(documentPreferences) };
+    return {
+      ...rest,
+      documentPreferencesJson: JSON.stringify(documentPreferences),
+    };
   }
 
   async getCurrent() {
@@ -412,7 +432,12 @@ class SqliteCompanyRepository implements CompanyRepository {
   async update(id: string, data: CompanyInput, meta: AuditMeta) {
     this.db
       .update(companyProfile)
-      .set({ ...this.values(data), updatedAt: meta.at.toISOString(), updatedBy: meta.actorId, version: sql`${companyProfile.version} + 1` })
+      .set({
+        ...this.values(data),
+        updatedAt: meta.at.toISOString(),
+        updatedBy: meta.actorId,
+        version: sql`${companyProfile.version} + 1`,
+      })
       .where(eq(companyProfile.id, id))
       .run();
     const saved = (await this.getCurrent())!;
@@ -467,7 +492,12 @@ class SqliteCompanyRepository implements CompanyRepository {
     for (const c of current) {
       this.db
         .update(companyAssets)
-        .set({ active: false, updatedAt: meta.at.toISOString(), updatedBy: meta.actorId, version: c.version + 1 })
+        .set({
+          active: false,
+          updatedAt: meta.at.toISOString(),
+          updatedBy: meta.actorId,
+          version: c.version + 1,
+        })
         .where(eq(companyAssets.id, c.id))
         .run();
       writeChange(this.db, 'company_assets', c.id, 'update', c.version + 1, { active: false }, meta);
@@ -536,6 +566,7 @@ function createRepositories(db: Db): Repositories {
     ...createCustomerRepositories(db),
     ...createOrderRepositories(db),
     ...createCatalogRepositories(db),
+    ...createPaymentRepositories(db),
   };
 }
 

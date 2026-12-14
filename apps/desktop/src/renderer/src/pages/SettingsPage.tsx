@@ -21,6 +21,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   IconAlertTriangle,
   IconBuildingStore,
+  IconCreditCard,
   IconDatabaseExport,
   IconFolder,
   IconHistory,
@@ -29,6 +30,7 @@ import {
 } from '@tabler/icons-react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { CompanyTab } from './settings/CompanyTab';
+import { PaymentMethodsTab } from './settings/PaymentMethodsTab';
 import type { BackupInspectDTO, SecuritySettingsDTO } from '@enova/contracts';
 import { call, desktop } from '../lib/api';
 import { formatBytes, formatDateTime } from '../lib/format';
@@ -40,6 +42,7 @@ export function SettingsPage() {
   const { can } = useSession();
   const tabs = [
     can('configuracoes.visualizar') && { value: 'empresa', label: 'Dados da Empresa', icon: IconBuildingStore },
+    can('configuracoes.visualizar') && { value: 'pagamentos', label: 'Formas de pagamento', icon: IconCreditCard },
     can('configuracoes.visualizar') && { value: 'seguranca', label: 'Segurança', icon: IconShieldLock },
     (can('backup.executar') || can('backup.restaurar')) && { value: 'backup', label: 'Backup', icon: IconDatabaseExport },
     can('configuracoes.visualizar') && { value: 'dados', label: 'Pasta de dados', icon: IconFolder },
@@ -69,6 +72,9 @@ export function SettingsPage() {
         </Tabs.List>
         <Tabs.Panel value="empresa">
           <CompanyTab />
+        </Tabs.Panel>
+        <Tabs.Panel value="pagamentos">
+          <PaymentMethodsTab />
         </Tabs.Panel>
         <Tabs.Panel value="seguranca">
           <SecurityTab />

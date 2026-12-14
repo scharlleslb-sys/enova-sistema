@@ -1,6 +1,7 @@
 import {
   ACCESSORIES,
   computeTotals,
+  financialSummary,
   richTextToHtml,
   richTextToPlain,
   formatMoney,
@@ -30,24 +31,47 @@ import { escapeHtml } from '@enova/documents';
 import type { ActorContext } from './context';
 import { AppError, errors } from './errors';
 import { newId, type Clock } from './ids';
-import type { AuditMeta, OrderPatch, OrderRow, Repositories, UnitOfWork } from './ports';
+import type { AuditMeta, OrderPatch, OrderRecord, OrderRow, Repositories, UnitOfWork } from './ports';
 import { can, requirePermission } from './authorization';
 import { recordAudit } from './audit';
 import { equipmentLabel, toCustomerDTO, toEquipmentDTO, toInspectionDTO, type EquipmentService } from './customers';
 import type { DocumentService } from './documents';
 import { STALE_DAYS } from './dashboard';
 import { toItemDTO } from './catalog';
+import { toPaymentDTO, toQuoteDTO } from './payments';
 
 const DAY = 86_400_000;
-const meta = (ctx: ActorContext, at: Date): AuditMeta => ({ actorId: ctx.userId, deviceId: ctx.deviceId, at });
+
+async function forOrderFinance(repos: Repositories, o: OrderRecord, items: import('@enova/contracts').OsItemDTO[]) {
+  const quote = toQuoteDTO(o, items);
+  const payments = (await repos.payments.listByOrder(o.id)).map(toPaymentDTO);
+  return {
+    quote,
+    payments,
+    financial: financialSummary(quote.finalCents, payments),
+  };
+}
+const meta = (ctx: ActorContext, at: Date): AuditMeta => ({
+  actorId: ctx.userId,
+  deviceId: ctx.deviceId,
+  at,
+});
 const statusLabel = (s: OsStatusKey) => OS_STATUS_BY_KEY[s].label;
 const FINAL: OsStatusKey[] = ['entregue', 'cancelada'];
 
 /** Data e hora no horário de Brasília para textos e documentos. */
-const brDateTime = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' });
+const brDateTime = new Intl.DateTimeFormat('pt-BR', {
+  dateStyle: 'short',
+  timeStyle: 'short',
+  timeZone: 'America/Sao_Paulo',
+});
 
 function rowLabel(r: OrderRow) {
-  return equipmentLabel({ type: r.equipmentType, brand: r.equipmentBrand, model: r.equipmentModel });
+  return equipmentLabel({
+    type: r.equipmentType,
+    brand: r.equipmentBrand,
+    model: r.equipmentModel,
+  });
 }
 
 export class OrderService {
@@ -104,7 +128,12 @@ export class OrderService {
     orderId: string,
     kind: OsEventKind,
     summary: string,
-    extra: { from?: OsStatusKey | null; to?: OsStatusKey | null; before?: string | null; after?: string | null } = {},
+    extra: {
+      from?: OsStatusKey | null;
+      to?: OsStatusKey | null;
+      before?: string | null;
+      after?: string | null;
+    } = {},
   ) {
     await repos.orders.insertEvent({
       id: newId(),
@@ -146,7 +175,12 @@ export class OrderService {
 
   async openForEquipment(ctx: ActorContext, equipmentId: string) {
     requirePermission(ctx, 'os.visualizar');
-    const r = await this.uow.read.orders.search({ equipmentId, statuses: OPEN_STATUSES, limit: 20, offset: 0 });
+    const r = await this.uow.read.orders.search({
+      equipmentId,
+      statuses: OPEN_STATUSES,
+      limit: 20,
+      offset: 0,
+    });
     const now = this.clock.now();
     return r.items.map((i) => this.listItem(i, now));
   }
@@ -154,7 +188,9 @@ export class OrderService {
   async counts(ctx: ActorContext): Promise<OsCountsDTO> {
     requirePermission(ctx, 'os.visualizar');
     const c = await this.uow.read.orders.countByStatus();
-    return { byStatus: Object.fromEntries(OS_STATUS_KEYS.map((k) => [k, c[k] ?? 0])) as OsCountsDTO['byStatus'] };
+    return {
+      byStatus: Object.fromEntries(OS_STATUS_KEYS.map((k) => [k, c[k] ?? 0])) as OsCountsDTO['byStatus'],
+    };
   }
 
   async get(ctx: ActorContext, id: string): Promise<OsDetailDTO> {
@@ -188,6 +224,7 @@ export class OrderService {
       nextStatuses: this.nextStatuses(ctx, r.status),
       items,
       totals: computeTotals(items),
+      ...(await forOrderFinance(repos, r, items)),
     };
   }
 
@@ -207,11 +244,20 @@ export class OrderService {
       if (!eq) throw errors.notFound('Equipamento');
       if (eq.customerId !== customer.id) throw errors.validation('Este equipamento não pertence ao cliente escolhido.');
 
-      const open = await repos.orders.search({ equipmentId: eq.id, statuses: OPEN_STATUSES, limit: 5, offset: 0 });
+      const open = await repos.orders.search({
+        equipmentId: eq.id,
+        statuses: OPEN_STATUSES,
+        limit: 5,
+        offset: 0,
+      });
       if (open.total && !input.confirmOpenOrder) {
         throw new AppError('CONFLICT', `Este equipamento já tem OS em aberto (nº ${open.items.map((o) => o.number).join(', ')}).`, {
           kind: 'open_order',
-          orders: open.items.map((o) => ({ id: o.id, number: o.number, status: o.status })),
+          orders: open.items.map((o) => ({
+            id: o.id,
+            number: o.number,
+            status: o.status,
+          })),
         });
       }
 
@@ -238,7 +284,14 @@ export class OrderService {
         meta(ctx, at),
       );
       await repos.inspections.insert(
-        { ...input.inspection, id: newId(), equipmentId: eq.id, serviceOrderId: id, inspectedAt: at, inspectedBy: ctx.userId },
+        {
+          ...input.inspection,
+          id: newId(),
+          equipmentId: eq.id,
+          serviceOrderId: id,
+          inspectedAt: at,
+          inspectedBy: ctx.userId,
+        },
         meta(ctx, at),
       );
       await this.event(repos, ctx, at, id, 'abertura', `OS nº ${number} aberta. Status: ${statusLabel('aguardando_avaliacao')}.`, {
@@ -274,7 +327,12 @@ export class OrderService {
     if (FINAL.includes(r.status)) throw errors.invalidState('Esta OS está encerrada.');
     const photos = await this.equipment.storePhotos(
       ctx,
-      { equipmentId: r.equipmentId, filePaths: input.filePaths, category: input.category, description: input.description },
+      {
+        equipmentId: r.equipmentId,
+        filePaths: input.filePaths,
+        category: input.category,
+        description: input.description,
+      },
       { id: r.id, number: r.number },
     );
     await this.uow.run((repos) => this.event(repos, ctx, this.clock.now(), r.id, 'fotos', `Adicionou ${photos.length} foto(s).`));
@@ -290,7 +348,11 @@ export class OrderService {
       const before = await this.mustGet(repos, input.id);
       if (FINAL.includes(before.status))
         throw errors.invalidState(`A OS nº ${before.number} está ${statusLabel(before.status).toLowerCase()} e não pode ser alterada.`);
-      const patch: OrderPatch = { reportedDefect: input.reportedDefect, diagnosis: input.diagnosis, notes: input.notes };
+      const patch: OrderPatch = {
+        reportedDefect: input.reportedDefect,
+        diagnosis: input.diagnosis,
+        notes: input.notes,
+      };
       const saved = await repos.orders.update(input.id, input.version, patch, meta(ctx, at));
       if (!saved) throw errors.conflict('Esta OS foi alterada por outra pessoa enquanto você editava. Abra de novo e refaça a alteração.');
       if (before.reportedDefect !== input.reportedDefect)
