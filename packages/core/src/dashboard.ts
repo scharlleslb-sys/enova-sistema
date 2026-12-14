@@ -1,4 +1,4 @@
-import { cashSummary, formatMoney, localDay, OS_STATUS_KEYS, type DashboardAlertDTO, type DashboardSummaryDTO } from '@enova/contracts';
+import { addDays, cashSummary, formatMoney, localDay, WARRANTY_ALERT_DAYS, OS_STATUS_KEYS, type DashboardAlertDTO, type DashboardSummaryDTO } from '@enova/contracts';
 import type { ActorContext } from './context';
 import type { Clock } from './ids';
 import type { UnitOfWork } from './ports';
@@ -195,6 +195,26 @@ export class DashboardService {
           title: `Caixa nº ${open.number} aberto desde ${new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeZone: 'America/Sao_Paulo' }).format(open.openedAt)}`,
           message: 'Confira o dinheiro e feche o caixa do dia anterior.',
           to: '/caixa',
+        });
+    }
+
+    if (can(ctx, 'garantias.visualizar')) {
+      const day = localDay(now);
+      const expiring = await this.uow.read.warranties.countExpiring(day, addDays(day, WARRANTY_ALERT_DAYS));
+      if (expiring)
+        alerts.push({
+          level: 'info',
+          title: `${expiring} garantia(s) vencendo nos próximos ${WARRANTY_ALERT_DAYS} dias`,
+          message: 'Confira se há algo pendente com esses clientes.',
+          to: '/garantias?situacao=vencendo',
+        });
+      const claims = await this.uow.read.warranties.countOpenClaims();
+      if (claims)
+        alerts.push({
+          level: 'warning',
+          title: `${claims} solicitação(ões) de garantia em análise`,
+          message: 'Registre a análise e o parecer técnico.',
+          to: '/garantias?situacao=em_analise',
         });
     }
 

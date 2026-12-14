@@ -64,6 +64,13 @@
       "when": 1797279973007,
       "tag": "0008_financeiro",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1797287902359,
+      "tag": "0009_laudos_garantias",
+      "breakpoints": true
     }
   ]
 }

@@ -244,6 +244,42 @@ function buildRegistry(): Registry {
     'purchases.get': { access: 'session', handle: (input, { rt, ctx }) => rt.finance.getPurchase(ctx, input.id) },
     'purchases.create': { access: 'session', handle: (input, { rt, ctx }) => rt.finance.createPurchase(ctx, input) },
     'purchases.cancel': { access: 'session', handle: (input, { rt, ctx }) => rt.finance.cancelPurchase(ctx, input) },
+    'techReports.list': { access: 'session', handle: (input, { rt, ctx }) => rt.aftersales.listReports(ctx, input) },
+    'techReports.get': { access: 'session', handle: (input, { rt, ctx }) => rt.aftersales.getReport(ctx, input.id) },
+    'techReports.fromOrder': { access: 'session', handle: (input, { rt, ctx }) => rt.aftersales.reportFromOrder(ctx, input.orderId) },
+    'techReports.create': { access: 'session', handle: (input, { rt, ctx }) => rt.aftersales.createReport(ctx, input) },
+    'techReports.update': { access: 'session', handle: (input, { rt, ctx }) => rt.aftersales.updateReport(ctx, input) },
+    'techReports.issue': { access: 'session', handle: (input, { rt, ctx }) => rt.aftersales.issueReport(ctx, input) },
+    'techReports.cancel': { access: 'session', handle: (input, { rt, ctx }) => rt.aftersales.cancelReport(ctx, input) },
+    'techReports.photos': { access: 'session', handle: (input, { rt, ctx }) => rt.aftersales.reportPhotos(ctx, input) },
+    'techReports.pdf': {
+      access: 'session',
+      handle: async (input, { rt, ctx }) => {
+        const issued = await rt.aftersales.reportPdf(ctx, input.id);
+        const filePath = rt.files.absolute(issued.relativePath);
+        await shell.openPath(filePath);
+        return { filePath };
+      },
+    },
+    'warranties.list': { access: 'session', handle: (input, { rt, ctx }) => rt.aftersales.listWarranties(ctx, input) },
+    'warranties.get': { access: 'session', handle: (input, { rt, ctx }) => rt.aftersales.getWarranty(ctx, input.id) },
+    'warranties.create': { access: 'session', handle: (input, { rt, ctx }) => rt.aftersales.createWarranty(ctx, input) },
+    'warranties.update': { access: 'session', handle: (input, { rt, ctx }) => rt.aftersales.updateWarranty(ctx, input) },
+    'warranties.close': { access: 'session', handle: (input, { rt, ctx }) => rt.aftersales.closeWarranty(ctx, input) },
+    'warranties.openClaim': { access: 'session', handle: (input, { rt, ctx }) => rt.aftersales.openClaim(ctx, input) },
+    'warranties.updateClaim': { access: 'session', handle: (input, { rt, ctx }) => rt.aftersales.updateClaim(ctx, input) },
+    'warranties.concludeClaim': { access: 'session', handle: (input, { rt, ctx }) => rt.aftersales.concludeClaim(ctx, input) },
+    'warranties.terms': { access: 'session', handle: (_input, { rt, ctx }) => rt.aftersales.terms(ctx) },
+    'warranties.setTerms': { access: 'session', handle: (input, { rt, ctx }) => rt.aftersales.setTerms(ctx, input.terms) },
+    'warranties.pdf': {
+      access: 'session',
+      handle: async (input, { rt, ctx }) => {
+        const issued = await rt.aftersales.warrantyPdf(ctx, input.id);
+        const filePath = rt.files.absolute(issued.relativePath);
+        await shell.openPath(filePath);
+        return { filePath };
+      },
+    },
     'cash.current': { access: 'session', handle: (_i, { rt, ctx }) => rt.cash.current(ctx) },
     'cash.status': { access: 'session', handle: (_i, { rt, ctx }) => rt.cash.status(ctx) },
     'cash.list': { access: 'session', handle: (input, { rt, ctx }) => rt.cash.list(ctx, input) },

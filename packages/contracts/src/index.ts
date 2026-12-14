@@ -11,3 +11,4 @@ export * from './payments';
 export * from './cash';
 export * from './stock';
 export * from './finance';
+export * from './aftersales';

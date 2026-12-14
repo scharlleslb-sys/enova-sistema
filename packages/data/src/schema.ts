@@ -848,3 +848,118 @@ export const purchaseItems = sqliteTable(
   },
   (t) => [index('purchase_items_purchase_idx').on(t.purchaseId)],
 );
+
+// ---------------- Etapa 9: laudos técnicos e garantias ----------------
+
+/** Laudos técnicos. Emitido não muda (gatilho); cancelado guarda o motivo. Fotos: ids de `photos` (JSON). */
+export const technicalReports = sqliteTable(
+  'technical_reports',
+  {
+    ...common(),
+    number: integer('number').notNull(),
+    status: text('status', { enum: ['rascunho', 'emitido', 'cancelado'] })
+      .notNull()
+      .default('rascunho'),
+    customerId: text('customer_id')
+      .notNull()
+      .references(() => customers.id),
+    equipmentId: text('equipment_id')
+      .notNull()
+      .references(() => equipment.id),
+    orderId: text('order_id').references(() => serviceOrders.id),
+    configuration: text('configuration'),
+    reportedDefect: text('reported_defect'),
+    diagnosis: text('diagnosis'),
+    testsPerformed: text('tests_performed'),
+    results: text('results'),
+    defectiveComponents: text('defective_components'),
+    recommendations: text('recommendations'),
+    opinion: text('opinion'),
+    photoIds: text('photo_ids').notNull().default('[]'),
+    technicianName: text('technician_name').notNull(),
+    createdByName: text('created_by_name'),
+    issuedAt: text('issued_at'),
+    issuedByName: text('issued_by_name'),
+    cancelledAt: text('cancelled_at'),
+    cancelledByName: text('cancelled_by_name'),
+    cancelReason: text('cancel_reason'),
+    requestId: text('request_id'),
+  },
+  (t) => [
+    uniqueIndex('technical_reports_number_uq').on(t.number),
+    index('technical_reports_customer_idx').on(t.customerId),
+    index('technical_reports_equipment_idx').on(t.equipmentId),
+    index('technical_reports_order_idx').on(t.orderId),
+    uniqueIndex('technical_reports_request_uq')
+      .on(t.requestId)
+      .where(sql`${t.requestId} is not null`),
+  ],
+);
+
+/**
+ * Garantias. Situação guardada: ativa, em_analise ou encerrada; "vigente" e "vencida" saem da data de vencimento.
+ * Geradas sozinhas na entrega da OS (uma por item com prazo), sem repetir (`order_item_id` único).
+ */
+export const warranties = sqliteTable(
+  'warranties',
+  {
+    ...common(),
+    number: integer('number').notNull(),
+    customerId: text('customer_id')
+      .notNull()
+      .references(() => customers.id),
+    equipmentId: text('equipment_id').references(() => equipment.id),
+    orderId: text('order_id').references(() => serviceOrders.id),
+    orderItemId: text('order_item_id'),
+    itemKind: text('item_kind', { enum: ['servico', 'produto', 'outro'] }).notNull(),
+    description: text('description').notNull(),
+    startDate: text('start_date').notNull(),
+    days: integer('days').notNull(),
+    endDate: text('end_date').notNull(),
+    terms: text('terms'),
+    notes: text('notes'),
+    state: text('state', { enum: ['ativa', 'em_analise', 'encerrada'] })
+      .notNull()
+      .default('ativa'),
+    closedAt: text('closed_at'),
+    closedByName: text('closed_by_name'),
+    closeReason: text('close_reason'),
+    requestId: text('request_id'),
+  },
+  (t) => [
+    uniqueIndex('warranties_number_uq').on(t.number),
+    uniqueIndex('warranties_item_uq')
+      .on(t.orderItemId)
+      .where(sql`${t.orderItemId} is not null`),
+    index('warranties_customer_idx').on(t.customerId),
+    index('warranties_equipment_idx').on(t.equipmentId),
+    index('warranties_order_idx').on(t.orderId),
+    index('warranties_end_idx').on(t.state, t.endDate),
+    uniqueIndex('warranties_request_uq')
+      .on(t.requestId)
+      .where(sql`${t.requestId} is not null`),
+  ],
+);
+
+/** Solicitações de garantia: problema relatado, análise e parecer. */
+export const warrantyClaims = sqliteTable(
+  'warranty_claims',
+  {
+    ...common(),
+    warrantyId: text('warranty_id')
+      .notNull()
+      .references(() => warranties.id),
+    openedAt: text('opened_at').notNull(),
+    openedByName: text('opened_by_name'),
+    complaint: text('complaint').notNull(),
+    analysis: text('analysis'),
+    verdict: text('verdict', { enum: ['procedente', 'improcedente'] }),
+    resolution: text('resolution'),
+    status: text('status', { enum: ['aberta', 'concluida'] })
+      .notNull()
+      .default('aberta'),
+    concludedAt: text('concluded_at'),
+    concludedByName: text('concluded_by_name'),
+  },
+  (t) => [index('warranty_claims_warranty_idx').on(t.warrantyId)],
+);

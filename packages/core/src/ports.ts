@@ -24,6 +24,10 @@ import type {
   BillKind,
   BillStatus,
   BillPaidVia,
+  TechReportInput,
+  TechReportStatus,
+  WarrantyItemKind,
+  ClaimVerdict,
   SupplierInput,
 } from '@enova/contracts';
 
@@ -429,6 +433,8 @@ export interface Repositories {
   stockMovements: StockMovementRepository;
   bills: BillRepository;
   purchases: PurchaseRepository;
+  techReports: TechReportRepository;
+  warranties: WarrantyRepository;
 }
 
 // ---------- Etapa 6: formas de pagamento e pagamentos ----------
@@ -924,4 +930,144 @@ export interface PurchaseRepository {
   }): Promise<{ items: PurchaseRecord[]; total: number }>;
   setBill(id: string, billId: string, meta: AuditMeta): Promise<void>;
   cancel(id: string, expectedVersion: number, reason: string, byName: string | null, meta: AuditMeta): Promise<PurchaseRecord | null>;
+}
+
+// ---------- Etapa 9: laudos técnicos e garantias ----------
+
+export interface TechReportRecord extends TechReportInput {
+  id: string;
+  number: number;
+  status: TechReportStatus;
+  customerName: string;
+  orderNumber: number | null;
+  issuedAt: Date | null;
+  issuedByName: string | null;
+  cancelledAt: Date | null;
+  cancelledByName: string | null;
+  cancelReason: string | null;
+  createdAt: Date;
+  createdByName: string | null;
+  updatedAt: Date;
+  requestId: string | null;
+  version: number;
+}
+
+export interface TechReportRepository {
+  nextNumber(): Promise<number>;
+  insert(
+    r: TechReportInput & { id: string; number: number; createdByName: string | null; requestId: string | null },
+    meta: AuditMeta,
+  ): Promise<TechReportRecord>;
+  findById(id: string): Promise<TechReportRecord | null>;
+  findByRequestId(requestId: string): Promise<TechReportRecord | null>;
+  list(q: {
+    query?: string;
+    status: TechReportStatus | 'todos';
+    customerId?: string;
+    equipmentId?: string;
+    orderId?: string;
+    limit: number;
+    offset: number;
+  }): Promise<{ items: TechReportRecord[]; total: number }>;
+  update(id: string, expectedVersion: number, data: TechReportInput, meta: AuditMeta): Promise<TechReportRecord | null>;
+  issue(id: string, expectedVersion: number, byName: string | null, meta: AuditMeta): Promise<TechReportRecord | null>;
+  cancel(id: string, expectedVersion: number, reason: string, byName: string | null, meta: AuditMeta): Promise<TechReportRecord | null>;
+}
+
+export interface WarrantyRecord {
+  id: string;
+  number: number;
+  customerId: string;
+  customerName: string;
+  equipmentId: string | null;
+  orderId: string | null;
+  orderNumber: number | null;
+  orderItemId: string | null;
+  itemKind: WarrantyItemKind;
+  description: string;
+  startDate: string;
+  days: number;
+  endDate: string;
+  terms: string | null;
+  notes: string | null;
+  state: 'ativa' | 'em_analise' | 'encerrada';
+  openClaims: number;
+  closedAt: Date | null;
+  closedByName: string | null;
+  closeReason: string | null;
+  requestId: string | null;
+  createdAt: Date;
+  version: number;
+}
+
+export interface WarrantyClaimRecord {
+  id: string;
+  warrantyId: string;
+  openedAt: Date;
+  openedByName: string | null;
+  complaint: string;
+  analysis: string | null;
+  verdict: ClaimVerdict | null;
+  resolution: string | null;
+  status: 'aberta' | 'concluida';
+  concludedAt: Date | null;
+  concludedByName: string | null;
+}
+
+export interface WarrantyData {
+  itemKind: WarrantyItemKind;
+  description: string;
+  startDate: string;
+  days: number;
+  endDate: string;
+  terms: string | null;
+  notes: string | null;
+}
+
+export interface WarrantyRepository {
+  nextNumber(): Promise<number>;
+  insert(
+    r: WarrantyData & {
+      id: string;
+      number: number;
+      customerId: string;
+      equipmentId: string | null;
+      orderId: string | null;
+      orderItemId: string | null;
+      requestId: string | null;
+    },
+    meta: AuditMeta,
+  ): Promise<WarrantyRecord>;
+  findById(id: string): Promise<WarrantyRecord | null>;
+  findByRequestId(requestId: string): Promise<WarrantyRecord | null>;
+  existingItemIds(orderItemIds: string[]): Promise<string[]>;
+  list(q: {
+    query?: string;
+    status: 'vigente' | 'vencendo' | 'vencida' | 'em_analise' | 'encerrada' | 'todas';
+    today: string;
+    alertUntil: string;
+    customerId?: string;
+    equipmentId?: string;
+    orderId?: string;
+    limit: number;
+    offset: number;
+  }): Promise<{ items: WarrantyRecord[]; total: number }>;
+  update(id: string, expectedVersion: number, data: WarrantyData, meta: AuditMeta): Promise<WarrantyRecord | null>;
+  setState(
+    id: string,
+    state: WarrantyRecord['state'],
+    close: { reason: string; byName: string | null } | null,
+    meta: AuditMeta,
+  ): Promise<WarrantyRecord>;
+  /** Garantias ativas que vencem entre hoje e o dia informado (inclusive). */
+  countExpiring(today: string, until: string): Promise<number>;
+  countOpenClaims(): Promise<number>;
+  insertClaim(r: Pick<WarrantyClaimRecord, 'id' | 'warrantyId' | 'openedAt' | 'openedByName' | 'complaint'>, meta: AuditMeta): Promise<WarrantyClaimRecord>;
+  findClaim(id: string): Promise<WarrantyClaimRecord | null>;
+  listClaims(warrantyId: string): Promise<WarrantyClaimRecord[]>;
+  updateClaim(
+    id: string,
+    patch: Partial<Pick<WarrantyClaimRecord, 'analysis' | 'verdict' | 'resolution' | 'status' | 'concludedAt' | 'concludedByName'>>,
+    meta: AuditMeta,
+  ): Promise<WarrantyClaimRecord>;
 }

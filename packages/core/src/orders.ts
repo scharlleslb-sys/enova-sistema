@@ -40,6 +40,7 @@ import { STALE_DAYS } from './dashboard';
 import { toItemDTO } from './catalog';
 import { toPaymentDTO, toQuoteDTO } from './payments';
 import { readConsumeOn, syncOrderStock } from './stock';
+import { warrantiesOnDelivery } from './aftersales';
 
 const DAY = 86_400_000;
 
@@ -424,6 +425,7 @@ export class OrderService {
         summary: `OS nº ${r.number}: ${statusLabel(r.status)} → ${statusLabel(input.to)}.`,
       });
       await syncOrderStock(repos, ctx, at, r.id);
+      if (input.to === 'entregue') await warrantiesOnDelivery(repos, ctx, at, r.id);
       return this.dto((await repos.orders.findById(r.id))!, at);
     });
   }
