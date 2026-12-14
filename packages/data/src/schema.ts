@@ -212,3 +212,100 @@ export const documentIssues = sqliteTable(
   },
   (t) => [index('document_issues_entity_idx').on(t.entity, t.entityId), index('document_issues_type_idx').on(t.docType, t.issuedAt)],
 );
+
+// ---------------- Etapa 3: clientes, equipamentos, avaliação visual e fotografias ----------------
+
+export const customers = sqliteTable(
+  'customers',
+  {
+    ...common(),
+    kind: text('kind', { enum: ['pf', 'pj'] }).notNull(),
+    name: text('name').notNull(),
+    document: text('document'),
+    phone: text('phone'),
+    whatsapp: text('whatsapp'),
+    email: text('email'),
+    cep: text('cep'),
+    street: text('street'),
+    number: text('number'),
+    complement: text('complement'),
+    district: text('district'),
+    city: text('city'),
+    state: text('state'),
+    notes: text('notes'),
+    /** Nome normalizado (minúsculas, sem acentos) para pesquisa e verificação de duplicidade. */
+    nameSearch: text('name_search').notNull(),
+  },
+  (t) => [
+    index('customers_name_idx').on(t.nameSearch),
+    index('customers_document_idx').on(t.document),
+    index('customers_phone_idx').on(t.phone),
+    index('customers_whatsapp_idx').on(t.whatsapp),
+  ],
+);
+
+export const equipment = sqliteTable(
+  'equipment',
+  {
+    ...common(),
+    customerId: text('customer_id')
+      .notNull()
+      .references(() => customers.id),
+    type: text('type', { enum: ['notebook', 'notebook_gamer', 'pc_office', 'pc_gamer', 'console', 'outro'] }).notNull(),
+    brand: text('brand'),
+    model: text('model'),
+    serialNumber: text('serial_number'),
+    tag: text('tag'),
+    cpu: text('cpu'),
+    ram: text('ram'),
+    gpu: text('gpu'),
+    storage: text('storage'),
+    os: text('os'),
+    notes: text('notes'),
+    /** Marca, modelo, série e TAG normalizados para pesquisa. */
+    searchText: text('search_text').notNull(),
+  },
+  (t) => [index('equipment_customer_idx').on(t.customerId), index('equipment_serial_idx').on(t.serialNumber)],
+);
+
+/**
+ * Avaliação visual e estado físico. Somente o que foi observado é gravado.
+ * service_order_id será preenchido quando a avaliação fizer parte da abertura de uma OS (Etapa 4).
+ */
+export const visualInspections = sqliteTable(
+  'visual_inspections',
+  {
+    ...common(),
+    equipmentId: text('equipment_id')
+      .notNull()
+      .references(() => equipment.id),
+    serviceOrderId: text('service_order_id'),
+    generalCondition: text('general_condition', { enum: ['excelente', 'bom', 'regular', 'ruim', 'danificado'] }).notNull(),
+    itemsJson: text('items_json').notNull(),
+    accessoriesJson: text('accessories_json').notNull(),
+    notes: text('notes'),
+  },
+  (t) => [index('inspections_equipment_idx').on(t.equipmentId)],
+);
+
+/** Fotografias: arquivo na pasta Fotografias, aqui só caminho e metadados. */
+export const photos = sqliteTable(
+  'photos',
+  {
+    ...common(),
+    equipmentId: text('equipment_id').references(() => equipment.id),
+    serviceOrderId: text('service_order_id'),
+    category: text('category', { enum: ['completo', 'tampa_carcaca', 'tela', 'teclado', 'base', 'conectores', 'avarias', 'outros'] }).notNull(),
+    description: text('description'),
+    relativePath: text('relative_path').notNull(),
+    thumbPath: text('thumb_path').notNull(),
+    mimeType: text('mime_type').notNull(),
+    width: integer('width').notNull(),
+    height: integer('height').notNull(),
+    sizeBytes: integer('size_bytes').notNull(),
+    sha256: text('sha256').notNull(),
+    /** Foto que esta substituiu (a anterior fica excluída logicamente, com o arquivo preservado). */
+    replacesId: text('replaces_id'),
+  },
+  (t) => [index('photos_equipment_idx').on(t.equipmentId), index('photos_order_idx').on(t.serviceOrderId)],
+);

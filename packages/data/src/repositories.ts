@@ -1,4 +1,4 @@
-import { and, count, desc, eq, isNull, sql } from 'drizzle-orm';
+import { and, count, desc, eq, isNull, or, sql } from 'drizzle-orm';
 import type { AssetKind, CompanyInput, Permission } from '@enova/contracts';
 import {
   newId,
@@ -21,13 +21,14 @@ import {
   type UserRepository,
 } from '@enova/core';
 import type { Db, OpenedDatabase } from './database';
+import { createCustomerRepositories } from './repositories-customers';
 import { auditLog, changeLog, companyAssets, companyProfile, documentIssues, sessions, settings, userPermissions, users } from './schema';
 
 const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
 const date = (s: string | null) => (s ? new Date(s) : null);
 
 /** Grava a alteração no change_log (futura fila de sincronização). */
-function writeChange(
+export function writeChange(
   db: Db,
   entity: string,
   entityId: string,
@@ -275,6 +276,30 @@ class SqliteAuditRepository implements AuditRepository {
       .run();
   }
 
+  async listForEntities(refs: { entity: string; entityId: string }[], limit: number) {
+    if (!refs.length) return [];
+    const where = or(...refs.map((r) => and(eq(auditLog.entity, r.entity), eq(auditLog.entityId, r.entityId))));
+    return this.db
+      .select()
+      .from(auditLog)
+      .where(where)
+      .orderBy(desc(auditLog.at), desc(auditLog.id))
+      .limit(limit)
+      .all()
+      .map((r) => ({
+        id: r.id,
+        at: new Date(r.at),
+        userId: r.userId,
+        userName: r.userName,
+        action: r.action,
+        entity: r.entity,
+        entityId: r.entityId,
+        summary: r.summary,
+        details: r.detailsJson ? JSON.parse(r.detailsJson) : null,
+        deviceId: r.deviceId,
+      }));
+  }
+
   async list(filter: { limit: number; offset: number; userId?: string; action?: string }) {
     const conds = [];
     if (filter.userId) conds.push(eq(auditLog.userId, filter.userId));
@@ -460,6 +485,7 @@ function createRepositories(db: Db): Repositories {
     settings: new SqliteSettingsRepository(db),
     company: new SqliteCompanyRepository(db),
     documents: new SqliteDocumentIssueRepository(db),
+    ...createCustomerRepositories(db),
   };
 }
 

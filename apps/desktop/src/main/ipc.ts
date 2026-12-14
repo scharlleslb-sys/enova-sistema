@@ -140,6 +140,35 @@ function buildRegistry(): Registry {
       },
     },
     'dashboard.summary': { access: 'session', handle: (_i, { rt, ctx }) => rt.dashboard.summary(ctx) },
+    // ---- Etapa 3: clientes, equipamentos, avaliação visual e fotografias ----
+    'customers.list': { access: 'session', handle: (input, { rt, ctx }) => rt.customers.list(ctx, input) },
+    'customers.get': { access: 'session', handle: (input, { rt, ctx }) => rt.customers.get(ctx, input.id) },
+    'customers.findDuplicates': { access: 'session', handle: (input, { rt, ctx }) => rt.customers.findDuplicates(ctx, input) },
+    'customers.create': { access: 'session', handle: (input, { rt, ctx }) => rt.customers.create(ctx, input) },
+    'customers.update': { access: 'session', handle: (input, { rt, ctx }) => rt.customers.update(ctx, input) },
+    'customers.remove': { access: 'session', handle: (input, { rt, ctx }) => rt.customers.remove(ctx, input.id) },
+    'customers.history': { access: 'session', handle: (input, { rt, ctx }) => rt.customers.history(ctx, input.id) },
+    'equipment.list': { access: 'session', handle: (input, { rt, ctx }) => rt.equipment.list(ctx, input) },
+    'equipment.get': { access: 'session', handle: (input, { rt, ctx }) => rt.equipment.get(ctx, input.id) },
+    'equipment.create': { access: 'session', handle: (input, { rt, ctx }) => rt.equipment.create(ctx, input) },
+    'equipment.update': { access: 'session', handle: (input, { rt, ctx }) => rt.equipment.update(ctx, input) },
+    'equipment.remove': { access: 'session', handle: (input, { rt, ctx }) => rt.equipment.remove(ctx, input.id) },
+    'equipment.history': { access: 'session', handle: (input, { rt, ctx }) => rt.equipment.history(ctx, input.id) },
+    'inspections.create': { access: 'session', handle: (input, { rt, ctx }) => rt.equipment.addInspection(ctx, input) },
+    'photos.add': { access: 'session', handle: (input, { rt, ctx }) => rt.equipment.addPhotos(ctx, input) },
+    'photos.update': { access: 'session', handle: (input, { rt, ctx }) => rt.equipment.updatePhoto(ctx, input) },
+    'photos.replace': { access: 'session', handle: (input, { rt, ctx }) => rt.equipment.replacePhoto(ctx, input) },
+    'photos.remove': { access: 'session', handle: (input, { rt, ctx }) => rt.equipment.removePhoto(ctx, input.id) },
+    'photos.image': { access: 'session', handle: (input, { rt, ctx }) => rt.equipment.photoImage(ctx, input.id) },
+    'photos.report': {
+      access: 'session',
+      handle: async (input, { rt, ctx }) => {
+        const issued = await rt.equipment.photoReport(ctx, input.equipmentId);
+        const filePath = rt.files.absolute(issued.relativePath);
+        await shell.openPath(filePath);
+        return { filePath };
+      },
+    },
     'backup.list': {
       access: 'session',
       handle: async (_i, { rt, ctx }) => {
@@ -290,6 +319,18 @@ export function registerIpc(getRuntime: () => Runtime, store: SessionStore, getW
           });
           if (r.canceled || !r.filePaths[0]) return { ok: true, data: null };
           return { ok: true, data: await previewImage(r.filePaths[0]) };
+        }
+        case 'choosePhotos': {
+          const r = await dialog.showOpenDialog(win!, {
+            properties: ['openFile', 'multiSelections'],
+            title: 'Escolher fotos',
+            filters: [{ name: 'Fotos', extensions: ['jpg', 'jpeg', 'png'] }],
+          });
+          if (r.canceled || !r.filePaths.length) return { ok: true, data: [] };
+          if (r.filePaths.length > 30) throw errors.validation('Escolha no máximo 30 fotos por vez.');
+          const previews = [];
+          for (const p of r.filePaths) previews.push(await previewImage(p, 320));
+          return { ok: true, data: previews };
         }
         case 'openPath': {
           const target = typeof arg === 'string' && arg ? arg : rt.dataDir;

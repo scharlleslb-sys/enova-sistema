@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { customerSchemas, type CustomerOutputs } from './customers';
 import { ALL_PERMISSIONS, type Permission, type Role } from './permissions';
 import { isHexColor, isValidCnpj, isValidCpf, onlyDigits, UFS } from './validators';
 
@@ -183,6 +184,7 @@ export const schemas = {
   'backup.list': z.object({}).optional(),
   'backup.inspect': z.object({ filePath: z.string().min(1) }),
   'backup.restore': z.object({ filePath: z.string().min(1), confirm: z.literal(true) }),
+  ...customerSchemas,
 } as const;
 
 export type OperationName = keyof typeof schemas;
@@ -321,7 +323,7 @@ export interface DashboardSummaryDTO {
   sections: { key: string; available: boolean }[];
 }
 
-export interface OperationOutputs {
+export interface OperationOutputs extends CustomerOutputs {
   'company.get': CompanyDTO;
   'company.update': CompanyDTO;
   'company.setAsset': CompanyDTO;

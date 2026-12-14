@@ -1,4 +1,4 @@
-import type { AssetKind, CompanyInput, Permission, Role } from '@enova/contracts';
+import type { AssetKind, CompanyInput, CustomerInput, EquipmentInput, EquipmentType, InspectionInput, Permission, PhotoCategory, Role } from '@enova/contracts';
 
 /*
  * Interfaces de acesso a dados. As regras de negócio dependem só delas;
@@ -100,6 +100,8 @@ export interface AuditEntry {
 
 export interface AuditRepository {
   insert(entry: AuditEntry): Promise<void>;
+  /** Histórico de um conjunto de registros (ex.: cliente e seus equipamentos), mais recentes primeiro. */
+  listForEntities(refs: { entity: string; entityId: string }[], limit: number): Promise<AuditEntry[]>;
   list(filter: { limit: number; offset: number; userId?: string; action?: string }): Promise<{ items: AuditEntry[]; total: number }>;
 }
 
@@ -155,6 +157,88 @@ export interface DocumentIssueRepository {
   findById(id: string): Promise<DocumentIssueRecord | null>;
 }
 
+// ---------- Etapa 3 ----------
+
+export interface CustomerRecord extends CustomerInput {
+  id: string;
+  createdAt: Date;
+  updatedAt: Date;
+  version: number;
+}
+
+export interface CustomerRepository {
+  findById(id: string): Promise<CustomerRecord | null>;
+  search(q: { query?: string; limit: number; offset: number }): Promise<{ items: (CustomerRecord & { equipmentCount: number })[]; total: number }>;
+  /** Clientes ativos com o mesmo documento, telefone/WhatsApp, e-mail ou nome. */
+  findSimilar(q: { excludeId?: string; nameSearch?: string; document?: string | null; phones: string[]; email?: string | null }): Promise<CustomerRecord[]>;
+  insert(id: string, data: CustomerInput, meta: AuditMeta): Promise<CustomerRecord>;
+  /** Atualiza só se a versão conferir. Devolve null se outro usuário alterou antes. */
+  update(id: string, expectedVersion: number, data: CustomerInput, meta: AuditMeta): Promise<CustomerRecord | null>;
+  softDelete(id: string, meta: AuditMeta): Promise<void>;
+  countEquipment(id: string): Promise<number>;
+}
+
+export interface EquipmentRecord extends EquipmentInput {
+  id: string;
+  customerName: string;
+  createdAt: Date;
+  updatedAt: Date;
+  version: number;
+  photoCount: number;
+}
+
+export interface EquipmentRepository {
+  findById(id: string): Promise<EquipmentRecord | null>;
+  search(q: { query?: string; customerId?: string; type?: EquipmentType; limit: number; offset: number }): Promise<{ items: EquipmentRecord[]; total: number }>;
+  insert(id: string, data: EquipmentInput, meta: AuditMeta): Promise<EquipmentRecord>;
+  update(id: string, expectedVersion: number, data: EquipmentInput, meta: AuditMeta): Promise<EquipmentRecord | null>;
+  softDelete(id: string, meta: AuditMeta): Promise<void>;
+  /** Todos os equipamentos que já foram do cliente, inclusive excluídos (para o histórico). */
+  idsByCustomer(customerId: string): Promise<string[]>;
+}
+
+export interface InspectionRecord extends InspectionInput {
+  id: string;
+  serviceOrderId: string | null;
+  inspectedAt: Date;
+  inspectedBy: string | null;
+  inspectedByName: string | null;
+}
+
+export interface InspectionRepository {
+  insert(r: Omit<InspectionRecord, 'inspectedByName'>, meta: AuditMeta): Promise<void>;
+  listByEquipment(equipmentId: string): Promise<InspectionRecord[]>;
+}
+
+export interface PhotoRecord {
+  id: string;
+  equipmentId: string | null;
+  serviceOrderId: string | null;
+  category: PhotoCategory;
+  description: string | null;
+  relativePath: string;
+  thumbPath: string;
+  mimeType: string;
+  width: number;
+  height: number;
+  sizeBytes: number;
+  sha256: string;
+  replacesId: string | null;
+  createdAt: Date;
+  createdBy: string | null;
+  createdByName: string | null;
+  version: number;
+}
+
+export interface PhotoRepository {
+  findById(id: string): Promise<PhotoRecord | null>;
+  listByEquipment(equipmentId: string): Promise<PhotoRecord[]>;
+  insert(r: Omit<PhotoRecord, 'createdAt' | 'createdBy' | 'createdByName' | 'version'>, meta: AuditMeta): Promise<PhotoRecord>;
+  update(id: string, patch: { category: PhotoCategory; description: string | null }, meta: AuditMeta): Promise<PhotoRecord>;
+  softDelete(id: string, meta: AuditMeta): Promise<void>;
+  softDeleteByEquipment(equipmentId: string, meta: AuditMeta): Promise<number>;
+}
+
 /** Conjunto de repositórios disponível dentro de uma transação. */
 export interface Repositories {
   users: UserRepository;
@@ -163,6 +247,10 @@ export interface Repositories {
   settings: SettingsRepository;
   company: CompanyRepository;
   documents: DocumentIssueRepository;
+  customers: CustomerRepository;
+  equipment: EquipmentRepository;
+  inspections: InspectionRepository;
+  photos: PhotoRepository;
 }
 
 // ---------- Serviços externos (implementados fora do core) ----------
@@ -182,6 +270,8 @@ export interface FileStorage {
   importImage(sourcePath: string, folder: string, baseName: string): Promise<StoredImage>;
   /** Lê um arquivo da pasta de dados como data URL (para exibir ou embutir em documentos). */
   readDataUrl(relativePath: string, mimeType: string): Promise<string | null>;
+  /** Importa uma fotografia (JPEG, reduzida se muito grande) e gera a miniatura. */
+  importPhoto(sourcePath: string, folder: string, baseName: string): Promise<StoredImage & { thumbPath: string }>;
   /** Grava um arquivo gerado (ex.: PDF) e devolve o hash. */
   writeFile(relativePath: string, content: Uint8Array): Promise<{ sha256: string }>;
 }

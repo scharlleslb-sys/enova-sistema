@@ -90,3 +90,39 @@ Igual à Etapa 1 (`pnpm dev`). A migration `0001_dados_empresa` é aplicada auto
 - Cadastrar a logo original e o código do verde (feito por você na tela, sem programação).
 - Ícone do instalador com a logo (preciso do arquivo da logo).
 - A busca de CEP depende de internet; foi testada só a parte manual no ambiente de testes.
+
+## Etapa 3 — Clientes e equipamentos (concluída em 2026-12-14)
+
+### O que foi desenvolvido
+- **Clientes**: pessoa física ou jurídica, CPF/CNPJ com máscara e validação, telefone, WhatsApp, e-mail, endereço com
+  busca de CEP (ou manual), observações. Pesquisa por nome (sem acento), documento, telefone ou e-mail, com paginação.
+  Verificação de duplicidade enquanto digita; mesmo CPF/CNPJ é bloqueado, telefone/nome/e-mail iguais pedem confirmação.
+  Ficha do cliente com equipamentos e histórico. Exclusão lógica, bloqueada se houver equipamento.
+- **Equipamentos**: Notebook, Notebook Gamer, PC Office, PC Gamer, Console e Outros; os campos de configuração mudam
+  conforme o tipo. Vários por cliente, transferência entre clientes registrada nos dois históricos, pesquisa por
+  marca/modelo/série/TAG/cliente e filtro por tipo.
+- **Avaliação visual e estado físico**: estado geral, checklist de avarias e acessórios recebidos, cada item com
+  observação; grava só o que foi marcado; avaliações não são editadas (correção = nova avaliação).
+- **Fotografias**: escolher várias do computador, pré-visualizar, categoria e descrição, ampliar, editar,
+  substituir (anterior preservada), excluir; arquivos em `Fotografias/Equipamentos/<equipamento>/` com miniaturas.
+- **Relatório fotográfico em PDF** com dados do cliente, equipamento, última avaliação e fotos.
+- Pedidos do Scharlles nesta etapa: logos oficiais e verde #006359, ícone do instalador, tudo em `C:\ENOVA`
+  (programa em `C:\ENOVA\Programa`, dados em `C:\ENOVA\Dados`, com cópia automática do local antigo) e senha
+  com no mínimo 4 caracteres (números, letras ou ambos).
+
+### Arquivos principais
+- `packages/contracts/src/customers.ts`, `packages/core/src/customers.ts`
+- `packages/data/src/repositories-customers.ts`, `migrations/0002_clientes_equipamentos.sql`
+- `apps/desktop/src/renderer/src/pages/customers/*`, `pages/equipment/*`
+- `apps/desktop/src/main/adapters.ts` (importação de fotos), `config.ts` (C:\ENOVA\Dados), `build/installer.nsh`
+
+### Testes realizados
+- 49 testes de regras (Node e Electron): validações, pesquisa, duplicidade, versão, permissões, exclusão,
+  transferência, avaliação, fotos, relatório, regra de senha.
+- Ponta a ponta no aplicativo real: senha `1234`, cliente com máscara, duplicidade confirmada, pesquisa, campos por
+  tipo, duas fotos com miniaturas, ampliar e editar, relatório PDF, avaliação visual, históricos e filtro.
+- Não regressão: testes das Etapas 1 e 2 continuam passando.
+
+### Pendente
+- OS do cliente e do equipamento (histórico de atendimentos, manutenções e garantias): Etapa 4 em diante.
+- A cópia automática de `Documentos\ENOVA` para `C:\ENOVA\Dados` só pode ser conferida no Windows.

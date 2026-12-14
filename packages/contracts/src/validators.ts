@@ -64,3 +64,12 @@ export function formatPhone(v: string | null | undefined): string {
 export const UFS = ['AC','AL','AP','AM','BA','CE','DF','ES','GO','MA','MT','MS','MG','PA','PB','PR','PE','PI','RJ','RN','RS','RO','RR','SC','SP','SE','TO'] as const;
 
 export const isHexColor = (v: string) => /^#[0-9a-fA-F]{6}$/.test(v);
+
+/** Texto para pesquisa: minúsculas, sem acentos e com espaços simples. */
+export const normalizeSearch = (v: string | null | undefined) =>
+  (v ?? '')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();

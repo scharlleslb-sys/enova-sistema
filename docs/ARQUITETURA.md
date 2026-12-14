@@ -82,6 +82,10 @@ reinicia usando o novo local e mantém a pasta antiga.
 | backups_history | backups gerados e verificados |
 | company_profile | dados da empresa (cadastro, endereço, informações comerciais, cor da marca, preferências dos documentos) |
 | company_assets | logo, assinatura e carimbo; trocar uma imagem desativa a anterior, que fica guardada no histórico |
+| customers | clientes (PF/PJ, documento, contatos, endereço); `name_search` normalizado para pesquisa e duplicidade |
+| equipment | equipamentos do cliente; campos de configuração conforme o tipo; `search_text` para pesquisa |
+| visual_inspections | avaliações visuais (estado geral, itens observados e acessórios, cada um com observação); imutáveis, `service_order_id` reservado para a OS |
+| photos | fotos (arquivo em `Fotografias/Equipamentos/<id>/`, miniatura `_mini.jpg`); substituir exclui a anterior logicamente e mantém o arquivo |
 | document_issues | cada documento emitido, com a cópia congelada (snapshot) dos dados e das imagens da empresa no momento da emissão |
 
 Modelo completo planejado (próximas etapas): ver seção "Modelagem inicial do banco" do planejamento aprovado.
@@ -106,6 +110,15 @@ Modelo completo planejado (próximas etapas): ver seção "Modelagem inicial do 
   Alterar os dados depois **não muda** documentos já emitidos.
 - A cor da marca (`brandColor`) gera a paleta da tela em tempo de execução e é usada como cor de destaque nos documentos.
 - CEP: consulta ao ViaCEP pela internet; sem conexão, o endereço é digitado manualmente.
+
+## 6.2 Clientes e equipamentos
+
+- Mesmo CPF/CNPJ é bloqueado. Telefone, e-mail ou nome iguais pedem confirmação ("Salvar mesmo assim").
+- Edição com controle de versão: se outra pessoa salvou antes, a alteração é recusada (preparação para vários dispositivos).
+- Histórico do cliente = auditoria do cliente + de todos os equipamentos que já foram dele.
+- Fotos: o arquivo original é copiado sem alteração (vale como registro); só acima de 2400 px é recomprimido.
+- Relatório fotográfico: documento emitido em `Relatorios/AAAA/`, com cópia congelada da empresa.
+- OS do cliente/equipamento entram no histórico na Etapa 4.
 
 ## 7. Segurança
 

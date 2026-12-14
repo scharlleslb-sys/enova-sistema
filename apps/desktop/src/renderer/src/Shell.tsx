@@ -3,6 +3,8 @@ import { ActionIcon, AppShell, Avatar, Group, Menu, Modal, NavLink, ScrollArea, 
 import { useDisclosure, useLocalStorage } from '@mantine/hooks';
 import {
   IconChevronDown,
+  IconDeviceLaptop,
+  IconAddressBook,
   IconHome,
   IconKey,
   IconLayoutSidebarLeftCollapse,
@@ -23,6 +25,10 @@ import { ChangePasswordForm } from './screens/ChangePasswordScreen';
 import { HomePage } from './pages/HomePage';
 import { UsersPage } from './pages/UsersPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { CustomersPage } from './pages/customers/CustomersPage';
+import { CustomerDetailPage } from './pages/customers/CustomerDetailPage';
+import { EquipmentPage } from './pages/equipment/EquipmentPage';
+import { EquipmentDetailPage } from './pages/equipment/EquipmentDetailPage';
 
 interface MenuItem {
   to: string;
@@ -38,6 +44,8 @@ interface MenuItem {
  */
 const MENU: MenuItem[] = [
   { to: '/', label: 'Início', icon: IconHome },
+  { to: '/clientes', label: 'Clientes', icon: IconAddressBook, anyOf: ['clientes.visualizar'] },
+  { to: '/equipamentos', label: 'Equipamentos', icon: IconDeviceLaptop, anyOf: ['equipamentos.visualizar'] },
   { to: '/usuarios', label: 'Usuários', icon: IconUsers, anyOf: ['usuarios.visualizar'] },
   {
     to: '/configuracoes',
@@ -146,6 +154,10 @@ export function Shell() {
       <AppShell.Main>
         <Routes>
           <Route path="/" element={<HomePage />} />
+          {can('clientes.visualizar') && <Route path="/clientes" element={<CustomersPage />} />}
+          {can('clientes.visualizar') && <Route path="/clientes/:id" element={<CustomerDetailPage />} />}
+          {can('equipamentos.visualizar') && <Route path="/equipamentos" element={<EquipmentPage />} />}
+          {can('equipamentos.visualizar') && <Route path="/equipamentos/:id" element={<EquipmentDetailPage />} />}
           {can('usuarios.visualizar') && <Route path="/usuarios" element={<UsersPage />} />}
           <Route path="/configuracoes/*" element={<SettingsPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
