@@ -305,3 +305,11 @@ Igual à Etapa 1 (`pnpm dev`). A migration `0001_dados_empresa` é aplicada auto
 - Alertas no painel.
 - Arquivos: `packages/contracts/src/aftersales.ts`, `packages/core/src/aftersales.ts`, `packages/data/src/repositories-aftersales.ts`, migration `0009_laudos_garantias.sql`, `apps/desktop/src/renderer/src/pages/aftersales/*`.
 - Testes: `packages/data/test/aftersales.test.ts`, `tests/e2e/laudos-garantias.spec.ts`.
+
+## Etapa 10 — Relatórios e documentos (2026-12-14, aguardando aprovação)
+- Menu **Relatórios** com 14 relatórios: total que entrou (por mês ou por dia), lançamentos financeiros, pagamentos das OS, despesas, caixa, ordens de serviço, clientes, equipamentos, serviços executados, produtos vendidos (com custo e lucro), estoque, garantias, laudos e produtividade por funcionário.
+- Filtros conforme o relatório: período (atalhos este mês, mês passado, este ano), cliente, funcionário, situação, forma de pagamento, categoria e agrupamento.
+- Exportação em PDF e planilha (Excel/CSV).
+- Os documentos da etapa (OS, orçamento, comprovantes, laudos, garantias) já eram emitidos nas etapas anteriores e seguem o mesmo modelo.
+- Arquivos: `packages/contracts/src/reports.ts`, `packages/core/src/reports.ts`, `packages/data/src/repositories-reports.ts`, `apps/desktop/src/renderer/src/pages/reports/ReportsPage.tsx`.
+- Testes: `packages/data/test/reports.test.ts` e a parte final de `tests/e2e/laudos-garantias.spec.ts`.

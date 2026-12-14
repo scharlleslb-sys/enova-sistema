@@ -280,6 +280,26 @@ function buildRegistry(): Registry {
         return { filePath };
       },
     },
+    'reports.options': { access: 'session', handle: (_i, { rt, ctx }) => rt.reports.options(ctx) },
+    'reports.run': { access: 'session', handle: (input, { rt, ctx }) => rt.reports.run(ctx, input) },
+    'reports.pdf': {
+      access: 'session',
+      handle: async (input, { rt, ctx }) => {
+        const issued = await rt.reports.pdf(ctx, input);
+        const filePath = rt.files.absolute(issued.relativePath);
+        await shell.openPath(filePath);
+        return { filePath };
+      },
+    },
+    'reports.csv': {
+      access: 'session',
+      handle: async (input, { rt, ctx }) => {
+        const saved = await rt.reports.csv(ctx, input);
+        const filePath = rt.files.absolute(saved.relativePath);
+        await shell.openPath(filePath);
+        return { filePath };
+      },
+    },
     'cash.current': { access: 'session', handle: (_i, { rt, ctx }) => rt.cash.current(ctx) },
     'cash.status': { access: 'session', handle: (_i, { rt, ctx }) => rt.cash.status(ctx) },
     'cash.list': { access: 'session', handle: (input, { rt, ctx }) => rt.cash.list(ctx, input) },

@@ -435,6 +435,41 @@ export interface Repositories {
   purchases: PurchaseRepository;
   techReports: TechReportRepository;
   warranties: WarrantyRepository;
+  reports: ReportQueries;
+}
+
+// ---------- Etapa 10: consultas dos relatórios ----------
+
+export type ReportRow = Record<string, string | number | null>;
+
+export interface ReportRange {
+  /** Instantes ISO: [from, to). */
+  from: string;
+  to: string;
+  /** Dias locais (inclusive), para datas sem hora. */
+  fromDay: string;
+  toDay: string;
+  customerId?: string | null;
+  userId?: string | null;
+  status?: string | null;
+  methodKind?: string | null;
+  category?: string | null;
+}
+
+export interface ReportQueries {
+  users(): Promise<{ id: string; name: string }[]>;
+  serviceCategories(): Promise<string[]>;
+  productCategories(): Promise<string[]>;
+  orders(r: ReportRange): Promise<ReportRow[]>;
+  customers(r: ReportRange): Promise<ReportRow[]>;
+  equipment(r: ReportRange): Promise<ReportRow[]>;
+  items(r: ReportRange, kind: 'servico' | 'produto'): Promise<ReportRow[]>;
+  stock(r: ReportRange): Promise<ReportRow[]>;
+  warranties(r: ReportRange): Promise<ReportRow[]>;
+  techReports(r: ReportRange): Promise<ReportRow[]>;
+  cashSessions(r: ReportRange): Promise<ReportRow[]>;
+  payments(r: ReportRange): Promise<ReportRow[]>;
+  productivity(r: ReportRange): Promise<ReportRow[]>;
 }
 
 // ---------- Etapa 6: formas de pagamento e pagamentos ----------

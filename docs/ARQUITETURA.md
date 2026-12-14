@@ -242,6 +242,12 @@ Modelo completo planejado (próximas etapas): ver seção "Modelagem inicial do 
 - Solicitação de garantia: problema relatado → análise → parecer procedente/improcedente (opcionalmente encerra a garantia).
 - Painel: alerta de garantias vencendo em 7 dias e de solicitações em análise.
 
+## 6.10 Relatórios
+- Catálogo único em `packages/contracts/src/reports.ts` (`REPORTS`): título, grupo (financeiro/operacional → permissões `relatorios.financeiros` / `relatorios.operacionais`), filtros aceitos e colunas. A mesma tabela alimenta a tela, o PDF e a planilha.
+- Consultas só de leitura em `packages/data/src/repositories-reports.ts` (SQL agregado). Relatórios financeiros (total que entrou, lançamentos, despesas) reusam `ledgerBetween` do Financeiro, então batem com o resumo financeiro.
+- "Total que entrou": receitas do período (OS, vendas, entradas do caixa, contas recebidas) por mês ou por dia, separadas em dinheiro, PIX, cartões e outras formas, com taxas e líquido.
+- PDF: documento interno emitido em `Relatorios/AAAA/` (com cópia dos dados da empresa). Planilha: CSV com `;` e vírgula decimal (abre direto no Excel em português), também em `Relatorios/AAAA/`, com registro na auditoria.
+
 ## 7. Segurança
 
 - Janela com `contextIsolation`, `sandbox`, sem `nodeIntegration`, CSP restritiva e bloqueio de navegação externa.

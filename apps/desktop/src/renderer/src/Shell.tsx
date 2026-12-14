@@ -5,6 +5,7 @@ import {
   IconChevronDown,
   IconClipboardList,
   IconCashRegister,
+  IconChartBar,
   IconReportMoney,
   IconCertificate,
   IconShieldCheck,
@@ -47,6 +48,7 @@ import { StockPage } from './pages/stock/StockPage';
 import { FinancePage } from './pages/finance/FinancePage';
 import { TechReportPage, TechReportsPage } from './pages/aftersales/TechReportsPage';
 import { WarrantiesPage } from './pages/aftersales/WarrantiesPage';
+import { ReportsPage } from './pages/reports/ReportsPage';
 
 interface MenuItem {
   to: string;
@@ -72,6 +74,7 @@ const MENU: MenuItem[] = [
   { to: '/garantias', label: 'Garantias', icon: IconShieldCheck, anyOf: ['garantias.visualizar'] },
   { to: '/financeiro', label: 'Financeiro', icon: IconReportMoney, anyOf: ['financeiro.visualizar'] },
   { to: '/caixa', label: 'Caixa', icon: IconCashRegister, anyOf: ['caixa.visualizar'] },
+  { to: '/relatorios', label: 'Relatórios', icon: IconChartBar, anyOf: ['relatorios.operacionais', 'relatorios.financeiros'] },
   { to: '/usuarios', label: 'Usuários', icon: IconUsers, anyOf: ['usuarios.visualizar'] },
   {
     to: '/configuracoes',
@@ -195,6 +198,7 @@ export function Shell() {
           {can('laudos.visualizar') && <Route path="/laudos/:id" element={<TechReportPage />} />}
           {can('garantias.visualizar') && <Route path="/garantias" element={<WarrantiesPage />} />}
           {can('caixa.visualizar') && <Route path="/caixa" element={<CashPage />} />}
+          {(can('relatorios.operacionais') || can('relatorios.financeiros')) && <Route path="/relatorios" element={<ReportsPage />} />}
           {can('caixa.visualizar') && <Route path="/caixa/:id" element={<CashSessionPage />} />}
           {can('usuarios.visualizar') && <Route path="/usuarios" element={<UsersPage />} />}
           <Route path="/configuracoes/*" element={<SettingsPage />} />

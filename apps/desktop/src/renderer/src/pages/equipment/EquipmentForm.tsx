@@ -64,12 +64,14 @@ export function CustomerPicker({
   onChange,
   error,
   label = 'Cliente proprietário',
+  required = true,
 }: {
   value: string | null;
   initialLabel?: string;
   onChange(v: string | null): void;
   error?: React.ReactNode;
   label?: string;
+  required?: boolean;
 }) {
   const [search, setSearch] = useState('');
   const q = useDebounced(search, 250);
@@ -88,7 +90,8 @@ export function CustomerPicker({
   return (
     <Select
       label={label}
-      withAsterisk
+      withAsterisk={required}
+      clearable={!required}
       searchable
       placeholder="Pesquise pelo nome, CPF/CNPJ ou telefone"
       data={data}

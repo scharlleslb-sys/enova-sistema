@@ -120,5 +120,24 @@ test('laudos e garantias: laudo pela OS, emissão trava o laudo, garantia avulsa
   await expect(page.getByText('Parecer registrado.')).toBeVisible();
   await page.screenshot({ path: 'test-results/92-garantia.png' });
 
+  // Relatórios (Etapa 10)
+  await page.keyboard.press('Escape');
+  await page.getByLabel('Relatórios').first().click();
+  await expect(page.getByRole('heading', { name: 'Relatórios' })).toBeVisible();
+  await expect(page.getByText('Nenhum registro encontrado com esses filtros.')).toBeVisible(); // nada recebido ainda
+  await page.getByLabel('Relatório', { exact: true }).first().click();
+  await page.getByRole('option', { name: 'Ordens de serviço' }).click();
+  const tabela = page.getByRole('table', { name: 'Ordens de serviço' });
+  await expect(tabela.getByRole('cell', { name: 'Paula Reis' })).toBeVisible();
+  await expect(tabela.getByText('Totais (1)')).toBeVisible();
+  await page.getByRole('button', { name: 'Planilha (Excel)' }).click();
+  await expect(page.getByText('Planilha gerada e guardada na pasta Relatorios. Ela abre no Excel.')).toBeVisible();
+  const opened = await app.evaluate(() => (globalThis as Record<string, unknown>).__opened as string[]);
+  expect(opened.at(-1)).toMatch(/relatorio-os-.*\.csv$/);
+  await page.getByLabel('Relatório', { exact: true }).first().click();
+  await page.getByRole('option', { name: 'Laudos técnicos' }).click();
+  await expect(page.getByRole('table', { name: 'Laudos técnicos' }).getByRole('cell', { name: 'Emitido' })).toBeVisible();
+  await page.screenshot({ path: 'test-results/93-relatorios.png' });
+
   await app.close();
 });
