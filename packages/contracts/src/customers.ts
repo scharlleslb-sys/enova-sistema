@@ -187,11 +187,16 @@ export const ACCESSORIES = {
   carregador: 'Carregador',
   fonte: 'Fonte',
   cabo_alimentacao: 'Cabo de alimentação',
+  bateria_interna: 'Bateria interna',
+  bateria_externa: 'Bateria externa',
+  sem_bateria: 'Sem bateria',
   mouse: 'Mouse',
   bolsa: 'Bolsa',
   outros: 'Outros',
 } as const;
 export type Accessory = keyof typeof ACCESSORIES;
+/** Opções de bateria: só uma pode ser marcada. */
+export const BATTERY_OPTIONS: Accessory[] = ['bateria_interna', 'bateria_externa', 'sem_bateria'];
 
 const observed = <K extends string>(keys: readonly [K, ...K[]]) =>
   z
@@ -216,6 +221,8 @@ export function checkInspection(v: z.output<typeof inspectionFieldsSchema>, ctx:
   if (other && !other.note) ctx.addIssue({ code: 'custom', path: ['items'], message: 'Descreva o que foi observado em "Outros".' });
   const otherAcc = v.accessories.find((i) => i.key === 'outros');
   if (otherAcc && !otherAcc.note) ctx.addIssue({ code: 'custom', path: ['accessories'], message: 'Descreva o acessório em "Outros".' });
+  if (v.accessories.filter((a) => BATTERY_OPTIONS.includes(a.key)).length > 1)
+    ctx.addIssue({ code: 'custom', path: ['accessories'], message: 'Marque só uma opção de bateria: interna, externa ou sem bateria.' });
 }
 
 export const inspectionInputSchema = inspectionFieldsSchema.extend({ equipmentId: id }).superRefine(checkInspection);

@@ -40,3 +40,14 @@ describe('laudo técnico com formatação', () => {
     expect(html.indexOf('Avaliação visual e estado físico')).toBeLessThan(html.indexOf('Laudo técnico'));
   });
 });
+
+describe('acessórios: bateria', () => {
+  it('aceita bateria interna, externa ou sem bateria, mas só uma', () => {
+    const id = '0190f5c2-0000-7000-8000-000000000000';
+    const base = { equipmentId: id, generalCondition: 'bom', items: [] };
+    expect(schemas['inspections.create'].safeParse({ ...base, accessories: [{ key: 'bateria_interna' }, { key: 'carregador' }] }).success).toBe(true);
+    expect(schemas['inspections.create'].safeParse({ ...base, accessories: [{ key: 'sem_bateria' }] }).success).toBe(true);
+    const r = schemas['inspections.create'].safeParse({ ...base, accessories: [{ key: 'bateria_interna' }, { key: 'bateria_externa' }] });
+    expect(r.success).toBe(false);
+  });
+});

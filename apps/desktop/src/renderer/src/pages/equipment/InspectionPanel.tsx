@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Badge, Button, Card, Checkbox, Group, List, Modal, Radio, SimpleGrid, Stack, Text, Textarea, TextInput, Title } from '@mantine/core';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { IconClipboardCheck } from '@tabler/icons-react';
-import { ACCESSORIES, GENERAL_CONDITIONS, INSPECTION_ITEMS, inspectionInputSchema, type GeneralCondition, type InspectionDTO } from '@enova/contracts';
+import { ACCESSORIES, BATTERY_OPTIONS, GENERAL_CONDITIONS, INSPECTION_ITEMS, inspectionInputSchema, type GeneralCondition, type InspectionDTO } from '@enova/contracts';
 import { call } from '../../lib/api';
 import { formatDateTime } from '../../lib/format';
 import { notify } from '../../lib/notify';
@@ -13,7 +13,20 @@ const conditionName = (c: GeneralCondition) => GENERAL_CONDITIONS[c].split(':')[
 export type Marks = Record<string, { on: boolean; note: string }>;
 
 /** Lista de itens marcáveis, cada um com observação própria quando marcado. */
-export function ObservedChecklist({ title, options, marks, onChange }: { title: string; options: Record<string, string>; marks: Marks; onChange(m: Marks): void }) {
+export function ObservedChecklist({
+  title,
+  options,
+  marks,
+  onChange,
+  exclusive = [],
+}: {
+  title: string;
+  options: Record<string, string>;
+  marks: Marks;
+  onChange(m: Marks): void;
+  /** Opções que se excluem (marcar uma desmarca as outras). */
+  exclusive?: readonly string[];
+}) {
   return (
     <div>
       <Text fw={600} size="sm" mb={6}>
@@ -24,7 +37,17 @@ export function ObservedChecklist({ title, options, marks, onChange }: { title: 
           const m = marks[key] ?? { on: false, note: '' };
           return (
             <Group key={key} gap="xs" wrap="nowrap" align="center" mih={32}>
-              <Checkbox label={label} checked={m.on} onChange={(e) => onChange({ ...marks, [key]: { ...m, on: e.currentTarget.checked } })} w={230} />
+              <Checkbox
+                label={label}
+                checked={m.on}
+                onChange={(e) => {
+                  const on = e.currentTarget.checked;
+                  const next = { ...marks, [key]: { ...m, on } };
+                  if (on && exclusive.includes(key)) for (const k of exclusive) if (k !== key && next[k]) next[k] = { ...next[k]!, on: false };
+                  onChange(next);
+                }}
+                w={230}
+              />
               {m.on && (
                 <TextInput
                   size="xs"
@@ -171,7 +194,7 @@ export function InspectionPanel({ equipmentId, inspections, editable }: { equipm
             Checklist
           </Title>
           <ObservedChecklist title="Avarias e estado físico observados" options={INSPECTION_ITEMS} marks={items} onChange={setItems} />
-          <ObservedChecklist title="Acessórios recebidos" options={ACCESSORIES} marks={accessories} onChange={setAccessories} />
+          <ObservedChecklist title="Acessórios recebidos" options={ACCESSORIES} marks={accessories} onChange={setAccessories} exclusive={BATTERY_OPTIONS} />
           <Textarea label="Observações gerais" autosize minRows={2} value={notes} onChange={(e) => setNotes(e.currentTarget.value)} maxLength={4000} />
           <Group justify="flex-end">
             <Button variant="default" onClick={() => setOpen(false)}>

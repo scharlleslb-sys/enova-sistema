@@ -22,6 +22,7 @@ import { IconPhotoPlus, IconPlus, IconTrash } from '@tabler/icons-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ACCESSORIES,
+  BATTERY_OPTIONS,
   EQUIPMENT_TYPES,
   GENERAL_CONDITIONS,
   INSPECTION_ITEMS,
@@ -285,7 +286,7 @@ export function NewOrderPage() {
             </Radio.Group>
             <SimpleGrid cols={{ base: 1, lg: 2 }} spacing="xl">
               <ObservedChecklist title="Avarias e estado físico observados" options={INSPECTION_ITEMS} marks={items} onChange={setItems} />
-              <ObservedChecklist title="Acessórios recebidos" options={ACCESSORIES} marks={accessories} onChange={setAccessories} />
+              <ObservedChecklist title="Acessórios recebidos" options={ACCESSORIES} marks={accessories} onChange={setAccessories} exclusive={BATTERY_OPTIONS} />
             </SimpleGrid>
             <Textarea label="Observações da avaliação" autosize minRows={2} value={inspectionNotes} onChange={(e) => setInspectionNotes(e.currentTarget.value)} maxLength={4000} />
           </Stack>
