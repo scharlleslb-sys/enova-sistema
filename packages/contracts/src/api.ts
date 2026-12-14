@@ -18,11 +18,11 @@ export const usernameSchema = z
   .max(40)
   .regex(/^[a-z0-9._-]+$/, 'Use apenas letras sem acento, números, ponto, hífen ou sublinhado.');
 
-export const passwordSchema = z
-  .string()
-  .min(8, 'A senha deve ter pelo menos 8 caracteres.')
-  .max(128)
-  .refine((v) => /[A-Za-z]/.test(v) && /\d/.test(v), 'A senha deve conter letras e números.');
+/** Regra de senha definida pela Enova: mínimo de 4 caracteres; só números, só letras ou ambos. */
+export const PASSWORD_MIN = 4;
+export const PASSWORD_HINT = `Mínimo de ${PASSWORD_MIN} caracteres (números, letras ou ambos).`;
+export const passwordRule = (v: string) => (v.length >= PASSWORD_MIN ? null : PASSWORD_HINT);
+export const passwordSchema = z.string().min(PASSWORD_MIN, `A senha deve ter pelo menos ${PASSWORD_MIN} caracteres.`).max(128);
 
 const emailSchema = z
   .string()

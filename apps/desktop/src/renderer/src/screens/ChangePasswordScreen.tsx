@@ -1,3 +1,4 @@
+import { passwordRule } from '@enova/contracts';
 import { useState } from 'react';
 import { Button, PasswordInput, Stack, Text, Title } from '@mantine/core';
 import { useForm } from '@mantine/form';
@@ -11,7 +12,7 @@ export function ChangePasswordForm({ onDone }: { onDone: () => void }) {
   const form = useForm({
     initialValues: { currentPassword: '', newPassword: '', confirm: '' },
     validate: {
-      newPassword: (v) => (v.length >= 8 && /[A-Za-z]/.test(v) && /\d/.test(v) ? null : 'Mínimo de 8 caracteres, com letras e números.'),
+      newPassword: passwordRule,
       confirm: (v, all) => (v === all.newPassword ? null : 'As senhas não conferem.'),
     },
   });

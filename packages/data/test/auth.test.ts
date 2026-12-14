@@ -92,3 +92,17 @@ describe('login', () => {
     expect(await code(env.auth.login({ login: 'admin', password: 'Nova12345', keepConnected: false }))).toBe('OK');
   });
 });
+
+describe('regra de senha da Enova', () => {
+  it('aceita 4 ou mais caracteres: só números, só letras ou ambos', async () => {
+    const { passwordSchema } = await import('@enova/contracts');
+    for (const ok of ['1234', 'abcd', 'a1b2', 'senhaLonga99']) expect(passwordSchema.safeParse(ok).success).toBe(true);
+    for (const bad of ['', '123', 'abc']) expect(passwordSchema.safeParse(bad).success).toBe(false);
+  });
+
+  it('administrador pode usar senha só com números', async () => {
+    const env = setup();
+    await env.auth.setupAdmin({ name: 'Admin', username: 'admin', email: null, password: '1234' });
+    expect((await env.auth.login({ login: 'admin', password: '1234', keepConnected: false })).token).toBeTruthy();
+  });
+});

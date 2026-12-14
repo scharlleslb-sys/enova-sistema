@@ -1,3 +1,4 @@
+import { passwordRule } from '@enova/contracts';
 import { useState } from 'react';
 import { Alert, Button, PasswordInput, Stack, Text, TextInput, Title } from '@mantine/core';
 import { useForm } from '@mantine/form';
@@ -14,7 +15,7 @@ export function SetupScreen() {
     validate: {
       name: (v) => (v.trim().length < 2 ? 'Informe o nome.' : null),
       username: (v) => (/^[a-z0-9._-]{3,40}$/.test(v.trim().toLowerCase()) ? null : 'Use 3 a 40 letras sem acento, números, ponto ou hífen.'),
-      password: (v) => (v.length >= 8 && /[A-Za-z]/.test(v) && /\d/.test(v) ? null : 'Mínimo de 8 caracteres, com letras e números.'),
+      password: passwordRule,
       confirm: (v, all) => (v === all.password ? null : 'As senhas não conferem.'),
     },
   });

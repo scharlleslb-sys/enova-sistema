@@ -1,3 +1,4 @@
+import { passwordRule } from '@enova/contracts';
 import { useState } from 'react';
 import {
   ActionIcon,
@@ -27,7 +28,6 @@ import { useSession } from '../lib/session';
 import { PageHeader } from '../components/PageHeader';
 import { PermissionHint, PermissionMatrix } from '../components/PermissionMatrix';
 
-const passwordRule = (v: string) => (v.length >= 8 && /[A-Za-z]/.test(v) && /\d/.test(v) ? null : 'Mínimo de 8 caracteres, com letras e números.');
 
 export function UsersPage() {
   const { can, session } = useSession();
