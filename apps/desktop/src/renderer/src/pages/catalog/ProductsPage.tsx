@@ -12,6 +12,7 @@ import {
   NumberInput,
   Pagination,
   SegmentedControl,
+  Select,
   SimpleGrid,
   Stack,
   Switch,
@@ -188,6 +189,7 @@ const emptyProduct: ProductInput = {
   stockQty: 0,
   minStock: 0,
   supplier: null,
+  supplierId: null,
   warrantyDays: null,
   active: true,
 };
@@ -206,6 +208,7 @@ export function ProductFormModal({
   const [product, setProduct] = useState(initial);
   const editable = product ? can('produtos.editar') : can('produtos.cadastrar');
   const [v, setV] = useState<ProductInput>(initial ?? emptyProduct);
+  const suppliers = useQuery({ queryKey: ['suppliers'], queryFn: () => call('suppliers.list', {}) });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [newPhoto, setNewPhoto] = useState<PickedImage | null>(null);
   const categories = useQuery({
@@ -222,7 +225,10 @@ export function ProductFormModal({
     set(k, (e.currentTarget.value || null) as never);
   useEffect(() => setErrors({}), [v]);
 
-  const refresh = () => void qc.invalidateQueries({ queryKey: ['products'] });
+  const refresh = () => {
+    void qc.invalidateQueries({ queryKey: ['products'] });
+    void qc.invalidateQueries({ queryKey: ['stock'] });
+  };
   const save = useMutation({
     mutationFn: async () => {
       const parsed = productInputSchema.safeParse(v);
@@ -342,7 +348,17 @@ export function ProductFormModal({
                 maxLength={40}
               />
               <TextInput label="Código de barras" value={v.barcode ?? ''} onChange={txt('barcode')} readOnly={!editable} maxLength={40} />
-              <TextInput label="Fornecedor" value={v.supplier ?? ''} onChange={txt('supplier')} readOnly={!editable} maxLength={160} />
+              <Select
+                label="Fornecedor"
+                placeholder={v.supplier ?? 'Escolha um fornecedor'}
+                data={(suppliers.data ?? []).map((x) => ({ value: x.id, label: x.name }))}
+                value={v.supplierId}
+                onChange={(x) => set('supplierId', x)}
+                searchable
+                clearable
+                readOnly={!editable}
+                nothingFoundMessage="Cadastre fornecedores em Estoque › Fornecedores"
+              />
             </SimpleGrid>
           </Stack>
         </Group>
@@ -365,16 +381,26 @@ export function ProductFormModal({
             error={errors.priceCents}
             readOnly={!editable}
           />
-          <NumberInput
-            label="Estoque atual"
-            min={0}
-            allowDecimal={false}
-            allowNegative={false}
-            value={v.stockQty}
-            onChange={(x) => set('stockQty', Number(x) || 0)}
-            error={errors.stockQty}
-            readOnly={!editable}
-          />
+          {product ? (
+            <NumberInput
+              label="Estoque atual"
+              description="Para mudar, use Estoque › Movimentar"
+              value={product.stockQty}
+              readOnly
+              variant="filled"
+            />
+          ) : (
+            <NumberInput
+              label="Estoque inicial"
+              min={0}
+              allowDecimal={false}
+              allowNegative={false}
+              value={v.stockQty}
+              onChange={(x) => set('stockQty', Number(x) || 0)}
+              error={errors.stockQty}
+              readOnly={!editable}
+            />
+          )}
           <NumberInput
             label="Estoque mínimo"
             min={0}

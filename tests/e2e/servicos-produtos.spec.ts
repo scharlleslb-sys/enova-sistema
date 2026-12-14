@@ -92,7 +92,7 @@ test('cadastro de serviços e produtos e lançamento na OS com descontos e total
   await dlg.getByRole('textbox', { name: 'Código interno' }).fill('SSD480');
   await dlg.getByLabel('Custo').fill('150');
   await dlg.getByLabel(/^Preço de venda/).fill('250');
-  await dlg.getByLabel('Estoque atual').fill('1');
+  await dlg.getByLabel('Estoque inicial').fill('1');
   await dlg.getByLabel('Estoque mínimo').fill('2');
   await dlg.getByRole('button', { name: 'Inserir foto' }).click();
   await expect(dlg.getByAltText('Foto do produto')).toBeVisible();

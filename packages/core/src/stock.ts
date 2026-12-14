@@ -211,6 +211,7 @@ export class StockService {
         active: p.active,
         lowStock: p.minStock > 0 && p.stockQty <= p.minStock,
         reservedQty: reserved[p.id] ?? 0,
+        supplierId: p.supplierId,
         supplierName: (p.supplierId && supplierNames.get(p.supplierId)) || p.supplier,
       })),
       total: r.total,

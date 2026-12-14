@@ -9,6 +9,7 @@ import {
   List,
   Loader,
   Modal,
+  Select,
   SimpleGrid,
   Spoiler,
   Stack,
@@ -23,6 +24,8 @@ import { useForm } from '@mantine/form';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   IconArrowLeft,
+  IconBuildingWarehouse,
+  IconRefresh,
   IconClipboardCheck,
   IconFileTypePdf,
   IconHistory,
@@ -34,6 +37,7 @@ import {
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   FINANCIAL_STATUS_COLORS,
+  STOCK_CONSUME_EVENTS,
   FINANCIAL_STATUSES,
   formatMoney,
   ACCESSORIES,
@@ -81,12 +85,15 @@ export function OrderDetailPage() {
     queryFn: () => call('orders.get', { id }),
   });
   const [target, setTarget] = useState<OsStatusKey | null>(null);
+  const [reopening, setReopening] = useState(false);
 
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: ['order', id] });
     void qc.invalidateQueries({ queryKey: ['orders'] });
     void qc.invalidateQueries({ queryKey: ['dashboard'] });
     void qc.invalidateQueries({ queryKey: ['cash'] });
+    void qc.invalidateQueries({ queryKey: ['stock'] });
+    void qc.invalidateQueries({ queryKey: ['products'] });
   };
 
   const print = useMutation({
@@ -128,9 +135,16 @@ export function OrderDetailPage() {
             {o.deliveredAt ? ` · entregue em ${formatDateTime(o.deliveredAt)} a ${o.deliveredTo}` : ''}
           </Text>
         </Stack>
-        <Button variant="default" leftSection={<IconFileTypePdf size={16} />} onClick={() => print.mutate()} loading={print.isPending}>
-          Imprimir OS
-        </Button>
+        <Group gap="xs">
+          {final && session.can('os.reabrir') && (
+            <Button variant="light" color="orange" leftSection={<IconRefresh size={16} />} onClick={() => setReopening(true)}>
+              Reabrir OS
+            </Button>
+          )}
+          <Button variant="default" leftSection={<IconFileTypePdf size={16} />} onClick={() => print.mutate()} loading={print.isPending}>
+            Imprimir OS
+          </Button>
+        </Group>
       </Group>
 
       {o.status === 'cancelada' && (
@@ -219,6 +233,7 @@ export function OrderDetailPage() {
           <TextsCard detail={d} final={final} onSaved={refresh} />
         </Tabs.Panel>
         <Tabs.Panel value="itens">
+          {d.stock.hasProducts && <StockStatus detail={d} onChange={refresh} />}
           <ItemsPanel
             orderId={o.id}
             items={d.items}
@@ -243,7 +258,98 @@ export function OrderDetailPage() {
       </Tabs>
 
       <StatusModal detail={d} target={target} onClose={() => setTarget(null)} onDone={refresh} />
+      {reopening && <ReopenModal detail={d} onClose={() => setReopening(false)} onDone={refresh} />}
     </>
+  );
+}
+
+/** Situação das peças da OS no estoque e o botão "Dar baixa agora". */
+function StockStatus({ detail, onChange }: { detail: OsDetailDTO; onChange(): void }) {
+  const session = useSession();
+  const st = detail.stock;
+  const o = detail.order;
+  const release = useMutation({
+    mutationFn: () => call('stock.releaseOrder', { orderId: o.id }),
+    onSuccess: (r) => {
+      notify.ok(`${r.moved} peça(s) baixada(s) do estoque.`);
+      onChange();
+    },
+    onError: notify.error,
+  });
+  if (o.status === 'cancelada' || detail.quote.status === 'recusado') return null;
+  return (
+    <Alert color={st.consumedAt ? 'green' : 'blue'} mb="md" icon={<IconBuildingWarehouse size={18} />}>
+      <Group justify="space-between" gap="xs">
+        <Text size="sm">
+          {st.consumedAt
+            ? `Peças baixadas do estoque em ${formatDateTime(st.consumedAt)}. Mudanças nas peças movimentam o estoque na hora.`
+            : `As peças ainda estão no estoque. Elas saem ${STOCK_CONSUME_EVENTS[st.consumeOn].toLowerCase()}.`}
+        </Text>
+        {!st.consumedAt && session.can('os.editar') && (
+          <Button size="xs" variant="light" onClick={() => release.mutate()} loading={release.isPending}>
+            Dar baixa agora
+          </Button>
+        )}
+      </Group>
+    </Alert>
+  );
+}
+
+const REOPEN_TARGETS = [
+  'aguardando_avaliacao',
+  'em_avaliacao',
+  'aguardando_aprovacao',
+  'servico_em_andamento',
+  'aguardando_peca',
+  'em_testes',
+  'servico_concluido',
+  'cliente_avisado',
+  'pronta_para_retirada',
+] as const;
+
+function ReopenModal({ detail, onClose, onDone }: { detail: OsDetailDTO; onClose(): void; onDone(): void }) {
+  const o = detail.order;
+  const [to, setTo] = useState<(typeof REOPEN_TARGETS)[number]>(o.status === 'cancelada' ? 'em_avaliacao' : 'servico_em_andamento');
+  const [reason, setReason] = useState('');
+  const save = useMutation({
+    mutationFn: () => call('orders.reopen', { id: o.id, version: o.version, to, reason }),
+    onSuccess: () => {
+      notify.ok(`OS nº ${o.number} reaberta.`);
+      onDone();
+      onClose();
+    },
+    onError: notify.error,
+  });
+  return (
+    <Modal opened onClose={onClose} title={`Reabrir OS nº ${o.number}`} centered>
+      <Stack>
+        <Text size="sm">
+          A OS está {o.status === 'entregue' ? 'entregue' : 'cancelada'}. O motivo fica no histórico da OS e na auditoria; nada é apagado.
+        </Text>
+        <Select
+          label="Voltar para o status"
+          data={REOPEN_TARGETS.map((k) => ({ value: k, label: OS_STATUS_BY_KEY[k].label }))}
+          value={to}
+          onChange={(v) => v && setTo(v as typeof to)}
+          allowDeselect={false}
+        />
+        <Textarea
+          label="Motivo da reabertura"
+          withAsterisk
+          value={reason}
+          onChange={(e) => setReason(e.currentTarget.value)}
+          maxLength={1000}
+        />
+        <Group justify="flex-end">
+          <Button variant="default" onClick={onClose}>
+            Voltar
+          </Button>
+          <Button color="orange" onClick={() => save.mutate()} loading={save.isPending} disabled={reason.trim().length < 5}>
+            Reabrir OS
+          </Button>
+        </Group>
+      </Stack>
+    </Modal>
   );
 }
 

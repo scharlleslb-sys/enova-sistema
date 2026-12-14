@@ -79,6 +79,7 @@ export interface StockProductDTO {
   lowStock: boolean;
   /** Peças lançadas em OS abertas que ainda não saíram do estoque. */
   reservedQty: number;
+  supplierId: string | null;
   supplierName: string | null;
 }
 
