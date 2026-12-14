@@ -15,6 +15,7 @@ extraResources:
 asarUnpack:
   - '**/*.node'
 win:
+  icon: build/icon.ico
   target:
     - target: nsis
       arch: [x64]
@@ -29,5 +30,7 @@ nsis:
   # Os dados ficam em Documentos\ENOVA e NUNCA são apagados na desinstalação.
   deleteAppDataOnUninstall: false
   uninstallDisplayName: ENOVA - Sistema de Gestão
+  installerIcon: build/icon.ico
+  uninstallerIcon: build/icon.ico
 # better-sqlite3 13 e @node-rs/argon2 usam N-API com binários prontos: não precisam ser recompilados.
 npmRebuild: false

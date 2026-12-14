@@ -124,7 +124,8 @@ Não há sincronização simulada: nenhuma tela de sincronização existe até e
 
 ## 9. Pendências conhecidas
 
-- Logo e código do verde original da Enova: o sistema já aceita os dois (Configurações › Dados da Empresa).
-  Até serem cadastrados, a tela usa o verde padrão de `theme.ts` e o nome ENOVA em texto.
-- Ícone do instalador: depende do arquivo da logo original (precisa ser incluído no código para o instalador).
+- Marca: logos oficiais em `docs/marca/` (recebidas em 2026-12-14). Verde original medido nos arquivos: **#006359**
+  (padrão do tema). A tela usa a logo horizontal oficial até outra ser cadastrada em Dados da Empresa.
+  Ícone do programa e do instalador gerado da logo quadrada oficial, sem alterar a arte (`apps/desktop/build/icon.ico`).
+- Documentos usam a logo cadastrada em Dados da Empresa (o usuário cadastra a oficial uma vez).
 - Instalador sem assinatura digital (certificado é opcional e pago).

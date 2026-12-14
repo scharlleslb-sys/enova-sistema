@@ -3,10 +3,10 @@ import { isHexColor } from '@enova/contracts';
 
 /*
  * Identidade visual Enova.
- * O verde padrão abaixo é usado até a empresa cadastrar a cor da marca em
- * Configurações > Dados da Empresa. Com a cor cadastrada, a escala é gerada a partir dela.
+ * #006359 é o verde original, medido nos arquivos oficiais da logo (docs/marca).
+ * Se outra cor for cadastrada em Configurações > Dados da Empresa, a escala é gerada a partir dela.
  */
-export const DEFAULT_BRAND_COLOR = '#1a963d';
+export const DEFAULT_BRAND_COLOR = '#006359';
 
 export const GRAPHITE = '#23272e';
 export const GRAPHITE_LIGHT = '#2f343c';
