@@ -215,6 +215,14 @@ function buildRegistry(): Registry {
         return { filePath };
       },
     },
+    'stock.overview': { access: 'session', handle: (input, { rt, ctx }) => rt.stock.overview(ctx, input) },
+    'stock.movements': { access: 'session', handle: (input, { rt, ctx }) => rt.stock.movements(ctx, input) },
+    'stock.move': { access: 'session', handle: (input, { rt, ctx }) => rt.stock.move(ctx, input) },
+    'stock.releaseOrder': { access: 'session', handle: (input, { rt, ctx }) => rt.stock.releaseOrder(ctx, input.orderId) },
+    'stock.setConsumeOn': { access: 'session', handle: (input, { rt, ctx }) => rt.stock.setConsumeOn(ctx, input.event) },
+    'suppliers.list': { access: 'session', handle: (input, { rt, ctx }) => rt.stock.listSuppliers(ctx, input) },
+    'suppliers.create': { access: 'session', handle: (input, { rt, ctx }) => rt.stock.createSupplier(ctx, input) },
+    'suppliers.update': { access: 'session', handle: (input, { rt, ctx }) => rt.stock.updateSupplier(ctx, input) },
     'cash.current': { access: 'session', handle: (_i, { rt, ctx }) => rt.cash.current(ctx) },
     'cash.status': { access: 'session', handle: (_i, { rt, ctx }) => rt.cash.status(ctx) },
     'cash.list': { access: 'session', handle: (input, { rt, ctx }) => rt.cash.list(ctx, input) },
@@ -234,6 +242,7 @@ function buildRegistry(): Registry {
         return { filePath };
       },
     },
+    'orders.reopen': { access: 'session', handle: (input, { rt, ctx }) => rt.orders.reopen(ctx, input) },
     'orders.counts': { access: 'session', handle: (_i, { rt, ctx }) => rt.orders.counts(ctx) },
     'orders.openForEquipment': { access: 'session', handle: (input, { rt, ctx }) => rt.orders.openForEquipment(ctx, input.equipmentId) },
     'orders.print': {

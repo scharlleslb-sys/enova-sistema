@@ -4,6 +4,7 @@ import { orderSchemas, type OrderOutputs } from './orders';
 import { catalogSchemas, type CatalogOutputs } from './catalog';
 import { paymentSchemas, type PaymentOutputs } from './payments';
 import { cashSchemas, type CashOutputs } from './cash';
+import { stockSchemas, type StockOutputs } from './stock';
 import { ALL_PERMISSIONS, type Permission, type Role } from './permissions';
 import type { OsStatusKey } from './os-status';
 import { isHexColor, isValidCnpj, isValidCpf, onlyDigits, UFS } from './validators';
@@ -242,6 +243,7 @@ export const schemas = {
   ...catalogSchemas,
   ...paymentSchemas,
   ...cashSchemas,
+  ...stockSchemas,
 } as const;
 
 export type OperationName = keyof typeof schemas;
@@ -405,7 +407,7 @@ export interface DashboardSummaryDTO {
   } | null;
 }
 
-export interface OperationOutputs extends CustomerOutputs, OrderOutputs, CatalogOutputs, PaymentOutputs, CashOutputs {
+export interface OperationOutputs extends CustomerOutputs, OrderOutputs, CatalogOutputs, PaymentOutputs, CashOutputs, StockOutputs {
   'company.get': CompanyDTO;
   'company.update': CompanyDTO;
   'company.setAsset': CompanyDTO;

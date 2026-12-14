@@ -26,6 +26,7 @@ import { createOrderRepositories } from './repositories-orders';
 import { createCatalogRepositories } from './repositories-catalog';
 import { createPaymentRepositories } from './repositories-payments';
 import { createCashRepositories } from './repositories-cash';
+import { createStockRepositories } from './repositories-stock';
 import { auditLog, changeLog, companyAssets, companyProfile, documentIssues, sessions, settings, userPermissions, users } from './schema';
 
 const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
@@ -569,6 +570,7 @@ function createRepositories(db: Db): Repositories {
     ...createCatalogRepositories(db),
     ...createPaymentRepositories(db),
     ...createCashRepositories(db),
+    ...createStockRepositories(db),
   };
 }
 

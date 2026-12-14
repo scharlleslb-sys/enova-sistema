@@ -27,6 +27,7 @@ import { toItemDTO } from './catalog';
 import { equipmentLabel } from './customers';
 import type { DocumentService } from './documents';
 import { assertCashAllowsPayment, cashOnPayment, cashOnReversal } from './cash';
+import { syncOrderStock } from './stock';
 
 /*
  * Etapa 6: orçamento (descontos por grupo e geral, aprovação) e pagamentos da OS.
@@ -292,6 +293,7 @@ export class PaymentService {
           );
         }
       }
+      await syncOrderStock(repos, ctx, at, o.id);
       return this.quoteOf(repos, saved);
     });
   }

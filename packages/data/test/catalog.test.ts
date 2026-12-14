@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
   companyInputSchema,
@@ -155,7 +156,16 @@ describe('cadastro de serviços e produtos', () => {
       ctx,
       schemas['products.update'].parse({ id: ssd.id, version: noPhoto.version, data: { ...ssd, stockQty: 5 } }),
     );
-    expect(up.lowStock).toBe(false);
+    // Etapa 8: o estoque não muda pelo cadastro, só por movimentação
+    expect(up.stockQty).toBe(ssd.stockQty);
+    expect(up.lowStock).toBe(true);
+    await env.stock.move(
+      ctx,
+      schemas['stock.move'].parse({ requestId: randomUUID(), productId: ssd.id, kind: 'entrada', quantity: 5, unitCostCents: 20000 }),
+    );
+    const after = await env.catalog.getProduct(ctx, ssd.id);
+    expect(after.stockQty).toBe(ssd.stockQty + 5);
+    expect(after.lowStock).toBe(false);
   });
 
   it('respeita as permissões', async () => {

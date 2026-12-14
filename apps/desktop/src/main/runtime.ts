@@ -12,6 +12,7 @@ import {
   CatalogService,
   PaymentService,
   CashService,
+  StockService,
   DocumentService,
   SettingsService,
   UserService,
@@ -55,6 +56,7 @@ export interface Runtime {
   catalog: CatalogService;
   payments: PaymentService;
   cash: CashService;
+  stock: StockService;
   files: DataFolderStorage;
   cep: ViaCepLookup;
   close(): void;
@@ -121,6 +123,7 @@ export async function startRuntime(dataDir: string): Promise<Runtime> {
     catalog: new CatalogService(uow, clock, files),
     payments: new PaymentService(uow, clock, documents),
     cash: new CashService(uow, clock, documents),
+    stock: new StockService(uow, clock),
     dashboard: new DashboardService(uow, clock, { lastVerifiedBackupAt: async () => lastVerifiedBackupAt(opened.db) }),
     dataDir,
     opened,

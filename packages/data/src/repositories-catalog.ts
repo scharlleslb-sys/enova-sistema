@@ -153,6 +153,7 @@ class SqliteProductRepository implements ProductRepository {
       stockQty: r.stockQty,
       minStock: r.minStock,
       supplier: r.supplier,
+      supplierId: r.supplierId,
       warrantyDays: r.warrantyDays,
       active: r.active,
       photoPath: r.photoPath,
@@ -206,6 +207,7 @@ class SqliteProductRepository implements ProductRepository {
     if (q.status !== 'todos') conds.push(eq(products.active, q.status === 'ativos'));
     if (q.category) conds.push(eq(products.category, q.category));
     if (q.lowStockOnly) conds.push(sql`${products.minStock} > 0`, lte(products.stockQty, products.minStock));
+    if (q.negativeOnly) conds.push(sql`${products.stockQty} < 0`);
     const text = normalizeSearch(q.query);
     if (text) {
       const d = onlyDigits(q.query);
@@ -263,6 +265,44 @@ class SqliteProductRepository implements ProductRepository {
       .orderBy(asc(products.category))
       .all()
       .map((r) => r.c!);
+  }
+
+  async applyStock(id: string, delta: number, newCostCents: number | null | undefined, meta: AuditMeta) {
+    this.db
+      .update(products)
+      .set({
+        stockQty: sql`${products.stockQty} + ${delta}`,
+        ...(newCostCents !== undefined ? { costCents: newCostCents } : {}),
+        ...touch(meta),
+        version: sql`${products.version} + 1`,
+      })
+      .where(eq(products.id, id))
+      .run();
+    const saved = (await this.findById(id))!;
+    writeChange(this.db, 'products', id, 'update', saved.version, saved, meta);
+    return saved.stockQty;
+  }
+
+  async countNegativeStock() {
+    return (
+      this.db
+        .select({ n: count() })
+        .from(products)
+        .where(and(isNull(products.deletedAt), sql`${products.stockQty} < 0`))
+        .get()?.n ?? 0
+    );
+  }
+
+  async stockValueCents() {
+    return Number(
+      this.db
+        .select({
+          v: sql<number>`coalesce(sum(case when ${products.stockQty} > 0 then ${products.stockQty} * coalesce(${products.costCents}, 0) else 0 end), 0)`,
+        })
+        .from(products)
+        .where(isNull(products.deletedAt))
+        .get()?.v ?? 0,
+    );
   }
 
   async countLowStock() {

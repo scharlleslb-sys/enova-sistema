@@ -9,3 +9,4 @@ export * from './catalog';
 export * from './richtext';
 export * from './payments';
 export * from './cash';
+export * from './stock';

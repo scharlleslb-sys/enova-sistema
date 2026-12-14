@@ -58,6 +58,7 @@ class SqliteOrderRepository implements OrderRepository {
       quoteChannel: r.quoteChannel,
       quoteNote: r.quoteNote,
       quoteDecidedTotalCents: r.quoteDecidedTotalCents,
+      stockConsumedAt: date(r.stockConsumedAt),
       createdBy: r.createdBy,
       createdAt: new Date(r.createdAt),
       updatedAt: new Date(r.updatedAt),
@@ -203,6 +204,16 @@ class SqliteOrderRepository implements OrderRepository {
     const saved = this.mapRecord(this.db.select().from(serviceOrders).where(eq(serviceOrders.id, id)).get()!);
     writeChange(this.db, 'service_orders', id, 'update', saved.version, saved, meta);
     return saved;
+  }
+
+  async setStockConsumedAt(id: string, at: Date | null, meta: AuditMeta) {
+    this.db
+      .update(serviceOrders)
+      .set({ stockConsumedAt: at ? at.toISOString() : null })
+      .where(eq(serviceOrders.id, id))
+      .run();
+    const saved = this.mapRecord(this.db.select().from(serviceOrders).where(eq(serviceOrders.id, id)).get()!);
+    writeChange(this.db, 'service_orders', id, 'update', saved.version, saved, meta);
   }
 
   async listQuoteApproved() {

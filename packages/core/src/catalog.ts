@@ -20,6 +20,7 @@ import type { AuditMeta, FileStorage, OrderItemRecord, ProductRecord, Repositori
 import { requirePermission } from './authorization';
 import { recordAudit } from './audit';
 import { markQuoteChanged } from './payments';
+import { moveStock, syncOrderStock } from './stock';
 
 /*
  * Etapa 5: cadastro de serviços e produtos e lançamento deles na OS.
@@ -275,7 +276,18 @@ export class CatalogService {
     const at = this.clock.now();
     return this.uow.run(async (repos) => {
       await this.checkCodes(repos, input.data);
-      const saved = await repos.products.insert({ id, ...input.data, ...photo }, meta(ctx, at));
+      let saved = await repos.products.insert({ id, ...input.data, stockQty: 0, ...photo }, meta(ctx, at));
+      // Estoque inicial entra como movimentação, para o histórico do produto começar certo.
+      if (input.data.stockQty) {
+        await moveStock(repos, ctx, at, {
+          productId: id,
+          kind: 'inicial',
+          quantity: input.data.stockQty,
+          unitCostCents: input.data.costCents,
+          reason: 'Estoque informado no cadastro.',
+        });
+        saved = (await repos.products.findById(id))!;
+      }
       await recordAudit(repos, ctx, at, {
         action: 'produtos.cadastrar',
         entity: 'products',
@@ -292,7 +304,8 @@ export class CatalogService {
     return this.uow.run(async (repos) => {
       const before = await this.mustGetProduct(repos, input.id);
       await this.checkCodes(repos, input.data, input.id);
-      const saved = await repos.products.update(input.id, input.version, input.data, meta(ctx, at));
+      // O estoque só muda por movimentação (Estoque › Movimentar); o valor do formulário é ignorado.
+      const saved = await repos.products.update(input.id, input.version, { ...input.data, stockQty: before.stockQty }, meta(ctx, at));
       if (!saved)
         throw errors.conflict('Este produto foi alterado por outra pessoa enquanto você editava. Abra de novo e refaça a alteração.');
       const changes = diff(before, saved, PRODUCT_KEYS);
@@ -304,9 +317,7 @@ export class CatalogService {
           summary:
             before.active !== saved.active
               ? `${saved.active ? 'Reativou' : 'Inativou'} o produto "${saved.name}".`
-              : before.stockQty !== saved.stockQty
-                ? `Alterou o produto "${saved.name}" (estoque ${before.stockQty} → ${saved.stockQty}).`
-                : `Alterou o produto "${saved.name}".`,
+              : `Alterou o produto "${saved.name}".`,
           details: changes,
         });
       return this.productDTO(repos, saved);
@@ -483,6 +494,7 @@ export class CatalogService {
         summary: `OS nº ${o.number}: incluiu ${text}.`,
       });
       await markQuoteChanged(repos, ctx, at, o.id);
+      await syncOrderStock(repos, ctx, at, o.id);
       return toItemDTO(saved);
     });
   }
@@ -513,6 +525,7 @@ export class CatalogService {
           details: { antes: b, depois: a },
         });
         await markQuoteChanged(repos, ctx, at, o.id);
+        await syncOrderStock(repos, ctx, at, o.id);
       }
       return toItemDTO(saved);
     });
@@ -535,6 +548,7 @@ export class CatalogService {
         summary: `OS nº ${o.number}: removeu ${text}.`,
       });
       await markQuoteChanged(repos, ctx, at, o.id);
+      await syncOrderStock(repos, ctx, at, o.id);
       return { ok: true as const };
     });
   }

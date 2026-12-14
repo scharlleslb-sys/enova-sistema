@@ -404,6 +404,8 @@ export const serviceOrders = sqliteTable(
     }),
     quoteNote: text('quote_note'),
     quoteDecidedTotalCents: integer('quote_decided_total_cents'),
+    /** Quando as peças da OS saíram do estoque (Etapa 8). Depois disso, mudanças nas peças movimentam o estoque na hora. */
+    stockConsumedAt: text('stock_consumed_at'),
   },
   (t) => [
     uniqueIndex('service_orders_number_uq').on(t.number),
@@ -474,6 +476,7 @@ export const products = sqliteTable(
     stockQty: integer('stock_qty').notNull().default(0),
     minStock: integer('min_stock').notNull().default(0),
     supplier: text('supplier'),
+    supplierId: text('supplier_id'),
     warrantyDays: integer('warranty_days'),
     active: integer('active', { mode: 'boolean' }).notNull().default(true),
     photoPath: text('photo_path'),
@@ -681,5 +684,64 @@ export const cashMovements = sqliteTable(
     uniqueIndex('cash_movements_payment_uq')
       .on(t.paymentId, t.kind)
       .where(sql`${t.paymentId} is not null`),
+  ],
+);
+
+// ---------------- Etapa 8: estoque, fornecedores ----------------
+
+export const suppliers = sqliteTable(
+  'suppliers',
+  {
+    ...common(),
+    name: text('name').notNull(),
+    document: text('document'),
+    contactName: text('contact_name'),
+    phone: text('phone'),
+    whatsapp: text('whatsapp'),
+    email: text('email'),
+    notes: text('notes'),
+    active: integer('active', { mode: 'boolean' }).notNull().default(true),
+  },
+  (t) => [
+    uniqueIndex('suppliers_document_uq')
+      .on(t.document)
+      .where(sql`${t.document} is not null and ${t.deletedAt} is null`),
+    index('suppliers_name_idx').on(t.name),
+  ],
+);
+
+/**
+ * Movimentações de estoque. Única forma de mudar o estoque do produto. Nunca apagadas nem alteradas (gatilhos).
+ * `quantity` é a variação (positiva entra, negativa sai) e `balance_after` o estoque logo depois.
+ */
+export const stockMovements = sqliteTable(
+  'stock_movements',
+  {
+    ...common(),
+    productId: text('product_id')
+      .notNull()
+      .references(() => products.id),
+    productName: text('product_name').notNull(),
+    kind: text('kind', {
+      enum: ['inicial', 'entrada', 'saida', 'ajuste', 'uso_os', 'devolucao_os', 'compra', 'compra_cancelada'],
+    }).notNull(),
+    quantity: integer('quantity').notNull(),
+    balanceAfter: integer('balance_after').notNull(),
+    unitCostCents: integer('unit_cost_cents'),
+    reason: text('reason'),
+    requestId: text('request_id'),
+    supplierId: text('supplier_id').references(() => suppliers.id),
+    orderId: text('order_id').references(() => serviceOrders.id),
+    orderItemId: text('order_item_id'),
+    purchaseId: text('purchase_id'),
+    occurredAt: text('occurred_at').notNull(),
+    userName: text('user_name'),
+  },
+  (t) => [
+    index('stock_movements_product_idx').on(t.productId, t.occurredAt),
+    index('stock_movements_order_idx').on(t.orderId),
+    uniqueIndex('stock_movements_request_uq')
+      .on(t.requestId)
+      .where(sql`${t.requestId} is not null`),
   ],
 );

@@ -92,6 +92,7 @@ export const OS_EVENT_KINDS = {
   orcamento: 'Orçamento',
   pagamento: 'Pagamento',
   estorno: 'Estorno',
+  estoque: 'Estoque',
 } as const;
 export type OsEventKind = keyof typeof OS_EVENT_KINDS;
 
@@ -151,6 +152,8 @@ export interface OsDetailDTO {
   quote: QuoteDTO;
   payments: PaymentDTO[];
   financial: FinancialSummaryDTO;
+  /** Peças da OS no estoque: quando saíram (null = ainda não) e qual evento dá a baixa. */
+  stock: { consumedAt: string | null; consumeOn: 'orcamento_aprovado' | 'servico_concluido' | 'entregue'; hasProducts: boolean };
 }
 
 export interface OsCountsDTO {
@@ -203,6 +206,23 @@ export const orderSchemas = {
     category: z.enum(['completo', 'tampa_carcaca', 'tela', 'teclado', 'base', 'conectores', 'avarias', 'outros']),
     description: optText(500),
   }),
+  /** Reabrir OS entregue ou cancelada, com motivo. */
+  'orders.reopen': z.object({
+    id,
+    version: z.number().int(),
+    to: z.enum([
+      'aguardando_avaliacao',
+      'em_avaliacao',
+      'aguardando_aprovacao',
+      'servico_em_andamento',
+      'aguardando_peca',
+      'em_testes',
+      'servico_concluido',
+      'cliente_avisado',
+      'pronta_para_retirada',
+    ]),
+    reason: z.string().trim().min(5, 'Escreva o motivo da reabertura (mínimo 5 letras).').max(1000),
+  }),
   'orders.print': z.object({ id }),
   'orders.printReport': z.object({ id }),
   'orders.counts': z.object({}).optional(),
@@ -215,6 +235,7 @@ export interface OrderOutputs {
   'orders.open': OsDTO;
   'orders.updateTexts': OsDTO;
   'orders.changeStatus': OsDTO;
+  'orders.reopen': OsDTO;
   'orders.addPhotos': PhotoDTO[];
   'orders.print': { filePath: string };
   'orders.printReport': { filePath: string };

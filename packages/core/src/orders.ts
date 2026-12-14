@@ -39,6 +39,7 @@ import type { DocumentService } from './documents';
 import { STALE_DAYS } from './dashboard';
 import { toItemDTO } from './catalog';
 import { toPaymentDTO, toQuoteDTO } from './payments';
+import { readConsumeOn, syncOrderStock } from './stock';
 
 const DAY = 86_400_000;
 
@@ -225,6 +226,11 @@ export class OrderService {
       items,
       totals: computeTotals(items),
       ...(await forOrderFinance(repos, r, items)),
+      stock: {
+        consumedAt: r.stockConsumedAt?.toISOString() ?? null,
+        consumeOn: await readConsumeOn(repos.settings),
+        hasProducts: items.some((i) => i.kind === 'produto'),
+      },
     };
   }
 
@@ -417,6 +423,49 @@ export class OrderService {
         entityId: r.equipmentId,
         summary: `OS nº ${r.number}: ${statusLabel(r.status)} → ${statusLabel(input.to)}.`,
       });
+      await syncOrderStock(repos, ctx, at, r.id);
+      return this.dto((await repos.orders.findById(r.id))!, at);
+    });
+  }
+
+  /** Reabre OS entregue ou cancelada. Guarda o motivo no histórico e na auditoria; nada é apagado. */
+  async reopen(ctx: ActorContext, input: ParsedInput<'orders.reopen'>): Promise<OsDTO> {
+    requirePermission(ctx, 'os.reabrir');
+    const at = this.clock.now();
+    return this.uow.run(async (repos) => {
+      const r = await this.mustGet(repos, input.id);
+      if (r.status !== 'entregue' && r.status !== 'cancelada')
+        throw errors.invalidState(
+          `A OS nº ${r.number} está em "${statusLabel(r.status)}". Só OS entregue ou cancelada precisa ser reaberta.`,
+        );
+      const patch: OrderPatch = { status: input.to, statusChangedAt: at };
+      if (r.status === 'entregue') {
+        patch.deliveredAt = null;
+        patch.deliveredTo = null;
+      } else {
+        patch.cancelledAt = null;
+        patch.cancelReason = null;
+      }
+      const concludedStates = ['servico_concluido', 'cliente_avisado', 'pronta_para_retirada'];
+      if (!concludedStates.includes(input.to)) patch.concludedAt = null;
+      const saved = await repos.orders.update(r.id, input.version, patch, meta(ctx, at));
+      if (!saved) throw errors.conflict('Esta OS foi alterada por outra pessoa. Abra de novo e tente outra vez.');
+      const summary = `OS reaberta: ${statusLabel(r.status)} → ${statusLabel(input.to)}. Motivo: ${input.reason}`;
+      await this.event(repos, ctx, at, r.id, 'status', summary, { from: r.status, to: input.to });
+      await recordAudit(repos, ctx, at, {
+        action: 'os.reabrir',
+        entity: 'equipment',
+        entityId: r.equipmentId,
+        summary: `OS nº ${r.number} reaberta (${statusLabel(r.status)} → ${statusLabel(input.to)}).`,
+        details: {
+          motivo: input.reason,
+          antes:
+            r.status === 'entregue'
+              ? { entregueEm: r.deliveredAt, retiradoPor: r.deliveredTo }
+              : { canceladaEm: r.cancelledAt, justificativa: r.cancelReason },
+        },
+      });
+      await syncOrderStock(repos, ctx, at, r.id);
       return this.dto((await repos.orders.findById(r.id))!, at);
     });
   }

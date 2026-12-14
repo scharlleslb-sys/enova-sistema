@@ -20,6 +20,8 @@ import type {
   PaymentKind,
   CashMovementKind,
   CashOutCategory,
+  StockMovementKind,
+  SupplierInput,
 } from '@enova/contracts';
 
 /*
@@ -321,6 +323,8 @@ export interface OrderQuoteFields {
   quoteChannel: ApprovalChannel | null;
   quoteNote: string | null;
   quoteDecidedTotalCents: number | null;
+  /** Etapa 8: quando as peças saíram do estoque. */
+  stockConsumedAt: Date | null;
 }
 
 export interface OrderRow extends OrderRecord {
@@ -382,6 +386,8 @@ export interface OrderRepository {
   countByStatus(): Promise<Partial<Record<OsStatusKey, number>>>;
   /** OS com orçamento aprovado e não canceladas (para a previsão de entrada). */
   listQuoteApproved(): Promise<OrderRow[]>;
+  /** Marca quando as peças saíram do estoque (controle interno; não muda a versão da OS). */
+  setStockConsumedAt(id: string, at: Date | null, meta: AuditMeta): Promise<void>;
   insertEvent(e: OrderEventRecord): Promise<void>;
   listEvents(orderId: string): Promise<OrderEventRecord[]>;
   /** Indicadores do painel (intervalos em UTC). */
@@ -414,6 +420,8 @@ export interface Repositories {
   payments: PaymentRepository;
   cashSessions: CashSessionRepository;
   cashMovements: CashMovementRepository;
+  suppliers: SupplierRepository;
+  stockMovements: StockMovementRepository;
 }
 
 // ---------- Etapa 6: formas de pagamento e pagamentos ----------
@@ -593,6 +601,7 @@ export interface CatalogQuery {
   category?: string;
   status: 'ativos' | 'inativos' | 'todos';
   lowStockOnly?: boolean;
+  negativeOnly?: boolean;
   limit: number;
   offset: number;
 }
@@ -636,6 +645,59 @@ export interface ProductRepository {
   softDelete(id: string, meta: AuditMeta): Promise<void>;
   categories(): Promise<string[]>;
   countLowStock(): Promise<number>;
+  /** Soma `delta` ao estoque (e grava o custo médio, se informado). Devolve o estoque novo. */
+  applyStock(id: string, delta: number, newCostCents: number | null | undefined, meta: AuditMeta): Promise<number>;
+  countNegativeStock(): Promise<number>;
+  stockValueCents(): Promise<number>;
+}
+
+// ---------- Etapa 8: estoque e fornecedores ----------
+
+export interface SupplierRecord extends SupplierInput {
+  id: string;
+  version: number;
+  createdAt: Date;
+}
+
+export interface SupplierRepository {
+  insert(r: Omit<SupplierRecord, 'version' | 'createdAt'>, meta: AuditMeta): Promise<SupplierRecord>;
+  findById(id: string): Promise<SupplierRecord | null>;
+  findByDocument(document: string, excludeId?: string): Promise<SupplierRecord | null>;
+  list(q: { query?: string; includeInactive: boolean }): Promise<SupplierRecord[]>;
+  update(id: string, expectedVersion: number, data: SupplierInput, meta: AuditMeta): Promise<SupplierRecord | null>;
+}
+
+export interface StockMovementRecord {
+  id: string;
+  productId: string;
+  productName: string;
+  kind: StockMovementKind;
+  quantity: number;
+  balanceAfter: number;
+  unitCostCents: number | null;
+  reason: string | null;
+  requestId: string | null;
+  supplierId: string | null;
+  supplierName: string | null;
+  orderId: string | null;
+  orderNumber: number | null;
+  orderItemId: string | null;
+  purchaseId: string | null;
+  occurredAt: Date;
+  userName: string | null;
+}
+
+export interface StockMovementRepository {
+  insert(r: Omit<StockMovementRecord, 'supplierName' | 'orderNumber'>, meta: AuditMeta): Promise<StockMovementRecord>;
+  findByRequestId(requestId: string): Promise<StockMovementRecord | null>;
+  list(q: { productId?: string; kind?: StockMovementKind; from?: Date; to?: Date; limit: number; offset: number }): Promise<{
+    items: StockMovementRecord[];
+    total: number;
+  }>;
+  /** Quanto de cada item da OS já saiu do estoque (soma das saídas menos devoluções), por item. */
+  consumedByOrder(orderId: string): Promise<{ orderItemId: string; productId: string; productName: string; qty: number }[]>;
+  /** Peças lançadas em OS abertas que ainda não saíram do estoque, por produto. */
+  reservedByProduct(productIds: string[]): Promise<Record<string, number>>;
 }
 
 export interface OrderItemRecord extends OsItemValues {

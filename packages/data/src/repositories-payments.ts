@@ -128,7 +128,10 @@ class SqlitePaymentRepository implements PaymentRepository {
   }
 
   async insert(
-    r: Omit<PaymentRecord, 'status' | 'reversedAt' | 'reversedByName' | 'reverseReason' | 'createdAt' | 'version' | 'receivedBy' | 'cashSessionId'>,
+    r: Omit<
+      PaymentRecord,
+      'status' | 'reversedAt' | 'reversedByName' | 'reverseReason' | 'createdAt' | 'version' | 'receivedBy' | 'cashSessionId'
+    >,
     meta: AuditMeta,
   ) {
     this.db

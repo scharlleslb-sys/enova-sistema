@@ -14,6 +14,7 @@ export const PERMISSION_CATALOG = {
       editar: 'Editar',
       alterar_status: 'Alterar status',
       cancelar: 'Cancelar OS',
+      reabrir: 'Reabrir OS entregue ou cancelada',
       aprovar_orcamento: 'Aprovar orçamento',
       registrar_pagamento: 'Registrar pagamento',
       estornar_pagamento: 'Estornar pagamento',

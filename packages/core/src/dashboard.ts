@@ -151,6 +151,14 @@ export class DashboardService {
           message: 'Confira e providencie a reposição.',
           to: '/produtos?baixo=1',
         });
+      const negative = await this.uow.read.products.countNegativeStock();
+      if (negative)
+        alerts.push({
+          level: 'critical',
+          title: `${negative} produto(s) com estoque negativo`,
+          message: 'Saíram mais peças do que havia. Confira o estoque e registre a entrada ou o ajuste.',
+          to: '/estoque?filtro=negativo',
+        });
     }
 
     let cash: DashboardSummaryDTO['cash'] = null;

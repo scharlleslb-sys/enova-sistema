@@ -97,6 +97,13 @@ export const productInputSchema = z.object({
   stockQty: z.number().int('Use números inteiros.').min(0, 'O estoque não pode ser negativo.').max(1_000_000).default(0),
   minStock: z.number().int('Use números inteiros.').min(0).max(1_000_000).default(0),
   supplier: optText(160),
+  /** Fornecedor cadastrado (Etapa 8). O campo de texto acima fica para dados antigos/importados. */
+  supplierId: z
+    .string()
+    .uuid()
+    .nullable()
+    .optional()
+    .transform((v) => v ?? null),
   warrantyDays: optInt(3650),
   active: z.boolean().default(true),
 });
