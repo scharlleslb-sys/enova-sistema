@@ -6,6 +6,7 @@ import {
   CompanyService,
   CustomerService,
   EquipmentService,
+  OrderService,
   DashboardService,
   DocumentService,
   SettingsService,
@@ -75,9 +76,11 @@ export function setup(file = ':memory:') {
   const pdf = new HtmlAsPdf();
   const company = new CompanyService(uow, clock, files);
   const documents = new DocumentService(uow, clock, files, pdf, company);
+  const equipment = new EquipmentService(uow, clock, files, documents);
   return {
     customers: new CustomerService(uow, clock),
-    equipment: new EquipmentService(uow, clock, files, documents),
+    equipment,
+    orders: new OrderService(uow, clock, equipment, documents),
     files,
     pdf,
     company,

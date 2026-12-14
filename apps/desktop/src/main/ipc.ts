@@ -160,6 +160,24 @@ function buildRegistry(): Registry {
     'photos.replace': { access: 'session', handle: (input, { rt, ctx }) => rt.equipment.replacePhoto(ctx, input) },
     'photos.remove': { access: 'session', handle: (input, { rt, ctx }) => rt.equipment.removePhoto(ctx, input.id) },
     'photos.image': { access: 'session', handle: (input, { rt, ctx }) => rt.equipment.photoImage(ctx, input.id) },
+    // ---- Etapa 4: Ordens de Serviço ----
+    'orders.list': { access: 'session', handle: (input, { rt, ctx }) => rt.orders.list(ctx, input) },
+    'orders.get': { access: 'session', handle: (input, { rt, ctx }) => rt.orders.get(ctx, input.id) },
+    'orders.open': { access: 'session', handle: (input, { rt, ctx }) => rt.orders.open(ctx, input) },
+    'orders.updateTexts': { access: 'session', handle: (input, { rt, ctx }) => rt.orders.updateTexts(ctx, input) },
+    'orders.changeStatus': { access: 'session', handle: (input, { rt, ctx }) => rt.orders.changeStatus(ctx, input) },
+    'orders.addPhotos': { access: 'session', handle: (input, { rt, ctx }) => rt.orders.addPhotos(ctx, input) },
+    'orders.counts': { access: 'session', handle: (_i, { rt, ctx }) => rt.orders.counts(ctx) },
+    'orders.openForEquipment': { access: 'session', handle: (input, { rt, ctx }) => rt.orders.openForEquipment(ctx, input.equipmentId) },
+    'orders.print': {
+      access: 'session',
+      handle: async (input, { rt, ctx }) => {
+        const issued = await rt.orders.print(ctx, input.id);
+        const filePath = rt.files.absolute(issued.relativePath);
+        await shell.openPath(filePath);
+        return { filePath };
+      },
+    },
     'photos.report': {
       access: 'session',
       handle: async (input, { rt, ctx }) => {

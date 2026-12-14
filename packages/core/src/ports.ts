@@ -1,4 +1,4 @@
-import type { AssetKind, CompanyInput, CustomerInput, EquipmentInput, EquipmentType, InspectionInput, Permission, PhotoCategory, Role } from '@enova/contracts';
+import type { AssetKind, CompanyInput, CustomerInput, EquipmentInput, EquipmentType, InspectionInput, OsEventKind, OsStatusKey, Permission, PhotoCategory, Role } from '@enova/contracts';
 
 /*
  * Interfaces de acesso a dados. As regras de negócio dependem só delas;
@@ -208,6 +208,7 @@ export interface InspectionRecord extends InspectionInput {
 export interface InspectionRepository {
   insert(r: Omit<InspectionRecord, 'inspectedByName'>, meta: AuditMeta): Promise<void>;
   listByEquipment(equipmentId: string): Promise<InspectionRecord[]>;
+  findByOrder(orderId: string): Promise<InspectionRecord | null>;
 }
 
 export interface PhotoRecord {
@@ -233,10 +234,83 @@ export interface PhotoRecord {
 export interface PhotoRepository {
   findById(id: string): Promise<PhotoRecord | null>;
   listByEquipment(equipmentId: string): Promise<PhotoRecord[]>;
+  listByOrder(orderId: string): Promise<PhotoRecord[]>;
   insert(r: Omit<PhotoRecord, 'createdAt' | 'createdBy' | 'createdByName' | 'version'>, meta: AuditMeta): Promise<PhotoRecord>;
   update(id: string, patch: { category: PhotoCategory; description: string | null }, meta: AuditMeta): Promise<PhotoRecord>;
   softDelete(id: string, meta: AuditMeta): Promise<void>;
   softDeleteByEquipment(equipmentId: string, meta: AuditMeta): Promise<number>;
+}
+
+// ---------- Etapa 4: Ordens de Serviço ----------
+
+export interface OrderRecord {
+  id: string;
+  number: number;
+  customerId: string;
+  equipmentId: string;
+  status: OsStatusKey;
+  enteredAt: Date;
+  statusChangedAt: Date;
+  reportedDefect: string;
+  diagnosis: string | null;
+  notes: string | null;
+  concludedAt: Date | null;
+  deliveredAt: Date | null;
+  deliveredTo: string | null;
+  cancelledAt: Date | null;
+  cancelReason: string | null;
+  createdBy: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+  version: number;
+}
+
+export interface OrderRow extends OrderRecord {
+  customerName: string;
+  customerPhone: string | null;
+  equipmentType: EquipmentType;
+  equipmentBrand: string | null;
+  equipmentModel: string | null;
+  openedByName: string | null;
+}
+
+export type OrderPatch = Partial<
+  Pick<OrderRecord, 'status' | 'statusChangedAt' | 'reportedDefect' | 'diagnosis' | 'notes' | 'concludedAt' | 'deliveredAt' | 'deliveredTo' | 'cancelledAt' | 'cancelReason'>
+>;
+
+export interface OrderEventRecord {
+  id: string;
+  orderId: string;
+  at: Date;
+  userId: string | null;
+  userName: string | null;
+  kind: OsEventKind;
+  fromStatus: OsStatusKey | null;
+  toStatus: OsStatusKey | null;
+  summary: string;
+  before: string | null;
+  after: string | null;
+  deviceId: string;
+}
+
+export interface OrderRepository {
+  /** Próximo número de OS. Só pode ser chamado dentro de uma transação. */
+  nextNumber(): Promise<number>;
+  insert(r: Omit<OrderRecord, 'createdAt' | 'updatedAt' | 'version' | 'createdBy'>, meta: AuditMeta): Promise<OrderRecord>;
+  findById(id: string): Promise<OrderRow | null>;
+  search(q: { query?: string; statuses?: OsStatusKey[]; customerId?: string; equipmentId?: string; staleBefore?: Date; limit: number; offset: number }): Promise<{ items: OrderRow[]; total: number }>;
+  update(id: string, expectedVersion: number, patch: OrderPatch, meta: AuditMeta): Promise<OrderRecord | null>;
+  countByStatus(): Promise<Partial<Record<OsStatusKey, number>>>;
+  insertEvent(e: OrderEventRecord): Promise<void>;
+  listEvents(orderId: string): Promise<OrderEventRecord[]>;
+  /** Indicadores do painel (intervalos em UTC). */
+  stats(q: { dayStart: Date; monthStart: Date; staleBefore: Date }): Promise<{
+    enteredToday: number;
+    concludedMonth: number;
+    deliveredMonth: number;
+    avgConclusionHours: number | null;
+    staleOpen: number;
+  }>;
 }
 
 /** Conjunto de repositórios disponível dentro de uma transação. */
@@ -251,6 +325,7 @@ export interface Repositories {
   equipment: EquipmentRepository;
   inspections: InspectionRepository;
   photos: PhotoRepository;
+  orders: OrderRepository;
 }
 
 // ---------- Serviços externos (implementados fora do core) ----------

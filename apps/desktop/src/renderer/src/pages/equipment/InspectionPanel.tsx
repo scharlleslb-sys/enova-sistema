@@ -10,10 +10,10 @@ import { notify } from '../../lib/notify';
 const CONDITION_COLORS: Record<GeneralCondition, string> = { excelente: 'teal', bom: 'enova', regular: 'yellow', ruim: 'orange', danificado: 'red' };
 const conditionName = (c: GeneralCondition) => GENERAL_CONDITIONS[c].split(':')[0];
 
-type Marks = Record<string, { on: boolean; note: string }>;
+export type Marks = Record<string, { on: boolean; note: string }>;
 
 /** Lista de itens marcáveis, cada um com observação própria quando marcado. */
-function ObservedChecklist({ title, options, marks, onChange }: { title: string; options: Record<string, string>; marks: Marks; onChange(m: Marks): void }) {
+export function ObservedChecklist({ title, options, marks, onChange }: { title: string; options: Record<string, string>; marks: Marks; onChange(m: Marks): void }) {
   return (
     <div>
       <Text fw={600} size="sm" mb={6}>
@@ -44,7 +44,7 @@ function ObservedChecklist({ title, options, marks, onChange }: { title: string;
   );
 }
 
-const toList = (marks: Marks) =>
+export const toList = (marks: Marks) =>
   Object.entries(marks)
     .filter(([, m]) => m.on)
     .map(([key, m]) => ({ key, note: m.note.trim() || null }));

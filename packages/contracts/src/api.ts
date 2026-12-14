@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { customerSchemas, type CustomerOutputs } from './customers';
+import { orderSchemas, type OrderOutputs } from './orders';
 import { ALL_PERMISSIONS, type Permission, type Role } from './permissions';
+import type { OsStatusKey } from './os-status';
 import { isHexColor, isValidCnpj, isValidCpf, onlyDigits, UFS } from './validators';
 
 /*
@@ -185,6 +187,7 @@ export const schemas = {
   'backup.inspect': z.object({ filePath: z.string().min(1) }),
   'backup.restore': z.object({ filePath: z.string().min(1), confirm: z.literal(true) }),
   ...customerSchemas,
+  ...orderSchemas,
 } as const;
 
 export type OperationName = keyof typeof schemas;
@@ -321,9 +324,18 @@ export interface DashboardSummaryDTO {
   alerts: DashboardAlertDTO[];
   /** Módulos de dados ainda não implementados; os cartões aparecem quando forem entregues. */
   sections: { key: string; available: boolean }[];
+  /** Ordens de serviço (null sem permissão de ver OS). */
+  os: {
+    byStatus: Record<OsStatusKey, number>;
+    enteredToday: number;
+    concludedMonth: number;
+    deliveredMonth: number;
+    /** Média, em horas, entre entrada e conclusão das OS concluídas no mês. */
+    avgConclusionHours: number | null;
+  } | null;
 }
 
-export interface OperationOutputs extends CustomerOutputs {
+export interface OperationOutputs extends CustomerOutputs, OrderOutputs {
   'company.get': CompanyDTO;
   'company.update': CompanyDTO;
   'company.setAsset': CompanyDTO;

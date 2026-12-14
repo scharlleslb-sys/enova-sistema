@@ -282,12 +282,20 @@ class SqliteInspectionRepository implements InspectionRepository {
     writeChange(this.db, 'visual_inspections', r.id, 'insert', 1, { ...r, inspectedAt: r.inspectedAt.toISOString() }, meta);
   }
 
+  async findByOrder(orderId: string): Promise<InspectionRecord | null> {
+    return (await this.list(eq(visualInspections.serviceOrderId, orderId)))[0] ?? null;
+  }
+
   async listByEquipment(equipmentId: string): Promise<InspectionRecord[]> {
+    return this.list(eq(visualInspections.equipmentId, equipmentId));
+  }
+
+  private async list(cond: SQL): Promise<InspectionRecord[]> {
     return this.db
       .select({ i: visualInspections, userName: users.name })
       .from(visualInspections)
       .leftJoin(users, eq(users.id, visualInspections.createdBy))
-      .where(and(eq(visualInspections.equipmentId, equipmentId), isNull(visualInspections.deletedAt)))
+      .where(and(cond, isNull(visualInspections.deletedAt)))
       .orderBy(desc(visualInspections.createdAt))
       .all()
       .map(({ i, userName }) => ({
@@ -346,6 +354,14 @@ class SqlitePhotoRepository implements PhotoRepository {
   async listByEquipment(equipmentId: string) {
     return this.select()
       .where(and(eq(photos.equipmentId, equipmentId), isNull(photos.deletedAt)))
+      .orderBy(asc(photos.createdAt), asc(photos.id))
+      .all()
+      .map((r) => this.map(r.p, r.userName));
+  }
+
+  async listByOrder(orderId: string) {
+    return this.select()
+      .where(and(eq(photos.serviceOrderId, orderId), isNull(photos.deletedAt)))
       .orderBy(asc(photos.createdAt), asc(photos.id))
       .all()
       .map((r) => this.map(r.p, r.userName));

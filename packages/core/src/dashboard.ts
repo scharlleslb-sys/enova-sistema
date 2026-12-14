@@ -1,4 +1,4 @@
-import type { DashboardAlertDTO, DashboardSummaryDTO } from '@enova/contracts';
+import { OS_STATUS_KEYS, type DashboardAlertDTO, type DashboardSummaryDTO } from '@enova/contracts';
 import type { ActorContext } from './context';
 import type { Clock } from './ids';
 import type { UnitOfWork } from './ports';
@@ -14,11 +14,26 @@ export interface DashboardSources {
  * Os grupos de OS, financeiro, garantias e estoque são ligados quando os módulos existirem.
  */
 export const DASHBOARD_SECTIONS = [
-  { key: 'os_status', available: false },
+  { key: 'os_status', available: true },
   { key: 'financeiro', available: false },
-  { key: 'operacional', available: false },
+  { key: 'operacional', available: true },
   { key: 'alertas', available: true },
 ] as const;
+
+/** Dias sem mudança de status para considerar a OS parada. */
+export const STALE_DAYS = 7;
+
+/**
+ * Início do dia e do mês no horário de Brasília (UTC−3; o Brasil não usa horário de verão desde 2019).
+ * Devolve os instantes em UTC.
+ */
+export function localBounds(now: Date) {
+  const OFFSET = 3 * 3_600_000;
+  const local = new Date(now.getTime() - OFFSET);
+  const dayStart = new Date(Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate()) + OFFSET);
+  const monthStart = new Date(Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), 1) + OFFSET);
+  return { dayStart, monthStart };
+}
 
 export class DashboardService {
   constructor(
@@ -69,6 +84,37 @@ export class DashboardService {
       }
     }
 
-    return { generatedAt: now.toISOString(), alerts, sections: DASHBOARD_SECTIONS.map((s) => ({ ...s })) };
+    let os: DashboardSummaryDTO['os'] = null;
+    if (can(ctx, 'os.visualizar')) {
+      const counts = await this.uow.read.orders.countByStatus();
+      const byStatus = Object.fromEntries(OS_STATUS_KEYS.map((k) => [k, counts[k] ?? 0])) as Record<(typeof OS_STATUS_KEYS)[number], number>;
+      const { dayStart, monthStart } = localBounds(now);
+      const st = await this.uow.read.orders.stats({ dayStart, monthStart, staleBefore: new Date(now.getTime() - STALE_DAYS * 86_400_000) });
+      os = { byStatus, enteredToday: st.enteredToday, concludedMonth: st.concludedMonth, deliveredMonth: st.deliveredMonth, avgConclusionHours: st.avgConclusionHours };
+      if (st.staleOpen)
+        alerts.push({
+          level: 'warning',
+          title: `${st.staleOpen} OS parada(s) há ${STALE_DAYS} dias ou mais`,
+          message: 'Sem mudança de status há vários dias. Confira o andamento.',
+          to: '/os?parada=1',
+        });
+      if (byStatus.aguardando_aprovacao)
+        alerts.push({
+          level: 'info',
+          title: `${byStatus.aguardando_aprovacao} orçamento(s) aguardando aprovação`,
+          message: 'Entre em contato com os clientes para aprovar ou recusar.',
+          to: '/os?status=aguardando_aprovacao',
+        });
+      const ready = byStatus.pronta_para_retirada + byStatus.cliente_avisado;
+      if (ready)
+        alerts.push({
+          level: 'info',
+          title: `${ready} equipamento(s) pronto(s) aguardando retirada`,
+          message: 'Clientes avisados ou equipamentos prontos para retirar.',
+          to: '/os?status=cliente_avisado,pronta_para_retirada',
+        });
+    }
+
+    return { generatedAt: now.toISOString(), alerts, sections: DASHBOARD_SECTIONS.map((s) => ({ ...s })), os };
   }
 }

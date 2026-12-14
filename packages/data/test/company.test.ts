@@ -170,7 +170,7 @@ describe('dashboard', () => {
     const { ctx } = await withAdmin(env);
     const s = await env.dashboard.summary(ctx);
     expect(s.alerts.map((a) => a.title)).toEqual(['Dados da Empresa não cadastrados', 'Nenhum backup feito']);
-    expect(s.sections.find((x) => x.key === 'os_status')!.available).toBe(false);
+    expect(s.sections.find((x) => x.key === 'financeiro')!.available).toBe(false); // financeiro chega na Etapa 6
     await env.company.update(ctx, base());
     expect((await env.dashboard.summary(ctx)).alerts.map((a) => a.title)).toContain('Logo não cadastrada');
   });

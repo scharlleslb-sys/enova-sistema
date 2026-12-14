@@ -83,6 +83,8 @@ function pickEquipment(r: EquipmentRecord): EquipmentInput {
   return rest;
 }
 
+export { toInspectionDTO };
+
 export function toCustomerDTO(r: CustomerRecord, equipmentCount: number): CustomerDTO {
   return { ...pickCustomer(r), id: r.id, createdAt: r.createdAt.toISOString(), updatedAt: r.updatedAt.toISOString(), version: r.version, equipmentCount };
 }
@@ -239,7 +241,7 @@ export class EquipmentService {
     private readonly documents: DocumentService,
   ) {}
 
-  private async photoDTO(p: PhotoRecord): Promise<PhotoDTO> {
+  async photoDTO(p: PhotoRecord): Promise<PhotoDTO> {
     return {
       id: p.id,
       equipmentId: p.equipmentId,
@@ -334,6 +336,8 @@ export class EquipmentService {
     const at = this.clock.now();
     return this.uow.run(async (repos) => {
       const e = await this.mustGet(repos, id);
+      const orders = await repos.orders.search({ equipmentId: id, limit: 1, offset: 0 });
+      if (orders.total > 0) throw errors.invalidState(`Este equipamento tem ${orders.total} ordem(ns) de serviço e não pode ser excluído.`);
       const photos = await repos.photos.softDeleteByEquipment(id, meta(ctx, at));
       await repos.equipment.softDelete(id, meta(ctx, at));
       await recordAudit(repos, ctx, at, {
@@ -377,6 +381,14 @@ export class EquipmentService {
 
   async addPhotos(ctx: ActorContext, input: ParsedInput<'photos.add'>): Promise<PhotoDTO[]> {
     requirePermission(ctx, 'equipamentos.editar');
+    return this.storePhotos(ctx, input, null);
+  }
+
+  /**
+   * Copia e registra fotos. A permissão é conferida por quem chama
+   * (cadastro do equipamento ou OS). `serviceOrderId` liga as fotos a uma OS.
+   */
+  async storePhotos(ctx: ActorContext, input: ParsedInput<'photos.add'>, serviceOrder: { id: string; number: number } | null): Promise<PhotoDTO[]> {
     const e = await this.mustGet(this.uow.read, input.equipmentId);
     // Copia os arquivos primeiro (fora da transação); depois registra tudo de uma vez.
     const stored: { id: string; file: Awaited<ReturnType<FileStorage['importPhoto']>> }[] = [];
@@ -390,7 +402,7 @@ export class EquipmentService {
       for (const s of stored) {
         out.push(
           await repos.photos.insert(
-            { id: s.id, equipmentId: e.id, serviceOrderId: null, category: input.category, description: input.description, replacesId: null, ...s.file },
+            { id: s.id, equipmentId: e.id, serviceOrderId: serviceOrder?.id ?? null, category: input.category, description: input.description, replacesId: null, ...s.file },
             meta(ctx, at),
           ),
         );
@@ -399,7 +411,7 @@ export class EquipmentService {
         action: 'foto.adicionar',
         entity: 'equipment',
         entityId: e.id,
-        summary: `Adicionou ${stored.length} foto(s) (${PHOTO_CATEGORIES[input.category]}) em ${equipmentLabel(e)}.`,
+        summary: `Adicionou ${stored.length} foto(s) (${PHOTO_CATEGORIES[input.category]}) em ${equipmentLabel(e)}${serviceOrder ? ` na OS nº ${serviceOrder.number}` : ''}.`,
       });
       return out;
     });

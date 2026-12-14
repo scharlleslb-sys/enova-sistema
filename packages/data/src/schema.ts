@@ -309,3 +309,82 @@ export const photos = sqliteTable(
   },
   (t) => [index('photos_equipment_idx').on(t.equipmentId), index('photos_order_idx').on(t.serviceOrderId)],
 );
+
+// ---------------- Etapa 4: Ordens de Serviço ----------------
+
+/**
+ * Sequências numéricas (ex.: número da OS). Incrementadas dentro da mesma transação que grava o registro,
+ * então nunca há número repetido nem pulado por erro. Com vários dispositivos, o servidor passará a emitir o número.
+ */
+export const sequences = sqliteTable('sequences', {
+  name: text('name').primaryKey(),
+  lastValue: integer('last_value').notNull(),
+});
+
+export const serviceOrders = sqliteTable(
+  'service_orders',
+  {
+    ...common(),
+    number: integer('number').notNull(),
+    customerId: text('customer_id')
+      .notNull()
+      .references(() => customers.id),
+    equipmentId: text('equipment_id')
+      .notNull()
+      .references(() => equipment.id),
+    status: text('status', {
+      enum: [
+        'aguardando_avaliacao',
+        'em_avaliacao',
+        'aguardando_aprovacao',
+        'servico_em_andamento',
+        'aguardando_peca',
+        'em_testes',
+        'servico_concluido',
+        'cliente_avisado',
+        'pronta_para_retirada',
+        'entregue',
+        'cancelada',
+      ],
+    }).notNull(),
+    enteredAt: text('entered_at').notNull(),
+    statusChangedAt: text('status_changed_at').notNull(),
+    reportedDefect: text('reported_defect').notNull(),
+    diagnosis: text('diagnosis'),
+    notes: text('notes'),
+    concludedAt: text('concluded_at'),
+    deliveredAt: text('delivered_at'),
+    deliveredTo: text('delivered_to'),
+    cancelledAt: text('cancelled_at'),
+    cancelReason: text('cancel_reason'),
+  },
+  (t) => [
+    uniqueIndex('service_orders_number_uq').on(t.number),
+    index('service_orders_status_idx').on(t.status),
+    index('service_orders_customer_idx').on(t.customerId),
+    index('service_orders_equipment_idx').on(t.equipmentId),
+    index('service_orders_entered_idx').on(t.enteredAt),
+  ],
+);
+
+/** Histórico da OS. Somente inserção: nunca é alterado nem apagado. */
+export const serviceOrderEvents = sqliteTable(
+  'service_order_events',
+  {
+    id: text('id').primaryKey(),
+    orderId: text('order_id')
+      .notNull()
+      .references(() => serviceOrders.id),
+    at: text('at').notNull(),
+    userId: text('user_id'),
+    userName: text('user_name'),
+    kind: text('kind').notNull(),
+    fromStatus: text('from_status'),
+    toStatus: text('to_status'),
+    summary: text('summary').notNull(),
+    beforeText: text('before_text'),
+    afterText: text('after_text'),
+    deviceId: text('device_id').notNull(),
+  },
+  (t) => [index('os_events_order_idx').on(t.orderId, t.at)],
+);

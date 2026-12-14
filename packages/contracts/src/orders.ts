@@ -1,0 +1,197 @@
+import { z } from 'zod';
+import { checkInspection, inspectionFieldsSchema, type CustomerDTO, type EquipmentDTO, type InspectionDTO, type PhotoDTO } from './customers';
+import { OS_STATUSES, type OsStatusKey } from './os-status';
+
+/*
+ * Contratos da Etapa 4: Ordens de Serviço.
+ */
+
+const optText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .nullable()
+    .optional()
+    .transform((v) => (v ? v : null));
+const id = z.string().uuid();
+
+export const OS_STATUS_KEYS = OS_STATUSES.map((s) => s.key) as [OsStatusKey, ...OsStatusKey[]];
+export const osStatusSchema = z.enum(OS_STATUS_KEYS);
+
+export const OS_STATUS_BY_KEY = Object.fromEntries(OS_STATUSES.map((s) => [s.key, s])) as Record<OsStatusKey, (typeof OS_STATUSES)[number]>;
+
+/** Status em que a OS ainda está "aberta" (equipamento na loja). */
+export const OPEN_STATUSES: OsStatusKey[] = [
+  'aguardando_avaliacao',
+  'em_avaliacao',
+  'aguardando_aprovacao',
+  'servico_em_andamento',
+  'aguardando_peca',
+  'em_testes',
+  'servico_concluido',
+  'cliente_avisado',
+  'pronta_para_retirada',
+];
+
+/**
+ * Fluxo de atendimento. Cada status lista para onde pode ir.
+ * Segue o fluxo oficial, com voltas permitidas onde o dia a dia exige
+ * (ex.: peça chegou → volta para "Serviço em andamento"; teste falhou → volta para o serviço).
+ * Cancelada e Entregue são finais.
+ */
+export const OS_TRANSITIONS: Record<OsStatusKey, OsStatusKey[]> = {
+  aguardando_avaliacao: ['em_avaliacao', 'cancelada'],
+  em_avaliacao: ['aguardando_aprovacao', 'servico_em_andamento', 'aguardando_peca', 'cancelada'],
+  aguardando_aprovacao: ['servico_em_andamento', 'em_avaliacao', 'cancelada'],
+  servico_em_andamento: ['aguardando_peca', 'em_testes', 'servico_concluido', 'cancelada'],
+  aguardando_peca: ['servico_em_andamento', 'cancelada'],
+  em_testes: ['servico_concluido', 'servico_em_andamento', 'cancelada'],
+  servico_concluido: ['cliente_avisado', 'pronta_para_retirada', 'em_testes'],
+  cliente_avisado: ['pronta_para_retirada', 'entregue'],
+  pronta_para_retirada: ['entregue', 'cliente_avisado'],
+  entregue: [],
+  cancelada: [],
+};
+
+export const osOpenSchema = z.object({
+  customerId: id,
+  equipmentId: id,
+  /** Exatamente o que o cliente informou. Não é diagnóstico. */
+  reportedDefect: z.string().trim().min(3, 'Descreva o defeito relatado pelo cliente.').max(4000),
+  /** Avaliação visual e acessórios feitos na entrada (equipmentId vem da OS). */
+  inspection: inspectionFieldsSchema.superRefine(checkInspection),
+  notes: optText(4000),
+  /** Confirma abertura mesmo havendo outra OS em aberto para o equipamento. */
+  confirmOpenOrder: z.boolean().default(false),
+});
+export type OsOpenInput = z.output<typeof osOpenSchema>;
+
+export const OS_EVENT_KINDS = {
+  abertura: 'Abertura',
+  status: 'Mudança de status',
+  defeito: 'Defeito relatado alterado',
+  diagnostico: 'Diagnóstico',
+  observacao: 'Observação',
+  avaliacao: 'Avaliação visual',
+  fotos: 'Fotografias',
+  entrega: 'Entrega do equipamento',
+  cancelamento: 'Cancelamento',
+  documento: 'Documento emitido',
+} as const;
+export type OsEventKind = keyof typeof OS_EVENT_KINDS;
+
+export interface OsEventDTO {
+  id: string;
+  at: string;
+  kind: OsEventKind;
+  userName: string | null;
+  fromStatus: OsStatusKey | null;
+  toStatus: OsStatusKey | null;
+  summary: string;
+  /** Texto anterior e novo (ex.: diagnóstico alterado). */
+  before: string | null;
+  after: string | null;
+}
+
+export interface OsListItemDTO {
+  id: string;
+  number: number;
+  status: OsStatusKey;
+  enteredAt: string;
+  updatedAt: string;
+  customerId: string;
+  customerName: string;
+  customerPhone: string | null;
+  equipmentId: string;
+  equipmentLabel: string;
+  reportedDefect: string;
+  /** Dias desde a última mudança (para destacar OS paradas). */
+  daysSinceChange: number;
+}
+
+export interface OsDTO extends OsListItemDTO {
+  version: number;
+  diagnosis: string | null;
+  notes: string | null;
+  concludedAt: string | null;
+  deliveredAt: string | null;
+  deliveredTo: string | null;
+  cancelledAt: string | null;
+  cancelReason: string | null;
+  openedByName: string | null;
+  statusChangedAt: string;
+}
+
+export interface OsDetailDTO {
+  order: OsDTO;
+  customer: CustomerDTO;
+  equipment: EquipmentDTO;
+  inspection: InspectionDTO | null;
+  photos: PhotoDTO[];
+  events: OsEventDTO[];
+  /** Próximos status permitidos para esta OS. */
+  nextStatuses: OsStatusKey[];
+}
+
+export interface OsCountsDTO {
+  byStatus: Record<OsStatusKey, number>;
+}
+
+export const orderSchemas = {
+  'orders.list': z
+    .object({
+      query: z.string().trim().max(120).optional(),
+      statuses: z.array(osStatusSchema).max(OS_STATUS_KEYS.length).optional(),
+      customerId: id.optional(),
+      equipmentId: id.optional(),
+      /** Só OS abertas sem mudança de status há 7 dias ou mais. */
+      staleOnly: z.boolean().optional(),
+      limit: z.number().int().min(1).max(200).default(50),
+      offset: z.number().int().min(0).default(0),
+    })
+    .optional(),
+  'orders.get': z.object({ id }),
+  'orders.open': osOpenSchema,
+  'orders.updateTexts': z.object({
+    id,
+    version: z.number().int(),
+    reportedDefect: z.string().trim().min(3, 'Descreva o defeito relatado pelo cliente.').max(4000),
+    diagnosis: optText(8000),
+    notes: optText(4000),
+  }),
+  'orders.changeStatus': z
+    .object({
+      id,
+      version: z.number().int(),
+      to: osStatusSchema,
+      note: optText(1000),
+      /** Quem retirou o equipamento (na entrega). */
+      deliveredTo: optText(160),
+    })
+    .superRefine((v, ctx) => {
+      if (v.to === 'cancelada' && (!v.note || v.note.length < 5))
+        ctx.addIssue({ code: 'custom', path: ['note'], message: 'Informe a justificativa do cancelamento.' });
+    }),
+  'orders.addPhotos': z.object({
+    id,
+    filePaths: z.array(z.string().min(1)).min(1, 'Escolha ao menos uma foto.').max(30, 'Envie no máximo 30 fotos por vez.'),
+    category: z.enum(['completo', 'tampa_carcaca', 'tela', 'teclado', 'base', 'conectores', 'avarias', 'outros']),
+    description: optText(500),
+  }),
+  'orders.print': z.object({ id }),
+  'orders.counts': z.object({}).optional(),
+  'orders.openForEquipment': z.object({ equipmentId: id }),
+} as const;
+
+export interface OrderOutputs {
+  'orders.list': { items: OsListItemDTO[]; total: number };
+  'orders.get': OsDetailDTO;
+  'orders.open': OsDTO;
+  'orders.updateTexts': OsDTO;
+  'orders.changeStatus': OsDTO;
+  'orders.addPhotos': PhotoDTO[];
+  'orders.print': { filePath: string };
+  'orders.counts': OsCountsDTO;
+  'orders.openForEquipment': OsListItemDTO[];
+}

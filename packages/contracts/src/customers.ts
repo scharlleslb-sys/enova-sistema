@@ -200,23 +200,25 @@ const observed = <K extends string>(keys: readonly [K, ...K[]]) =>
     .default([])
     .refine((list) => new Set(list.map((i) => i.key)).size === list.length, 'Item repetido.');
 
-export const inspectionInputSchema = z
-  .object({
-    equipmentId: id,
-    generalCondition: z.enum(Object.keys(GENERAL_CONDITIONS) as [GeneralCondition, ...GeneralCondition[]], {
-      error: 'Escolha o estado geral.',
-    }),
-    /** Somente o que foi efetivamente observado. Itens não marcados não são registrados. */
-    items: observed(Object.keys(INSPECTION_ITEMS) as [InspectionItem, ...InspectionItem[]]),
-    accessories: observed(Object.keys(ACCESSORIES) as [Accessory, ...Accessory[]]),
-    notes: optText(4000),
-  })
-  .superRefine((v, ctx) => {
-    const other = v.items.find((i) => i.key === 'outros');
-    if (other && !other.note) ctx.addIssue({ code: 'custom', path: ['items'], message: 'Descreva o que foi observado em "Outros".' });
-    const otherAcc = v.accessories.find((i) => i.key === 'outros');
-    if (otherAcc && !otherAcc.note) ctx.addIssue({ code: 'custom', path: ['accessories'], message: 'Descreva o acessório em "Outros".' });
-  });
+/** Campos da avaliação (sem o equipamento), reaproveitados na abertura da OS. */
+export const inspectionFieldsSchema = z.object({
+  generalCondition: z.enum(Object.keys(GENERAL_CONDITIONS) as [GeneralCondition, ...GeneralCondition[]], {
+    error: 'Escolha o estado geral.',
+  }),
+  /** Somente o que foi efetivamente observado. Itens não marcados não são registrados. */
+  items: observed(Object.keys(INSPECTION_ITEMS) as [InspectionItem, ...InspectionItem[]]),
+  accessories: observed(Object.keys(ACCESSORIES) as [Accessory, ...Accessory[]]),
+  notes: optText(4000),
+});
+
+export function checkInspection(v: z.output<typeof inspectionFieldsSchema>, ctx: z.RefinementCtx) {
+  const other = v.items.find((i) => i.key === 'outros');
+  if (other && !other.note) ctx.addIssue({ code: 'custom', path: ['items'], message: 'Descreva o que foi observado em "Outros".' });
+  const otherAcc = v.accessories.find((i) => i.key === 'outros');
+  if (otherAcc && !otherAcc.note) ctx.addIssue({ code: 'custom', path: ['accessories'], message: 'Descreva o acessório em "Outros".' });
+}
+
+export const inspectionInputSchema = inspectionFieldsSchema.extend({ equipmentId: id }).superRefine(checkInspection);
 export type InspectionInput = z.output<typeof inspectionInputSchema>;
 
 export interface InspectionDTO extends InspectionInput {

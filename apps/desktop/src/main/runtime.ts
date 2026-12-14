@@ -1,7 +1,7 @@
 import { app } from 'electron';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { AuditService, AuthService, CompanyService, CustomerService, DashboardService, EquipmentService, DocumentService, SettingsService, UserService, newId, systemClock } from '@enova/core';
+import { AuditService, AuthService, CompanyService, CustomerService, DashboardService, EquipmentService, OrderService, DocumentService, SettingsService, UserService, newId, systemClock } from '@enova/core';
 import {
   appliedMigrationCount,
   ensureDeviceId,
@@ -35,6 +35,7 @@ export interface Runtime {
   dashboard: DashboardService;
   customers: CustomerService;
   equipment: EquipmentService;
+  orders: OrderService;
   files: DataFolderStorage;
   cep: ViaCepLookup;
   close(): void;
@@ -89,13 +90,15 @@ export async function startRuntime(dataDir: string): Promise<Runtime> {
   const files = new DataFolderStorage(dataDir);
   const company = new CompanyService(uow, clock, files);
   const documents = new DocumentService(uow, clock, files, new ElectronPdfRenderer(), company);
+  const equipment = new EquipmentService(uow, clock, files, documents);
   return {
     files,
     cep: new ViaCepLookup(),
     company,
     documents,
     customers: new CustomerService(uow, clock),
-    equipment: new EquipmentService(uow, clock, files, documents),
+    equipment,
+    orders: new OrderService(uow, clock, equipment, documents),
     dashboard: new DashboardService(uow, clock, { lastVerifiedBackupAt: async () => lastVerifiedBackupAt(opened.db) }),
     dataDir,
     opened,

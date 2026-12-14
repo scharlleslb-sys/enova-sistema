@@ -18,7 +18,18 @@ interface Picked {
 const CATEGORY_OPTIONS = Object.entries(PHOTO_CATEGORIES).map(([value, label]) => ({ value, label }));
 
 /** Fotografias do equipamento: adicionar, ampliar, descrever, trocar categoria, substituir, excluir e relatório. */
-export function PhotosPanel({ equipmentId, photos, editable }: { equipmentId: string; photos: PhotoDTO[]; editable: boolean }) {
+export function PhotosPanel({
+  equipmentId,
+  orderId,
+  photos,
+  editable,
+}: {
+  equipmentId: string;
+  /** Quando informado, as fotos novas ficam ligadas à OS. */
+  orderId?: string;
+  photos: PhotoDTO[];
+  editable: boolean;
+}) {
   const qc = useQueryClient();
   const [picked, setPicked] = useState<Picked[] | null>(null);
   const [category, setCategory] = useState<PhotoCategory>('completo');
@@ -27,6 +38,7 @@ export function PhotosPanel({ equipmentId, photos, editable }: { equipmentId: st
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: ['equipment'] });
     void qc.invalidateQueries({ queryKey: ['customer'] });
+    void qc.invalidateQueries({ queryKey: ['order'] });
   };
 
   const choose = async () => {
@@ -42,7 +54,10 @@ export function PhotosPanel({ equipmentId, photos, editable }: { equipmentId: st
   };
 
   const add = useMutation({
-    mutationFn: () => call('photos.add', { equipmentId, filePaths: picked!.map((p) => p.path), category, description: description || null }),
+    mutationFn: () =>
+      orderId
+        ? call('orders.addPhotos', { id: orderId, filePaths: picked!.map((p) => p.path), category, description: description || null })
+        : call('photos.add', { equipmentId, filePaths: picked!.map((p) => p.path), category, description: description || null }),
     onSuccess: (r) => {
       setPicked(null);
       refresh();
@@ -66,9 +81,11 @@ export function PhotosPanel({ equipmentId, photos, editable }: { equipmentId: st
       <Group justify="space-between" mb="md">
         <Text fw={600}>Fotografias ({photos.length})</Text>
         <Group gap="xs">
-          <Button size="xs" variant="default" leftSection={<IconFileTypePdf size={14} />} onClick={() => report.mutate()} loading={report.isPending} disabled={!photos.length}>
-            Relatório fotográfico
-          </Button>
+          {!orderId && (
+            <Button size="xs" variant="default" leftSection={<IconFileTypePdf size={14} />} onClick={() => report.mutate()} loading={report.isPending} disabled={!photos.length}>
+              Relatório fotográfico
+            </Button>
+          )}
           {editable && (
             <Button size="xs" leftSection={<IconPhotoPlus size={14} />} onClick={choose}>
               Adicionar fotos

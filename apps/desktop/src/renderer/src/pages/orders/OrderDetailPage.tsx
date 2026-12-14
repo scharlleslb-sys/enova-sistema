@@ -1,0 +1,396 @@
+import { useEffect, useState } from 'react';
+import { Alert, Anchor, Button, Card, Group, List, Loader, Modal, SimpleGrid, Spoiler, Stack, Tabs, Text, Textarea, TextInput, Timeline, Title } from '@mantine/core';
+import { useForm } from '@mantine/form';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { IconArrowLeft, IconClipboardCheck, IconFileTypePdf, IconHistory, IconPhoto, IconTool } from '@tabler/icons-react';
+import { useNavigate, useParams } from 'react-router-dom';
+import {
+  ACCESSORIES,
+  CUSTOMER_KINDS,
+  EQUIPMENT_CONFIG_FIELDS,
+  EQUIPMENT_CONFIG_LABELS,
+  EQUIPMENT_TYPES,
+  GENERAL_CONDITIONS,
+  INSPECTION_ITEMS,
+  OS_STATUS_BY_KEY,
+  formatDocument,
+  formatPhone,
+  type OsDetailDTO,
+  type OsStatusKey,
+} from '@enova/contracts';
+import { call } from '../../lib/api';
+import { formatDateTime } from '../../lib/format';
+import { notify } from '../../lib/notify';
+import { useSession } from '../../lib/session';
+import { OsStatusBadge } from '../../components/OsStatusBadge';
+import { PhotosPanel } from '../equipment/PhotosPanel';
+
+function Field({ label, value }: { label: string; value: string | null | undefined }) {
+  return (
+    <div>
+      <Text size="xs" c="dimmed">
+        {label}
+      </Text>
+      <Text size="sm">{value || '—'}</Text>
+    </div>
+  );
+}
+
+export function OrderDetailPage() {
+  const { id = '' } = useParams();
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  const session = useSession();
+  const detail = useQuery({ queryKey: ['order', id], queryFn: () => call('orders.get', { id }) });
+  const [target, setTarget] = useState<OsStatusKey | null>(null);
+
+  const refresh = () => {
+    void qc.invalidateQueries({ queryKey: ['order', id] });
+    void qc.invalidateQueries({ queryKey: ['orders'] });
+    void qc.invalidateQueries({ queryKey: ['dashboard'] });
+  };
+
+  const print = useMutation({
+    mutationFn: () => call('orders.print', { id }),
+    onSuccess: () => {
+      refresh();
+      notify.ok('PDF da OS gerado e guardado na pasta OrdensServico.');
+    },
+    onError: notify.error,
+  });
+
+  if (detail.isLoading) return <Loader />;
+  if (detail.isError || !detail.data) return <Alert color="red">Ordem de serviço não encontrada.</Alert>;
+  const d = detail.data;
+  const o = d.order;
+  const final = o.status === 'entregue' || o.status === 'cancelada';
+
+  return (
+    <>
+      <Anchor size="sm" onClick={() => navigate('/os')} mb="xs" display="inline-flex" style={{ alignItems: 'center', gap: 4 }}>
+        <IconArrowLeft size={14} /> Ordens de Serviço
+      </Anchor>
+      <Group justify="space-between" align="flex-start" mb="lg">
+        <Stack gap={4}>
+          <Group gap="sm">
+            <Title order={2}>OS nº {o.number}</Title>
+            <OsStatusBadge status={o.status} size="lg" />
+          </Group>
+          <Text size="sm" c="dimmed">
+            Entrada em {formatDateTime(o.enteredAt)}
+            {o.openedByName ? ` por ${o.openedByName}` : ''}
+            {o.concludedAt ? ` · concluída em ${formatDateTime(o.concludedAt)}` : ''}
+            {o.deliveredAt ? ` · entregue em ${formatDateTime(o.deliveredAt)} a ${o.deliveredTo}` : ''}
+          </Text>
+        </Stack>
+        <Button variant="default" leftSection={<IconFileTypePdf size={16} />} onClick={() => print.mutate()} loading={print.isPending}>
+          Imprimir OS
+        </Button>
+      </Group>
+
+      {o.status === 'cancelada' && (
+        <Alert color="red" mb="md" title={`Cancelada em ${formatDateTime(o.cancelledAt)}`}>
+          {o.cancelReason}
+        </Alert>
+      )}
+
+      {d.nextStatuses.length > 0 && (
+        <Card mb="lg" padding="md">
+          <Group gap="xs">
+            <Text size="sm" fw={600} mr="xs">
+              Mudar status para:
+            </Text>
+            {d.nextStatuses.map((s) => (
+              <Button
+                key={s}
+                size="xs"
+                color={OS_STATUS_BY_KEY[s].color}
+                variant={s === 'cancelada' ? 'outline' : 'filled'}
+                onClick={() => setTarget(s)}
+              >
+                {OS_STATUS_BY_KEY[s].label}
+              </Button>
+            ))}
+          </Group>
+        </Card>
+      )}
+
+      <SimpleGrid cols={{ base: 1, md: 2 }} mb="lg">
+        <Card>
+          <Group justify="space-between" mb="xs">
+            <Text fw={600}>Cliente</Text>
+            <Anchor size="sm" onClick={() => navigate(`/clientes/${d.customer.id}`)}>
+              Abrir ficha
+            </Anchor>
+          </Group>
+          <SimpleGrid cols={2}>
+            <Field label="Nome" value={d.customer.name} />
+            <Field label={CUSTOMER_KINDS[d.customer.kind]} value={formatDocument(d.customer.document)} />
+            <Field label="Telefone" value={formatPhone(d.customer.phone)} />
+            <Field label="WhatsApp" value={formatPhone(d.customer.whatsapp)} />
+          </SimpleGrid>
+        </Card>
+        <Card>
+          <Group justify="space-between" mb="xs">
+            <Text fw={600}>Equipamento</Text>
+            <Anchor size="sm" onClick={() => navigate(`/equipamentos/${d.equipment.id}`)}>
+              Abrir ficha
+            </Anchor>
+          </Group>
+          <SimpleGrid cols={2}>
+            <Field label={EQUIPMENT_TYPES[d.equipment.type]} value={[d.equipment.brand, d.equipment.model].filter(Boolean).join(' ')} />
+            <Field label="Nº de série / TAG" value={[d.equipment.serialNumber, d.equipment.tag].filter(Boolean).join(' / ')} />
+            {EQUIPMENT_CONFIG_FIELDS[d.equipment.type]
+              .filter((f) => d.equipment[f])
+              .map((f) => (
+                <Field key={f} label={EQUIPMENT_CONFIG_LABELS[f]} value={d.equipment[f]} />
+              ))}
+          </SimpleGrid>
+        </Card>
+      </SimpleGrid>
+
+      <Tabs defaultValue="atendimento" keepMounted={false}>
+        <Tabs.List mb="md">
+          <Tabs.Tab value="atendimento" leftSection={<IconTool size={16} />}>
+            Defeito e diagnóstico
+          </Tabs.Tab>
+          <Tabs.Tab value="avaliacao" leftSection={<IconClipboardCheck size={16} />}>
+            Avaliação de entrada
+          </Tabs.Tab>
+          <Tabs.Tab value="fotos" leftSection={<IconPhoto size={16} />}>
+            Fotos ({d.photos.length})
+          </Tabs.Tab>
+          <Tabs.Tab value="historico" leftSection={<IconHistory size={16} />}>
+            Histórico ({d.events.length})
+          </Tabs.Tab>
+        </Tabs.List>
+        <Tabs.Panel value="atendimento">
+          <TextsCard detail={d} final={final} onSaved={refresh} />
+        </Tabs.Panel>
+        <Tabs.Panel value="avaliacao">
+          <InspectionCard detail={d} />
+        </Tabs.Panel>
+        <Tabs.Panel value="fotos">
+          <PhotosPanel equipmentId={d.equipment.id} orderId={o.id} photos={d.photos} editable={!final && session.can('os.editar')} />
+        </Tabs.Panel>
+        <Tabs.Panel value="historico">
+          <EventsCard detail={d} />
+        </Tabs.Panel>
+      </Tabs>
+
+      <StatusModal detail={d} target={target} onClose={() => setTarget(null)} onDone={refresh} />
+    </>
+  );
+}
+
+
+function TextsCard({ detail, final, onSaved }: { detail: OsDetailDTO; final: boolean; onSaved(): void }) {
+  const session = useSession();
+  const o = detail.order;
+  const editable = !final && session.can('os.editar');
+  const form = useForm({ initialValues: { reportedDefect: o.reportedDefect, diagnosis: o.diagnosis ?? '', notes: o.notes ?? '' } });
+  useEffect(() => {
+    const v = { reportedDefect: o.reportedDefect, diagnosis: o.diagnosis ?? '', notes: o.notes ?? '' };
+    form.setValues(v);
+    form.resetDirty(v);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [o.version]);
+  const save = useMutation({
+    mutationFn: () => call('orders.updateTexts', { id: o.id, version: o.version, ...form.values, diagnosis: form.values.diagnosis || null, notes: form.values.notes || null }),
+    onSuccess: () => {
+      notify.ok('OS atualizada.');
+      onSaved();
+    },
+    onError: notify.error,
+  });
+
+  return (
+    <Card>
+      <Stack>
+        <Textarea
+          label="Defeito relatado pelo cliente"
+          description="O que o cliente informou na entrada."
+          autosize
+          minRows={2}
+          readOnly={!editable}
+          {...form.getInputProps('reportedDefect')}
+        />
+        <Textarea
+          label="Diagnóstico técnico"
+          description="O que o técnico constatou. Cada alteração fica guardada no histórico."
+          autosize
+          minRows={4}
+          readOnly={!editable}
+          placeholder={editable ? 'Descreva o diagnóstico depois da avaliação.' : 'Sem diagnóstico registrado.'}
+          {...form.getInputProps('diagnosis')}
+        />
+        <Textarea label="Observações" autosize minRows={2} readOnly={!editable} {...form.getInputProps('notes')} />
+        {editable && (
+          <Group justify="flex-end">
+            <Button onClick={() => save.mutate()} disabled={!form.isDirty()} loading={save.isPending}>
+              Salvar
+            </Button>
+          </Group>
+        )}
+      </Stack>
+    </Card>
+  );
+}
+
+function InspectionCard({ detail }: { detail: OsDetailDTO }) {
+  const i = detail.inspection;
+  if (!i)
+    return (
+      <Card>
+        <Text size="sm" c="dimmed">
+          Sem avaliação registrada.
+        </Text>
+      </Card>
+    );
+  return (
+    <Card>
+      <Text size="sm" mb="xs">
+        <strong>Estado geral:</strong> {GENERAL_CONDITIONS[i.generalCondition]}
+      </Text>
+      <SimpleGrid cols={{ base: 1, md: 2 }}>
+        <div>
+          <Text size="xs" c="dimmed">
+            Observado na entrada
+          </Text>
+          {i.items.length ? (
+            <List size="sm">
+              {i.items.map((it) => (
+                <List.Item key={it.key}>
+                  {INSPECTION_ITEMS[it.key]}
+                  {it.note ? `: ${it.note}` : ''}
+                </List.Item>
+              ))}
+            </List>
+          ) : (
+            <Text size="sm">Nenhuma avaria observada.</Text>
+          )}
+        </div>
+        <div>
+          <Text size="xs" c="dimmed">
+            Acessórios recebidos
+          </Text>
+          {i.accessories.length ? (
+            <List size="sm">
+              {i.accessories.map((a) => (
+                <List.Item key={a.key}>
+                  {ACCESSORIES[a.key]}
+                  {a.note ? `: ${a.note}` : ''}
+                </List.Item>
+              ))}
+            </List>
+          ) : (
+            <Text size="sm">Nenhum.</Text>
+          )}
+        </div>
+      </SimpleGrid>
+      {i.notes && (
+        <Text size="sm" mt="sm">
+          <strong>Observações:</strong> {i.notes}
+        </Text>
+      )}
+      <Text size="xs" c="dimmed" mt="sm">
+        Registrada em {formatDateTime(i.inspectedAt)}
+        {i.inspectedByName ? ` por ${i.inspectedByName}` : ''}.
+      </Text>
+    </Card>
+  );
+}
+
+function EventsCard({ detail }: { detail: OsDetailDTO }) {
+  return (
+    <Card>
+      <Timeline bulletSize={14} lineWidth={2}>
+        {detail.events.map((e) => {
+          const color = e.toStatus ? OS_STATUS_BY_KEY[e.toStatus].color : 'var(--mantine-color-gray-5)';
+          return (
+            <Timeline.Item key={e.id} bullet={<span style={{ display: 'block', width: 14, height: 14, borderRadius: 7, background: color }} />} title={<Text size="sm">{e.summary}</Text>}>
+              <Text size="xs" c="dimmed">
+                {formatDateTime(e.at)}
+                {e.userName ? ` · ${e.userName}` : ''}
+              </Text>
+              {(e.before || e.after) && (
+                <Spoiler maxHeight={0} showLabel="Ver antes e depois" hideLabel="Ocultar" mt={2} styles={{ control: { fontSize: "var(--mantine-font-size-xs)" } }}>
+                  <SimpleGrid cols={2} mt={4}>
+                    <div>
+                      <Text size="xs" c="dimmed">
+                        Antes
+                      </Text>
+                      <Text size="sm" style={{ whiteSpace: 'pre-wrap' }}>
+                        {e.before || '—'}
+                      </Text>
+                    </div>
+                    <div>
+                      <Text size="xs" c="dimmed">
+                        Depois
+                      </Text>
+                      <Text size="sm" style={{ whiteSpace: 'pre-wrap' }}>
+                        {e.after || '—'}
+                      </Text>
+                    </div>
+                  </SimpleGrid>
+                </Spoiler>
+              )}
+            </Timeline.Item>
+          );
+        })}
+      </Timeline>
+    </Card>
+  );
+}
+
+function StatusModal({ detail, target, onClose, onDone }: { detail: OsDetailDTO; target: OsStatusKey | null; onClose(): void; onDone(): void }) {
+  const [note, setNote] = useState('');
+  const [deliveredTo, setDeliveredTo] = useState('');
+  useEffect(() => {
+    setNote('');
+    setDeliveredTo(detail.customer.name);
+  }, [target, detail.customer.name]);
+  const change = useMutation({
+    mutationFn: () => call('orders.changeStatus', { id: detail.order.id, version: detail.order.version, to: target!, note: note || null, deliveredTo: target === 'entregue' ? deliveredTo : null }),
+    onSuccess: (o) => {
+      notify.ok(`OS nº ${o.number}: ${OS_STATUS_BY_KEY[o.status].label}.`);
+      onClose();
+      onDone();
+    },
+    onError: notify.error,
+  });
+  if (!target) return null;
+  const cancel = target === 'cancelada';
+  return (
+    <Modal opened onClose={onClose} title={cancel ? `Cancelar a OS nº ${detail.order.number}` : `Mudar status da OS nº ${detail.order.number}`} centered>
+      <Stack>
+        <Group gap="xs">
+          <OsStatusBadge status={detail.order.status} />
+          <Text>→</Text>
+          <OsStatusBadge status={target} />
+        </Group>
+        {target === 'entregue' && (
+          <TextInput label="Quem retirou o equipamento" value={deliveredTo} onChange={(e) => setDeliveredTo(e.currentTarget.value)} maxLength={160} />
+        )}
+        <Textarea
+          label={cancel ? 'Justificativa do cancelamento' : 'Observação (opcional)'}
+          withAsterisk={cancel}
+          autosize
+          minRows={2}
+          value={note}
+          onChange={(e) => setNote(e.currentTarget.value)}
+          maxLength={1000}
+          data-autofocus
+        />
+        <Group justify="flex-end">
+          <Button variant="default" onClick={onClose}>
+            Voltar
+          </Button>
+          <Button color={OS_STATUS_BY_KEY[target].color} onClick={() => change.mutate()} loading={change.isPending} disabled={cancel && note.trim().length < 5}>
+            {cancel ? 'Cancelar OS' : 'Confirmar'}
+          </Button>
+        </Group>
+      </Stack>
+    </Modal>
+  );
+}

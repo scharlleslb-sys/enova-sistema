@@ -12,3 +12,4 @@ export * from './company';
 export * from './documents';
 export * from './dashboard';
 export * from './customers';
+export * from './orders';

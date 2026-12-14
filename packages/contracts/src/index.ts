@@ -4,3 +4,4 @@ export * from './errors';
 export * from './api';
 export * from './validators';
 export * from './customers';
+export * from './orders';

@@ -1,0 +1,397 @@
+import {
+  ACCESSORIES,
+  EQUIPMENT_CONFIG_FIELDS,
+  EQUIPMENT_CONFIG_LABELS,
+  formatDocument,
+  formatPhone,
+  GENERAL_CONDITIONS,
+  INSPECTION_ITEMS,
+  OPEN_STATUSES,
+  OS_STATUS_BY_KEY,
+  OS_STATUS_KEYS,
+  OS_TRANSITIONS,
+  type OsCountsDTO,
+  type OsDetailDTO,
+  type OsDTO,
+  type OsEventDTO,
+  type OsEventKind,
+  type OsListItemDTO,
+  type OsStatusKey,
+  type ParsedInput,
+  type PhotoDTO,
+} from '@enova/contracts';
+import { escapeHtml } from '@enova/documents';
+import type { ActorContext } from './context';
+import { AppError, errors } from './errors';
+import { newId, type Clock } from './ids';
+import type { AuditMeta, OrderPatch, OrderRow, Repositories, UnitOfWork } from './ports';
+import { can, requirePermission } from './authorization';
+import { recordAudit } from './audit';
+import { equipmentLabel, toCustomerDTO, toEquipmentDTO, toInspectionDTO, type EquipmentService } from './customers';
+import type { DocumentService } from './documents';
+import { STALE_DAYS } from './dashboard';
+
+const DAY = 86_400_000;
+const meta = (ctx: ActorContext, at: Date): AuditMeta => ({ actorId: ctx.userId, deviceId: ctx.deviceId, at });
+const statusLabel = (s: OsStatusKey) => OS_STATUS_BY_KEY[s].label;
+const FINAL: OsStatusKey[] = ['entregue', 'cancelada'];
+
+/** Data e hora no horário de Brasília para textos e documentos. */
+const brDateTime = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' });
+
+function rowLabel(r: OrderRow) {
+  return equipmentLabel({ type: r.equipmentType, brand: r.equipmentBrand, model: r.equipmentModel });
+}
+
+export class OrderService {
+  constructor(
+    private readonly uow: UnitOfWork,
+    private readonly clock: Clock,
+    private readonly equipment: EquipmentService,
+    private readonly documents: DocumentService,
+  ) {}
+
+  private listItem(r: OrderRow, now: Date): OsListItemDTO {
+    return {
+      id: r.id,
+      number: r.number,
+      status: r.status,
+      enteredAt: r.enteredAt.toISOString(),
+      updatedAt: r.updatedAt.toISOString(),
+      customerId: r.customerId,
+      customerName: r.customerName,
+      customerPhone: r.customerPhone,
+      equipmentId: r.equipmentId,
+      equipmentLabel: rowLabel(r),
+      reportedDefect: r.reportedDefect,
+      daysSinceChange: Math.floor((now.getTime() - r.statusChangedAt.getTime()) / DAY),
+    };
+  }
+
+  private dto(r: OrderRow, now: Date): OsDTO {
+    return {
+      ...this.listItem(r, now),
+      version: r.version,
+      diagnosis: r.diagnosis,
+      notes: r.notes,
+      concludedAt: r.concludedAt?.toISOString() ?? null,
+      deliveredAt: r.deliveredAt?.toISOString() ?? null,
+      deliveredTo: r.deliveredTo,
+      cancelledAt: r.cancelledAt?.toISOString() ?? null,
+      cancelReason: r.cancelReason,
+      openedByName: r.openedByName,
+      statusChangedAt: r.statusChangedAt.toISOString(),
+    };
+  }
+
+  private async mustGet(repos: Repositories, id: string) {
+    const r = await repos.orders.findById(id);
+    if (!r) throw errors.notFound('Ordem de serviço');
+    return r;
+  }
+
+  private async event(
+    repos: Repositories,
+    ctx: ActorContext,
+    at: Date,
+    orderId: string,
+    kind: OsEventKind,
+    summary: string,
+    extra: { from?: OsStatusKey | null; to?: OsStatusKey | null; before?: string | null; after?: string | null } = {},
+  ) {
+    await repos.orders.insertEvent({
+      id: newId(),
+      orderId,
+      at,
+      userId: ctx.userId,
+      userName: ctx.userName,
+      kind,
+      fromStatus: extra.from ?? null,
+      toStatus: extra.to ?? null,
+      summary,
+      before: extra.before ?? null,
+      after: extra.after ?? null,
+      deviceId: ctx.deviceId,
+    });
+  }
+
+  /** Para onde esta OS pode ir, considerando as permissões do usuário. */
+  nextStatuses(ctx: ActorContext, status: OsStatusKey): OsStatusKey[] {
+    return OS_TRANSITIONS[status].filter((s) => (s === 'cancelada' ? can(ctx, 'os.cancelar') : can(ctx, 'os.alterar_status')));
+  }
+
+  // ---------------- Consultas ----------------
+
+  async list(ctx: ActorContext, q: ParsedInput<'orders.list'>) {
+    requirePermission(ctx, 'os.visualizar');
+    const r = await this.uow.read.orders.search({
+      query: q?.query,
+      statuses: q?.statuses,
+      customerId: q?.customerId,
+      equipmentId: q?.equipmentId,
+      staleBefore: q?.staleOnly ? new Date(this.clock.now().getTime() - STALE_DAYS * DAY) : undefined,
+      limit: q?.limit ?? 50,
+      offset: q?.offset ?? 0,
+    });
+    const now = this.clock.now();
+    return { total: r.total, items: r.items.map((i) => this.listItem(i, now)) };
+  }
+
+  async openForEquipment(ctx: ActorContext, equipmentId: string) {
+    requirePermission(ctx, 'os.visualizar');
+    const r = await this.uow.read.orders.search({ equipmentId, statuses: OPEN_STATUSES, limit: 20, offset: 0 });
+    const now = this.clock.now();
+    return r.items.map((i) => this.listItem(i, now));
+  }
+
+  async counts(ctx: ActorContext): Promise<OsCountsDTO> {
+    requirePermission(ctx, 'os.visualizar');
+    const c = await this.uow.read.orders.countByStatus();
+    return { byStatus: Object.fromEntries(OS_STATUS_KEYS.map((k) => [k, c[k] ?? 0])) as OsCountsDTO['byStatus'] };
+  }
+
+  async get(ctx: ActorContext, id: string): Promise<OsDetailDTO> {
+    requirePermission(ctx, 'os.visualizar');
+    const repos = this.uow.read;
+    const r = await this.mustGet(repos, id);
+    const customer = await repos.customers.findById(r.customerId);
+    const eq = await repos.equipment.findById(r.equipmentId);
+    if (!customer || !eq) throw errors.invalidState('Cliente ou equipamento desta OS não encontrado.');
+    const inspection = await repos.inspections.findByOrder(id);
+    const photos: PhotoDTO[] = await Promise.all((await repos.photos.listByOrder(id)).map((p) => this.equipment.photoDTO(p)));
+    const events: OsEventDTO[] = (await repos.orders.listEvents(id)).map((e) => ({
+      id: e.id,
+      at: e.at.toISOString(),
+      kind: e.kind,
+      userName: e.userName,
+      fromStatus: e.fromStatus,
+      toStatus: e.toStatus,
+      summary: e.summary,
+      before: e.before,
+      after: e.after,
+    }));
+    return {
+      order: this.dto(r, this.clock.now()),
+      customer: toCustomerDTO(customer, await repos.customers.countEquipment(customer.id)),
+      equipment: toEquipmentDTO(eq),
+      inspection: inspection ? toInspectionDTO(inspection) : null,
+      photos,
+      events,
+      nextStatuses: this.nextStatuses(ctx, r.status),
+    };
+  }
+
+  // ---------------- Abertura ----------------
+
+  /**
+   * Abre a OS: número sequencial, avaliação visual e acessórios da entrada e histórico,
+   * tudo na mesma transação. As fotos da entrada são enviadas logo depois (orders.addPhotos).
+   */
+  async open(ctx: ActorContext, input: ParsedInput<'orders.open'>): Promise<OsDTO> {
+    requirePermission(ctx, 'os.cadastrar');
+    const at = this.clock.now();
+    return this.uow.run(async (repos) => {
+      const customer = await repos.customers.findById(input.customerId);
+      if (!customer) throw errors.notFound('Cliente');
+      const eq = await repos.equipment.findById(input.equipmentId);
+      if (!eq) throw errors.notFound('Equipamento');
+      if (eq.customerId !== customer.id) throw errors.validation('Este equipamento não pertence ao cliente escolhido.');
+
+      const open = await repos.orders.search({ equipmentId: eq.id, statuses: OPEN_STATUSES, limit: 5, offset: 0 });
+      if (open.total && !input.confirmOpenOrder) {
+        throw new AppError('CONFLICT', `Este equipamento já tem OS em aberto (nº ${open.items.map((o) => o.number).join(', ')}).`, {
+          kind: 'open_order',
+          orders: open.items.map((o) => ({ id: o.id, number: o.number, status: o.status })),
+        });
+      }
+
+      const id = newId();
+      const number = await repos.orders.nextNumber();
+      await repos.orders.insert(
+        {
+          id,
+          number,
+          customerId: customer.id,
+          equipmentId: eq.id,
+          status: 'aguardando_avaliacao',
+          enteredAt: at,
+          statusChangedAt: at,
+          reportedDefect: input.reportedDefect,
+          diagnosis: null,
+          notes: input.notes,
+          concludedAt: null,
+          deliveredAt: null,
+          deliveredTo: null,
+          cancelledAt: null,
+          cancelReason: null,
+        },
+        meta(ctx, at),
+      );
+      await repos.inspections.insert(
+        { ...input.inspection, id: newId(), equipmentId: eq.id, serviceOrderId: id, inspectedAt: at, inspectedBy: ctx.userId },
+        meta(ctx, at),
+      );
+      await this.event(repos, ctx, at, id, 'abertura', `OS nº ${number} aberta. Status: ${statusLabel('aguardando_avaliacao')}.`, { to: 'aguardando_avaliacao' });
+      const observed = input.inspection.items.map((i) => INSPECTION_ITEMS[i.key].toLowerCase());
+      await this.event(
+        repos,
+        ctx,
+        at,
+        id,
+        'avaliacao',
+        `Avaliação visual na entrada: ${GENERAL_CONDITIONS[input.inspection.generalCondition].split(':')[0]!.toLowerCase()}` +
+          (observed.length ? `; observado: ${observed.join(', ')}` : '; sem avarias observadas') +
+          (input.inspection.accessories.length ? `; acessórios: ${input.inspection.accessories.map((a) => ACCESSORIES[a.key].toLowerCase()).join(', ')}` : '') +
+          '.',
+      );
+      await recordAudit(repos, ctx, at, {
+        action: 'os.abrir',
+        entity: 'equipment',
+        entityId: eq.id,
+        summary: `Abriu a OS nº ${number} para ${equipmentLabel(eq)} de ${customer.name}.`,
+      });
+      return this.dto((await repos.orders.findById(id))!, at);
+    });
+  }
+
+  async addPhotos(ctx: ActorContext, input: ParsedInput<'orders.addPhotos'>): Promise<PhotoDTO[]> {
+    requirePermission(ctx, 'os.editar');
+    const r = await this.mustGet(this.uow.read, input.id);
+    if (FINAL.includes(r.status)) throw errors.invalidState('Esta OS está encerrada.');
+    const photos = await this.equipment.storePhotos(
+      ctx,
+      { equipmentId: r.equipmentId, filePaths: input.filePaths, category: input.category, description: input.description },
+      { id: r.id, number: r.number },
+    );
+    await this.uow.run((repos) => this.event(repos, ctx, this.clock.now(), r.id, 'fotos', `Adicionou ${photos.length} foto(s).`));
+    return photos;
+  }
+
+  // ---------------- Alterações ----------------
+
+  async updateTexts(ctx: ActorContext, input: ParsedInput<'orders.updateTexts'>): Promise<OsDTO> {
+    requirePermission(ctx, 'os.editar');
+    const at = this.clock.now();
+    return this.uow.run(async (repos) => {
+      const before = await this.mustGet(repos, input.id);
+      if (FINAL.includes(before.status)) throw errors.invalidState(`A OS nº ${before.number} está ${statusLabel(before.status).toLowerCase()} e não pode ser alterada.`);
+      const patch: OrderPatch = { reportedDefect: input.reportedDefect, diagnosis: input.diagnosis, notes: input.notes };
+      const saved = await repos.orders.update(input.id, input.version, patch, meta(ctx, at));
+      if (!saved) throw errors.conflict('Esta OS foi alterada por outra pessoa enquanto você editava. Abra de novo e refaça a alteração.');
+      if (before.reportedDefect !== input.reportedDefect)
+        await this.event(repos, ctx, at, input.id, 'defeito', 'Alterou o defeito relatado.', { before: before.reportedDefect, after: input.reportedDefect });
+      if ((before.diagnosis ?? null) !== input.diagnosis)
+        await this.event(repos, ctx, at, input.id, 'diagnostico', before.diagnosis ? 'Alterou o diagnóstico técnico.' : 'Registrou o diagnóstico técnico.', {
+          before: before.diagnosis,
+          after: input.diagnosis,
+        });
+      if ((before.notes ?? null) !== input.notes)
+        await this.event(repos, ctx, at, input.id, 'observacao', 'Alterou as observações.', { before: before.notes, after: input.notes });
+      return this.dto((await repos.orders.findById(input.id))!, at);
+    });
+  }
+
+  async changeStatus(ctx: ActorContext, input: ParsedInput<'orders.changeStatus'>): Promise<OsDTO> {
+    requirePermission(ctx, input.to === 'cancelada' ? 'os.cancelar' : 'os.alterar_status');
+    const at = this.clock.now();
+    return this.uow.run(async (repos) => {
+      const r = await this.mustGet(repos, input.id);
+      if (!OS_TRANSITIONS[r.status].includes(input.to)) {
+        throw errors.invalidState(`Não é possível passar de "${statusLabel(r.status)}" para "${statusLabel(input.to)}".`);
+      }
+      const patch: OrderPatch = { status: input.to, statusChangedAt: at };
+      if (input.to === 'servico_concluido' && !r.concludedAt) patch.concludedAt = at;
+      if (input.to === 'entregue') {
+        patch.deliveredAt = at;
+        patch.deliveredTo = input.deliveredTo ?? r.customerName;
+      }
+      if (input.to === 'cancelada') {
+        patch.cancelledAt = at;
+        patch.cancelReason = input.note;
+      }
+      const saved = await repos.orders.update(r.id, input.version, patch, meta(ctx, at));
+      if (!saved) throw errors.conflict('Esta OS foi alterada por outra pessoa. Abra de novo e tente outra vez.');
+
+      const kind: OsEventKind = input.to === 'entregue' ? 'entrega' : input.to === 'cancelada' ? 'cancelamento' : 'status';
+      const summary =
+        input.to === 'entregue'
+          ? `Equipamento entregue a ${patch.deliveredTo}.`
+          : input.to === 'cancelada'
+            ? `OS cancelada. Justificativa: ${input.note}`
+            : `Status: ${statusLabel(r.status)} → ${statusLabel(input.to)}.`;
+      await this.event(repos, ctx, at, r.id, kind, input.note && input.to !== 'cancelada' ? `${summary} ${input.note}` : summary, { from: r.status, to: input.to });
+      await recordAudit(repos, ctx, at, {
+        action: input.to === 'cancelada' ? 'os.cancelar' : 'os.status',
+        entity: 'equipment',
+        entityId: r.equipmentId,
+        summary: `OS nº ${r.number}: ${statusLabel(r.status)} → ${statusLabel(input.to)}.`,
+      });
+      return this.dto((await repos.orders.findById(r.id))!, at);
+    });
+  }
+
+  // ---------------- Documento ----------------
+
+  /** Via da OS (entrada do equipamento) em PDF, com cópia congelada dos dados da empresa. */
+  async print(ctx: ActorContext, id: string) {
+    requirePermission(ctx, 'os.visualizar');
+    const d = await this.get(ctx, id);
+    const o = d.order;
+    const c = d.customer;
+    const e = d.equipment;
+    const row = (k: string, v: string | null | undefined) => (v ? `<tr><th>${escapeHtml(k)}</th><td>${escapeHtml(v)}</td></tr>` : '');
+    const address = [[c.street, c.number].filter(Boolean).join(', '), c.district, [c.city, c.state].filter(Boolean).join('/')].filter(Boolean).join(' · ');
+    const config = EQUIPMENT_CONFIG_FIELDS[e.type].map((f) => row(EQUIPMENT_CONFIG_LABELS[f], e[f])).join('');
+    const status = OS_STATUS_BY_KEY[o.status];
+    const ins = d.inspection;
+    const inspectionHtml = ins
+      ? `<h3>Avaliação visual e estado físico do equipamento</h3>
+         <p><strong>Estado geral:</strong> ${escapeHtml(GENERAL_CONDITIONS[ins.generalCondition])}</p>
+         <p><strong>Observado na entrada:</strong> ${
+           ins.items.length ? ins.items.map((i) => escapeHtml(INSPECTION_ITEMS[i.key] + (i.note ? ` (${i.note})` : ''))).join('; ') : 'nenhuma avaria observada'
+         }.</p>
+         <p><strong>Acessórios recebidos:</strong> ${
+           ins.accessories.length ? ins.accessories.map((a) => escapeHtml(ACCESSORIES[a.key] + (a.note ? ` (${a.note})` : ''))).join('; ') : 'nenhum'
+         }.</p>
+         ${ins.notes ? `<p><strong>Observações da avaliação:</strong> ${escapeHtml(ins.notes)}</p>` : ''}`
+      : '';
+    const bodyHtml = `<style>
+        table.kv{border-collapse:collapse;width:100%}
+        table.kv th{text-align:left;width:130px;color:#555;font-weight:600;padding:2px 6px;vertical-align:top}
+        table.kv td{padding:2px 6px}
+        .cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+        .box{border:1px solid #ddd;border-radius:6px;padding:8px 10px;margin-top:8px}
+        .status{display:inline-block;padding:2px 8px;border-radius:10px;color:#fff;font-size:11px;background:${status.color}}
+        h3{margin:12px 0 4px;font-size:13px}
+      </style>
+      <p>Entrada: <strong>${escapeHtml(brDateTime.format(new Date(o.enteredAt)))}</strong> · Status: <span class="status">${escapeHtml(status.label)}</span>${
+        o.openedByName ? ` · Atendente: ${escapeHtml(o.openedByName)}` : ''
+      }</p>
+      <div class="cols">
+        <div class="box"><h3>Cliente</h3><table class="kv">${row('Nome', c.name)}${row(c.kind === 'pj' ? 'CNPJ' : 'CPF', c.document ? formatDocument(c.document) : null)}${row(
+          'Telefone',
+          [c.phone, c.whatsapp].filter(Boolean).map((p) => formatPhone(p)).join(' / ') || null,
+        )}${row('E-mail', c.email)}${row('Endereço', address || null)}</table></div>
+        <div class="box"><h3>Equipamento</h3><table class="kv">${row('Equipamento', equipmentLabel(e))}${row('Nº de série', e.serialNumber)}${row('TAG', e.tag)}${config}</table></div>
+      </div>
+      <div class="box"><h3>Defeito relatado pelo cliente</h3><p>${escapeHtml(o.reportedDefect).replace(/\n/g, '<br/>')}</p></div>
+      ${o.diagnosis ? `<div class="box"><h3>Diagnóstico técnico</h3><p>${escapeHtml(o.diagnosis).replace(/\n/g, '<br/>')}</p></div>` : ''}
+      ${inspectionHtml ? `<div class="box">${inspectionHtml}</div>` : ''}
+      ${d.photos.length ? `<p>${d.photos.length} fotografia(s) registrada(s) na entrada.</p>` : ''}
+      ${o.notes ? `<p><strong>Observações:</strong> ${escapeHtml(o.notes)}</p>` : ''}`;
+
+    const issued = await this.documents.issue(ctx, {
+      docType: 'os',
+      folder: 'OrdensServico',
+      title: 'Ordem de Serviço',
+      subtitle: `Nº ${o.number}`,
+      bodyHtml,
+      technicianName: ctx.userName,
+      customerName: c.name,
+      entity: 'service_orders',
+      entityId: o.id,
+    });
+    await this.uow.run((repos) => this.event(repos, ctx, this.clock.now(), o.id, 'documento', `Emitiu o PDF da OS nº ${o.number}.`));
+    return issued;
+  }
+}

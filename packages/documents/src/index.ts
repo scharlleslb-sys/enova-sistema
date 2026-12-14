@@ -72,7 +72,7 @@ export function renderDocumentHtml(snapshot: CompanySnapshot, images: DocumentIm
   const accent = p.brandColor ?? '#1a963d';
   const showLogo = prefs.logoInHeader && images.logo;
   const dataInHeader = prefs.companyDataPosition === 'cabecalho';
-  const issued = new Date(content.issuedAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+  const issued = new Date(content.issuedAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' });
 
   const signatures: string[] = [];
   if (prefs.technicianSignature) {

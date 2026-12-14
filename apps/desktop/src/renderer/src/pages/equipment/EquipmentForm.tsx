@@ -58,7 +58,19 @@ const PLACEHOLDERS: Record<keyof typeof EQUIPMENT_CONFIG_LABELS, string> = {
 };
 
 /** Escolha do cliente dono, com pesquisa. */
-function CustomerPicker({ value, initialLabel, onChange, error }: { value: string | null; initialLabel?: string; onChange(v: string | null): void; error?: React.ReactNode }) {
+export function CustomerPicker({
+  value,
+  initialLabel,
+  onChange,
+  error,
+  label = 'Cliente proprietário',
+}: {
+  value: string | null;
+  initialLabel?: string;
+  onChange(v: string | null): void;
+  error?: React.ReactNode;
+  label?: string;
+}) {
   const [search, setSearch] = useState('');
   const q = useDebounced(search, 250);
   const list = useQuery({ queryKey: ['customers', 'picker', q], queryFn: () => call('customers.list', { query: q, limit: 20, offset: 0 }) });
@@ -69,7 +81,7 @@ function CustomerPicker({ value, initialLabel, onChange, error }: { value: strin
   }, [list.data, value, initialLabel]);
   return (
     <Select
-      label="Cliente proprietário"
+      label={label}
       withAsterisk
       searchable
       placeholder="Pesquise pelo nome, CPF/CNPJ ou telefone"

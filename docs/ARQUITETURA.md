@@ -84,8 +84,11 @@ reinicia usando o novo local e mantém a pasta antiga.
 | company_assets | logo, assinatura e carimbo; trocar uma imagem desativa a anterior, que fica guardada no histórico |
 | customers | clientes (PF/PJ, documento, contatos, endereço); `name_search` normalizado para pesquisa e duplicidade |
 | equipment | equipamentos do cliente; campos de configuração conforme o tipo; `search_text` para pesquisa |
-| visual_inspections | avaliações visuais (estado geral, itens observados e acessórios, cada um com observação); imutáveis, `service_order_id` reservado para a OS |
+| visual_inspections | avaliações visuais (estado geral, itens observados e acessórios, cada um com observação); imutáveis; a avaliação de entrada guarda o `service_order_id` da OS |
 | photos | fotos (arquivo em `Fotografias/Equipamentos/<id>/`, miniatura `_mini.jpg`); substituir exclui a anterior logicamente e mantém o arquivo |
+| sequences | numeradores (ex.: `os`); o próximo número é tirado dentro da mesma transação que grava a OS |
+| service_orders | ordens de serviço: número sequencial único, status, datas de entrada/mudança/conclusão/entrega/cancelamento, defeito relatado, diagnóstico, observações, quem retirou, motivo do cancelamento |
+| service_order_events | histórico da OS (abertura, avaliação, status, textos com antes/depois, fotos, impressão, entrega, cancelamento); **imutável**: gatilhos do SQLite recusam UPDATE e DELETE |
 | document_issues | cada documento emitido, com a cópia congelada (snapshot) dos dados e das imagens da empresa no momento da emissão |
 
 Modelo completo planejado (próximas etapas): ver seção "Modelagem inicial do banco" do planejamento aprovado.
@@ -118,7 +121,22 @@ Modelo completo planejado (próximas etapas): ver seção "Modelagem inicial do 
 - Histórico do cliente = auditoria do cliente + de todos os equipamentos que já foram dele.
 - Fotos: o arquivo original é copiado sem alteração (vale como registro); só acima de 2400 px é recomprimido.
 - Relatório fotográfico: documento emitido em `Relatorios/AAAA/`, com cópia congelada da empresa.
-- OS do cliente/equipamento entram no histórico na Etapa 4.
+- A ficha do cliente e a do equipamento listam as OS e têm o atalho "Nova OS".
+
+## 6.3 Ordens de serviço
+
+- Abertura guiada: cliente → equipamento → defeito relatado → avaliação visual e acessórios → fotos → confirmar.
+  A OS, a avaliação de entrada e os eventos são gravados numa única transação; as fotos são gravadas em seguida.
+- Equipamento com OS em aberto: o sistema avisa e só abre outra com confirmação.
+- Status oficiais e cores ficam centralizados em `packages/contracts/src/os-status.ts`; as transições permitidas
+  ficam em `OS_TRANSITIONS` (`orders.ts`) e são verificadas no serviço, nunca só na tela.
+- Cancelar exige permissão própria (`os.cancelar`) e justificativa. Entregue e Cancelada são finais: textos não
+  podem mais ser editados.
+- Toda alteração gera evento no histórico da OS (com antes/depois) e entrada na auditoria.
+- PDF da OS: documento emitido em `OrdensServico/AAAA/` com cópia congelada dos dados da empresa.
+- Início: cartões por status (cores oficiais, clicáveis), OS recebidas hoje, concluídas e entregues no mês, tempo
+  médio até concluir e alertas de OS paradas há 7 dias ou mais, orçamentos aguardando e equipamentos prontos.
+  Datas do painel e dos documentos usam o horário de Brasília.
 
 ## 7. Segurança
 

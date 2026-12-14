@@ -1,0 +1,148 @@
+import { useState } from 'react';
+import { Alert, Button, Card, Chip, Group, Loader, Pagination, Table, Text, TextInput } from '@mantine/core';
+import { useQuery } from '@tanstack/react-query';
+import { IconPlus, IconSearch } from '@tabler/icons-react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { OS_STATUSES, formatPhone, type OsStatusKey } from '@enova/contracts';
+import { call } from '../../lib/api';
+import { formatDateTime } from '../../lib/format';
+import { useSession } from '../../lib/session';
+import { useDebounced } from '../../lib/useDebounced';
+import { PageHeader } from '../../components/PageHeader';
+import { OsStatusBadge } from '../../components/OsStatusBadge';
+
+const PAGE = 30;
+
+/** Lista de OS. Os filtros ficam no endereço (/os?status=a,b&parada=1) para os cartões do Início abrirem já filtrado. */
+export function OrdersPage() {
+  const { can } = useSession();
+  const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const statuses = (params.get('status')?.split(',').filter(Boolean) ?? []) as OsStatusKey[];
+  const staleOnly = params.get('parada') === '1';
+  const [query, setQuery] = useState('');
+  const [page, setPage] = useState(1);
+  const q = useDebounced(query, 250);
+
+  const list = useQuery({
+    queryKey: ['orders', q, statuses.join(','), staleOnly, page],
+    queryFn: () => call('orders.list', { query: q, statuses: statuses.length ? statuses : undefined, staleOnly, limit: PAGE, offset: (page - 1) * PAGE }),
+    placeholderData: (prev) => prev,
+  });
+
+  const setStatuses = (next: string[]) => {
+    const p = new URLSearchParams(params);
+    if (next.length) p.set('status', next.join(','));
+    else p.delete('status');
+    setParams(p, { replace: true });
+    setPage(1);
+  };
+
+  return (
+    <>
+      <PageHeader
+        title="Ordens de Serviço"
+        description="Pesquise pelo número da OS, cliente, telefone ou equipamento."
+        actions={
+          can('os.cadastrar') && (
+            <Button leftSection={<IconPlus size={16} />} onClick={() => navigate('/os/nova')}>
+              Nova OS
+            </Button>
+          )
+        }
+      />
+      <Card>
+        <TextInput
+          placeholder="Pesquisar OS"
+          aria-label="Pesquisar OS"
+          leftSection={<IconSearch size={16} />}
+          value={query}
+          onChange={(e) => {
+            setQuery(e.currentTarget.value);
+            setPage(1);
+          }}
+          mb="sm"
+          autoFocus
+        />
+        <Chip.Group multiple value={statuses} onChange={setStatuses}>
+          <Group gap={6} mb="md">
+            {OS_STATUSES.map((s) => (
+              <Chip key={s.key} value={s.key} size="xs" color={s.color} variant="outline" styles={{ label: { borderColor: s.color } }}>
+                {s.label}
+              </Chip>
+            ))}
+          </Group>
+        </Chip.Group>
+        {staleOnly && (
+          <Alert color="orange" mb="md" withCloseButton onClose={() => (params.delete('parada'), setParams(params, { replace: true }))}>
+            Mostrando só OS abertas sem mudança de status há 7 dias ou mais.
+          </Alert>
+        )}
+        {list.isLoading ? (
+          <Loader size="sm" />
+        ) : !list.data?.items.length ? (
+          <Text c="dimmed" size="sm">
+            {q || statuses.length || staleOnly ? 'Nenhuma OS encontrada com estes filtros.' : 'Nenhuma OS aberta ainda.'}
+          </Text>
+        ) : (
+          <>
+            <Table highlightOnHover verticalSpacing="sm">
+              <Table.Thead>
+                <Table.Tr>
+                  <Table.Th>Nº</Table.Th>
+                  <Table.Th>Status</Table.Th>
+                  <Table.Th>Cliente</Table.Th>
+                  <Table.Th>Equipamento</Table.Th>
+                  <Table.Th>Entrada</Table.Th>
+                  <Table.Th>Sem mudança</Table.Th>
+                </Table.Tr>
+              </Table.Thead>
+              <Table.Tbody>
+                {list.data.items.map((o) => (
+                  <Table.Tr key={o.id} style={{ cursor: 'pointer' }} onClick={() => navigate(`/os/${o.id}`)}>
+                    <Table.Td fw={700}>{o.number}</Table.Td>
+                    <Table.Td>
+                      <OsStatusBadge status={o.status} />
+                    </Table.Td>
+                    <Table.Td>
+                      <Text size="sm" fw={500}>
+                        {o.customerName}
+                      </Text>
+                      {o.customerPhone && (
+                        <Text size="xs" c="dimmed">
+                          {formatPhone(o.customerPhone)}
+                        </Text>
+                      )}
+                    </Table.Td>
+                    <Table.Td>
+                      <Text size="sm">{o.equipmentLabel}</Text>
+                      <Text size="xs" c="dimmed" lineClamp={1} maw={320}>
+                        {o.reportedDefect}
+                      </Text>
+                    </Table.Td>
+                    <Table.Td>{formatDateTime(o.enteredAt)}</Table.Td>
+                    <Table.Td>
+                      {o.status === 'entregue' || o.status === 'cancelada' ? (
+                        '—'
+                      ) : (
+                        <Text size="sm" c={o.daysSinceChange >= 7 ? 'orange.8' : undefined} fw={o.daysSinceChange >= 7 ? 600 : undefined}>
+                          {o.daysSinceChange === 0 ? 'hoje' : `${o.daysSinceChange} dia(s)`}
+                        </Text>
+                      )}
+                    </Table.Td>
+                  </Table.Tr>
+                ))}
+              </Table.Tbody>
+            </Table>
+            <Group justify="space-between" mt="md">
+              <Text size="sm" c="dimmed">
+                {list.data.total} OS
+              </Text>
+              {list.data.total > PAGE && <Pagination total={Math.ceil(list.data.total / PAGE)} value={page} onChange={setPage} size="sm" />}
+            </Group>
+          </>
+        )}
+      </Card>
+    </>
+  );
+}

@@ -3,6 +3,7 @@ import { ActionIcon, AppShell, Avatar, Group, Menu, Modal, NavLink, ScrollArea, 
 import { useDisclosure, useLocalStorage } from '@mantine/hooks';
 import {
   IconChevronDown,
+  IconClipboardList,
   IconDeviceLaptop,
   IconAddressBook,
   IconHome,
@@ -29,6 +30,9 @@ import { CustomersPage } from './pages/customers/CustomersPage';
 import { CustomerDetailPage } from './pages/customers/CustomerDetailPage';
 import { EquipmentPage } from './pages/equipment/EquipmentPage';
 import { EquipmentDetailPage } from './pages/equipment/EquipmentDetailPage';
+import { OrdersPage } from './pages/orders/OrdersPage';
+import { NewOrderPage } from './pages/orders/NewOrderPage';
+import { OrderDetailPage } from './pages/orders/OrderDetailPage';
 
 interface MenuItem {
   to: string;
@@ -46,6 +50,7 @@ const MENU: MenuItem[] = [
   { to: '/', label: 'Início', icon: IconHome },
   { to: '/clientes', label: 'Clientes', icon: IconAddressBook, anyOf: ['clientes.visualizar'] },
   { to: '/equipamentos', label: 'Equipamentos', icon: IconDeviceLaptop, anyOf: ['equipamentos.visualizar'] },
+  { to: '/os', label: 'Ordens de Serviço', icon: IconClipboardList, anyOf: ['os.visualizar'] },
   { to: '/usuarios', label: 'Usuários', icon: IconUsers, anyOf: ['usuarios.visualizar'] },
   {
     to: '/configuracoes',
@@ -158,6 +163,9 @@ export function Shell() {
           {can('clientes.visualizar') && <Route path="/clientes/:id" element={<CustomerDetailPage />} />}
           {can('equipamentos.visualizar') && <Route path="/equipamentos" element={<EquipmentPage />} />}
           {can('equipamentos.visualizar') && <Route path="/equipamentos/:id" element={<EquipmentDetailPage />} />}
+          {can('os.visualizar') && <Route path="/os" element={<OrdersPage />} />}
+          {can('os.cadastrar') && <Route path="/os/nova" element={<NewOrderPage />} />}
+          {can('os.visualizar') && <Route path="/os/:id" element={<OrderDetailPage />} />}
           {can('usuarios.visualizar') && <Route path="/usuarios" element={<UsersPage />} />}
           <Route path="/configuracoes/*" element={<SettingsPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />

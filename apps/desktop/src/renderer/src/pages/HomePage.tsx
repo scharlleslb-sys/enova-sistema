@@ -1,8 +1,8 @@
-import { Alert, Badge, Card, Group, Loader, SimpleGrid, Stack, Text, Title } from '@mantine/core';
+import { Alert, Badge, Button, Card, Group, Loader, SimpleGrid, Stack, Text, Title, UnstyledButton } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
-import { IconAlertTriangle, IconChevronRight, IconCircleCheck, IconDatabase, IconInfoCircle, IconShieldCheck, IconUser } from '@tabler/icons-react';
+import { IconAlertTriangle, IconChevronRight, IconCircleCheck, IconClipboardList, IconPlus, IconDatabase, IconInfoCircle, IconShieldCheck, IconUser } from '@tabler/icons-react';
 import { useNavigate } from 'react-router-dom';
-import type { DashboardAlertDTO } from '@enova/contracts';
+import { OS_STATUSES, type DashboardAlertDTO, type DashboardSummaryDTO } from '@enova/contracts';
 import { call } from '../lib/api';
 import { formatDateTime } from '../lib/format';
 import { useSession } from '../lib/session';
@@ -14,10 +14,64 @@ const ALERT_STYLE: Record<DashboardAlertDTO['level'], { color: string; icon: typ
   info: { color: 'blue', icon: IconInfoCircle },
 };
 
+function formatHours(h: number | null): string {
+  if (h === null) return '—';
+  if (h < 24) return `${Math.round(h)} h`;
+  const d = h / 24;
+  return `${d.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} dia(s)`;
+}
+
+/** Cartões coloridos por status (cores oficiais) e indicadores operacionais das OS. */
+function OrdersOverview({ os }: { os: NonNullable<DashboardSummaryDTO['os']> }) {
+  const navigate = useNavigate();
+  const indicators = [
+    { label: 'OS recebidas hoje', value: String(os.enteredToday) },
+    { label: 'Concluídas no mês', value: String(os.concludedMonth) },
+    { label: 'Entregues no mês', value: String(os.deliveredMonth) },
+    { label: 'Tempo médio até concluir (mês)', value: formatHours(os.avgConclusionHours) },
+  ];
+  return (
+    <Card mb="lg">
+      <Group gap="xs" mb="sm">
+        <IconClipboardList size={20} />
+        <Title order={5}>Ordens de serviço por status</Title>
+      </Group>
+      <SimpleGrid cols={{ base: 2, sm: 3, lg: 4, xl: 6 }} spacing="sm" mb="md">
+        {OS_STATUSES.map((s) => (
+          <UnstyledButton
+            key={s.key}
+            onClick={() => navigate(`/os?status=${s.key}`)}
+            aria-label={`${s.label}: ${os.byStatus[s.key]}`}
+            style={{ borderRadius: 8, borderLeft: `6px solid ${s.color}`, background: 'var(--mantine-color-gray-0)', padding: '10px 12px' }}
+          >
+            <Text size="xs" c="dimmed" lineClamp={1}>
+              {s.label}
+            </Text>
+            <Text fw={700} fz={24} c={s.color}>
+              {os.byStatus[s.key]}
+            </Text>
+          </UnstyledButton>
+        ))}
+      </SimpleGrid>
+      <SimpleGrid cols={{ base: 2, md: 4 }} spacing="sm">
+        {indicators.map((i) => (
+          <Card key={i.label} withBorder padding="sm">
+            <Text size="xs" c="dimmed">
+              {i.label}
+            </Text>
+            <Text fw={700} fz={20}>
+              {i.value}
+            </Text>
+          </Card>
+        ))}
+      </SimpleGrid>
+    </Card>
+  );
+}
+
 /*
  * Painel inicial. Mostra só informações reais.
- * Cartões de OS, financeiro e operação entram quando os respectivos módulos forem entregues
- * (o backend informa isso em summary.sections).
+ * Cartões de financeiro entram quando o módulo for entregue (o backend informa isso em summary.sections).
  */
 export function HomePage() {
   const { session, status, can } = useSession();
@@ -32,6 +86,13 @@ export function HomePage() {
       <PageHeader
         title={`Olá, ${session?.user.name.split(' ')[0]}`}
         description={companyName ? `${companyName} · situação atual do sistema.` : 'Situação atual do sistema.'}
+        actions={
+          can('os.cadastrar') ? (
+            <Button leftSection={<IconPlus size={16} />} onClick={() => navigate('/os/nova')}>
+              Nova OS
+            </Button>
+          ) : undefined
+        }
       />
 
       <Card mb="lg">
@@ -75,6 +136,8 @@ export function HomePage() {
           </Stack>
         )}
       </Card>
+
+      {summary.data?.os && <OrdersOverview os={summary.data.os} />}
 
       <SimpleGrid cols={{ base: 1, md: 3 }}>
         <Card>

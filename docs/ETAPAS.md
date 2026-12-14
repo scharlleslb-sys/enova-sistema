@@ -126,3 +126,38 @@ Igual à Etapa 1 (`pnpm dev`). A migration `0001_dados_empresa` é aplicada auto
 ### Pendente
 - OS do cliente e do equipamento (histórico de atendimentos, manutenções e garantias): Etapa 4 em diante.
 - A cópia automática de `Documentos\ENOVA` para `C:\ENOVA\Dados` só pode ser conferida no Windows.
+
+## Etapa 4 — Ordens de serviço (concluída em 2026-12-14)
+
+### O que foi desenvolvido
+- **Abertura guiada da OS** em seis passos (cliente, equipamento, defeito relatado, avaliação visual e acessórios,
+  fotos, confirmação). Cliente e equipamento podem ser cadastrados ali mesmo. Vindo da ficha do cliente ou do
+  equipamento, já começa com eles escolhidos. Aviso quando o equipamento já tem OS em aberto.
+- **Numeração sequencial** sem repetição (nº 1, 2, 3...), tirada na mesma transação da gravação.
+- **Os 11 status oficiais** com as cores do prompt, transições controladas, observação opcional em cada mudança,
+  "quem retirou" na entrega e justificativa obrigatória no cancelamento.
+- **Ficha da OS**: defeito relatado, diagnóstico técnico e observações editáveis; avaliação de entrada; fotos da OS;
+  histórico imutável com antes/depois.
+- **Lista de OS** com pesquisa por número, cliente, telefone, documento ou equipamento, filtro por status (chips
+  coloridos) e por OS paradas; aba "Ordens de serviço" nas fichas de cliente e equipamento.
+- **PDF da OS** com dados da empresa, cliente, equipamento, defeito, diagnóstico, avaliação, acessórios e assinaturas.
+- **Início**: cartões por status, indicadores do dia e do mês e alertas de OS paradas, orçamentos aguardando
+  aprovação e equipamentos prontos aguardando retirada, todos levando à lista filtrada.
+
+### Arquivos principais
+- `packages/contracts/src/orders.ts`, `packages/core/src/orders.ts`, `packages/core/src/dashboard.ts`
+- `packages/data/src/repositories-orders.ts`, `migrations/0003_ordens_servico.sql`
+- `apps/desktop/src/renderer/src/pages/orders/*`, `components/OsStatusBadge.tsx`, `components/RelatedOrders.tsx`,
+  `pages/HomePage.tsx`
+
+### Testes realizados
+- 63 testes de regras (Node e Electron): numeração, transições, permissões, cancelamento, histórico imutável
+  (gatilhos), aviso de OS em aberto, pesquisa e filtros, painel.
+- Ponta a ponta no aplicativo real: abertura guiada completa com cliente, equipamento e foto novos; mudança de
+  status; diagnóstico; histórico; PDF; segunda OS do mesmo equipamento pela ficha com aviso; cancelamento com
+  justificativa; cartões do Início levando à lista filtrada; pesquisa pelo número.
+- Não regressão: testes das Etapas 1 a 3 continuam passando (4 de 4 testes de tela).
+
+### Pendente
+- Orçamento, aprovação, serviços e peças da OS, e pagamentos: próximas etapas.
+

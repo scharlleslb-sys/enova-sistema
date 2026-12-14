@@ -2,7 +2,7 @@ import { Alert, Anchor, Badge, Button, Card, Group, Loader, SimpleGrid, Stack, T
 import { useDisclosure } from '@mantine/hooks';
 import { modals } from '@mantine/modals';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { IconArrowLeft, IconDeviceLaptop, IconEdit, IconHistory, IconPlus, IconTrash } from '@tabler/icons-react';
+import { IconArrowLeft, IconClipboardList, IconDeviceLaptop, IconEdit, IconHistory, IconPlus, IconTrash } from '@tabler/icons-react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { CUSTOMER_KINDS, EQUIPMENT_TYPES, formatCep, formatDocument, formatPhone } from '@enova/contracts';
 import { call } from '../../lib/api';
@@ -11,6 +11,7 @@ import { notify } from '../../lib/notify';
 import { useSession } from '../../lib/session';
 import { PageHeader } from '../../components/PageHeader';
 import { HistoryList } from '../../components/HistoryList';
+import { RelatedOrders } from '../../components/RelatedOrders';
 import { CustomerFormModal } from './CustomerForm';
 import { EquipmentFormModal } from '../equipment/EquipmentForm';
 
@@ -66,6 +67,11 @@ export function CustomerDetailPage() {
         description={`${CUSTOMER_KINDS[c.kind]} · cadastrado em ${formatDateTime(c.createdAt)}`}
         actions={
           <Group gap="xs">
+            {can('os.cadastrar') && (
+              <Button leftSection={<IconClipboardList size={16} />} onClick={() => navigate(`/os/nova?cliente=${c.id}`)}>
+                Nova OS
+              </Button>
+            )}
             {can('clientes.editar') && (
               <Button variant="default" leftSection={<IconEdit size={16} />} onClick={edit.open}>
                 Editar
@@ -111,6 +117,11 @@ export function CustomerDetailPage() {
           <Tabs.Tab value="equipamentos" leftSection={<IconDeviceLaptop size={16} />}>
             Equipamentos ({c.equipmentCount})
           </Tabs.Tab>
+          {can('os.visualizar') && (
+            <Tabs.Tab value="os" leftSection={<IconClipboardList size={16} />}>
+              Ordens de serviço
+            </Tabs.Tab>
+          )}
           <Tabs.Tab value="historico" leftSection={<IconHistory size={16} />}>
             Histórico
           </Tabs.Tab>
@@ -161,6 +172,11 @@ export function CustomerDetailPage() {
             )}
           </Card>
         </Tabs.Panel>
+        {can('os.visualizar') && (
+          <Tabs.Panel value="os">
+            <RelatedOrders customerId={c.id} />
+          </Tabs.Panel>
+        )}
         <Tabs.Panel value="historico">
           <Card>
             <HistoryList items={history.data} loading={history.isLoading} />

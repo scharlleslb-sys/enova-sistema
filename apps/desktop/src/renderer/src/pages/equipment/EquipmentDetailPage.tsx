@@ -2,7 +2,7 @@ import { Alert, Anchor, Button, Card, Group, Loader, SimpleGrid, Tabs, Text } fr
 import { useDisclosure } from '@mantine/hooks';
 import { modals } from '@mantine/modals';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { IconArrowLeft, IconClipboardCheck, IconEdit, IconHistory, IconPhoto, IconTrash } from '@tabler/icons-react';
+import { IconArrowLeft, IconClipboardCheck, IconClipboardList, IconEdit, IconHistory, IconPhoto, IconTrash } from '@tabler/icons-react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { EQUIPMENT_CONFIG_FIELDS, EQUIPMENT_CONFIG_LABELS, EQUIPMENT_TYPES } from '@enova/contracts';
 import { call } from '../../lib/api';
@@ -11,6 +11,7 @@ import { notify } from '../../lib/notify';
 import { useSession } from '../../lib/session';
 import { PageHeader } from '../../components/PageHeader';
 import { HistoryList } from '../../components/HistoryList';
+import { RelatedOrders } from '../../components/RelatedOrders';
 import { EquipmentFormModal } from './EquipmentForm';
 import { PhotosPanel } from './PhotosPanel';
 import { InspectionPanel } from './InspectionPanel';
@@ -62,6 +63,11 @@ export function EquipmentDetailPage() {
         description={`${EQUIPMENT_TYPES[e.type]} · cadastrado em ${formatDateTime(e.createdAt)}`}
         actions={
           <Group gap="xs">
+            {can('os.cadastrar') && (
+              <Button leftSection={<IconClipboardList size={16} />} onClick={() => navigate(`/os/nova?cliente=${e.customerId}&equipamento=${e.id}`)}>
+                Nova OS
+              </Button>
+            )}
             {editable && (
               <Button variant="default" leftSection={<IconEdit size={16} />} onClick={edit.open}>
                 Editar
@@ -114,6 +120,11 @@ export function EquipmentDetailPage() {
           <Tabs.Tab value="avaliacao" leftSection={<IconClipboardCheck size={16} />}>
             Avaliação visual ({inspections.length})
           </Tabs.Tab>
+          {can('os.visualizar') && (
+            <Tabs.Tab value="os" leftSection={<IconClipboardList size={16} />}>
+              Ordens de serviço
+            </Tabs.Tab>
+          )}
           <Tabs.Tab value="historico" leftSection={<IconHistory size={16} />}>
             Histórico
           </Tabs.Tab>
@@ -124,6 +135,11 @@ export function EquipmentDetailPage() {
         <Tabs.Panel value="avaliacao">
           <InspectionPanel equipmentId={e.id} inspections={inspections} editable={editable} />
         </Tabs.Panel>
+        {can('os.visualizar') && (
+          <Tabs.Panel value="os">
+            <RelatedOrders customerId={e.customerId} equipmentId={e.id} />
+          </Tabs.Panel>
+        )}
         <Tabs.Panel value="historico">
           <Card>
             <HistoryList items={history.data} loading={history.isLoading} />
