@@ -277,6 +277,10 @@ describe('financeiro: taxas de cartão, faturamento e recebimento', () => {
     expect(o2.receivedCents).toBe(10000);
     expect(o2.toSettle.totalNetCents).toBe(0);
 
+    // Relatório em PDF do período
+    const doc = await env.finance.reportPdf(ctx, schemas['finance.reportPdf'].parse({ from: TODAY, to: TODAY }));
+    expect(doc.relativePath).toMatch(/^Financeiro\/2026\/financeiro-/);
+
     // Período sem nada
     const vazio = await overview(env, ctx, '2026-11-01', '2026-11-30');
     expect(vazio.receivedCents).toBe(0);

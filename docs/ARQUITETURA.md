@@ -196,6 +196,40 @@ Modelo completo planejado (próximas etapas): ver seção "Modelagem inicial do 
   com pagamento parcial entra só pelo que falta. Não faz parte do saldo do caixa.
 - Permissões: `caixa.visualizar`, `caixa.abrir_fechar`, `caixa.lancar`, `caixa.reabrir` (+ perfil administrador).
 
+## 6.7 Estoque
+
+- O estoque do produto só muda por movimentação (`stock_movements`, imutável por gatilhos): inicial, entrada
+  (custo médio), saída com motivo, ajuste de inventário, uso e devolução de OS, compra e compra cancelada. Cada uma
+  guarda data, quantidade, saldo depois, motivo, usuário e origem (OS, compra, fornecedor).
+- Peças da OS (`syncOrderStock` em `core/stock.ts`): saem do estoque no evento configurado em `stock.consumeOn`
+  (padrão: serviço concluído; ou orçamento aprovado, ou entregue). Orçamento não aprovado nunca baixa. Cancelar a OS
+  ou recusar o orçamento devolve. Alterar itens depois da baixa ajusta a diferença. "Dar baixa agora" força a baixa.
+- OS entregue ou cancelada pode ser **reaberta** (`orders.reopen`, permissão `os.reabrir`), com status de destino e
+  motivo; fica no histórico e na auditoria, e o estoque é recalculado.
+
+## 6.8 Financeiro
+
+- Nada é contado duas vezes (`ledgerBetween` em `core/finance.ts`):
+  - recebimento de OS: o pagamento da OS é a origem (o caixa só espelha);
+  - entrada avulsa e saída do caixa: receita e despesa; retirada do dono fica fora do resultado; sangria e
+    suprimento não contam (só mudam o dinheiro de lugar);
+  - conta quitada **pelo caixa**: conta o lançamento do caixa (`cash_movements.bill_id`); cancelar esse lançamento
+    reabre a conta;
+  - conta quitada **fora do caixa** (banco): conta a própria conta.
+- Contas a pagar e a receber (`finance_bills`): número, categoria, fornecedor/cliente, vencimento; nunca apagadas
+  (gatilho), canceladas com motivo; valor travado depois de paga.
+- Compras (`purchases`, `purchase_items`): dão entrada no estoque com custo médio e geram a conta a pagar (a prazo ou
+  paga na hora, pelo caixa ou banco). Cancelar a compra tira as peças do estoque e cancela a conta em aberto; compra
+  já paga exige desfazer o pagamento antes.
+- Taxas e prazos de cartão: `payment_methods.fee_bp` (centésimos de %) e `settle_days`. Cada pagamento guarda a taxa
+  e o dia em que cai na conta (`payments.fee_cents`, `available_on`) na hora do recebimento; mudar a taxa não altera o
+  passado.
+- Visão do período: faturamento (OS concluídas, serviços e produtos) × recebido (bruto, taxas, líquido) × despesas ×
+  resultado; pendências de hoje (saldo das OS aprovadas, contas a receber/pagar, vencidas, cartões a cair); grupos por
+  forma de pagamento e por categoria; relatório em PDF (`Financeiro/`). Datas no horário de Brasília.
+- Permissões: `financeiro.visualizar`, `financeiro.lancar`, `financeiro.editar` (compras exigem também
+  `estoque.movimentar`).
+
 ## 7. Segurança
 
 - Janela com `contextIsolation`, `sandbox`, sem `nodeIntegration`, CSP restritiva e bloqueio de navegação externa.

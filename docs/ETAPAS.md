@@ -255,5 +255,41 @@ Igual à Etapa 1 (`pnpm dev`). A migration `0001_dados_empresa` é aplicada auto
 - Não regressão: 7 de 7 testes de tela passando.
 
 ### Pendente
-- Taxas e prazos de cartão (valor líquido que cai na conta): Etapa 8 (financeiro).
+- Taxas e prazos de cartão (valor líquido que cai na conta): feito na Etapa 8.
 
+
+## Etapa 8 — Estoque e financeiro (2026-12-14, aguardando aprovação)
+
+### O que foi desenvolvido
+- **Estoque** no menu: saldo por produto (valor pelo custo, no mínimo, negativos, reservado em OS), entradas com custo
+  médio e fornecedor, saídas com motivo, ajuste de inventário, histórico por produto e geral, fornecedores.
+- Peças da OS saem do estoque no momento configurado (padrão: serviço concluído); cancelamento ou recusa devolvem.
+  Aviso na aba Orçamento com "Dar baixa agora".
+- Pedido do Scharlles: **Reabrir OS** entregue ou cancelada, com motivo, histórico e auditoria.
+- **Financeiro** no menu: resumo do período (faturamento × recebido × taxas × despesas × resultado; posição de hoje com
+  a receber, a pagar, vencidas e cartões a cair; por forma de pagamento; por categoria; PDF), lançamentos do período,
+  contas a pagar e a receber (quitação pelo caixa ou pelo banco, edição, cancelamento) e compras (entrada no estoque
+  + conta a pagar).
+- Taxa e prazo de cada forma de pagamento em Configurações › Formas de pagamento.
+- Painel: recebido hoje e no mês, faturamento do mês (serviços e produtos), despesas, resultado, a receber, a pagar;
+  alertas de contas vencidas e estoque negativo.
+
+### Arquivos principais
+- `packages/contracts/src/stock.ts`, `packages/contracts/src/finance.ts`
+- `packages/core/src/stock.ts`, `packages/core/src/finance.ts`; ajustes em `orders.ts`, `catalog.ts`, `payments.ts`, `cash.ts`, `dashboard.ts`
+- `packages/data/src/repositories-stock.ts`, `packages/data/src/repositories-finance.ts`
+- `packages/data/migrations/0007_estoque.sql`, `0008_financeiro.sql`
+- `apps/desktop/src/renderer/src/pages/stock/StockPage.tsx`, `pages/finance/FinancePage.tsx`; ajustes em
+  `ProductsPage.tsx`, `OrderDetailPage.tsx`, `PaymentMethodsTab.tsx`, `HomePage.tsx`, `Shell.tsx`
+
+### Testes realizados
+- 95 testes de regras (99 no Electron), incluindo: movimentações e custo médio, imutabilidade, baixa e devolução das
+  peças da OS por regra, reabertura; contas pagas pelo caixa e pelo banco sem contar duas vezes, cancelamento do
+  lançamento do caixa reabrindo a conta, duplicidade, permissões; taxa e prazo do cartão guardados no recebimento,
+  faturamento × recebimento, estorno; compras com estoque, conta e cancelamento; relatório em PDF.
+- Ponta a ponta no aplicativo real: estoque completo com OS cancelada e reaberta; taxa do cartão, compra a prazo,
+  conta vencida no painel, pagamento fora do caixa, resumo e lançamentos.
+- Não regressão: 9 de 9 testes de tela passando.
+
+### Pendente
+- Relatório do total que entrou no mês: Etapa 10 (Relatórios), como pedido.
