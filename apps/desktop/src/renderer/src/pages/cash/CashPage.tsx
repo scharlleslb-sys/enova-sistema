@@ -144,11 +144,13 @@ export function CashPage() {
           ) : (
             <Stack>
               {isOpen && d ? (
-                <SessionView detail={d} onChange={refresh} />
+                <SessionView detail={d} onChange={refresh} forecast={current.data!.forecast} />
               ) : (
-                <OpenCard pending={current.data!.pending} rule={current.data!.rule} onOpened={refresh} />
+                <>
+                  <OpenCard pending={current.data!.pending} rule={current.data!.rule} onOpened={refresh} />
+                  <ForecastCard forecast={current.data!.forecast} />
+                </>
               )}
-              <ForecastCard forecast={current.data!.forecast} />
             </Stack>
           )}
         </Tabs.Panel>
@@ -297,7 +299,7 @@ function OpenCard({
 }
 
 /** Resumo e movimentações de um caixa (aberto ou fechado). */
-function SessionView({ detail, onChange }: { detail: CashSessionDetailDTO; onChange(): void }) {
+function SessionView({ detail, onChange, forecast }: { detail: CashSessionDetailDTO; onChange(): void; forecast?: CashForecastDTO }) {
   const { can } = useSession();
   const s = detail.session;
   const sum = detail.summary;
@@ -416,6 +418,7 @@ function SessionView({ detail, onChange }: { detail: CashSessionDetailDTO; onCha
           </Group>
         </Card>
       )}
+      {forecast && <ForecastCard forecast={forecast} />}
       {kinds.length > 0 && (
         <Card>
           <Text fw={600} mb="xs">
