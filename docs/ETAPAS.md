@@ -283,13 +283,16 @@ Igual à Etapa 1 (`pnpm dev`). A migration `0001_dados_empresa` é aplicada auto
   `ProductsPage.tsx`, `OrderDetailPage.tsx`, `PaymentMethodsTab.tsx`, `HomePage.tsx`, `Shell.tsx`
 
 ### Testes realizados
-- 95 testes de regras (99 no Electron), incluindo: movimentações e custo médio, imutabilidade, baixa e devolução das
+- 96 testes de regras (100 no Electron), incluindo: movimentações e custo médio, imutabilidade, baixa e devolução das
   peças da OS por regra, reabertura; contas pagas pelo caixa e pelo banco sem contar duas vezes, cancelamento do
   lançamento do caixa reabrindo a conta, duplicidade, permissões; taxa e prazo do cartão guardados no recebimento,
   faturamento × recebimento, estorno; compras com estoque, conta e cancelamento; relatório em PDF.
 - Ponta a ponta no aplicativo real: estoque completo com OS cancelada e reaberta; taxa do cartão, compra a prazo,
   conta vencida no painel, pagamento fora do caixa, resumo e lançamentos.
 - Não regressão: 9 de 9 testes de tela passando.
+
+- Ajuste pedido pelo Scharlles: o líquido desconta só o custo das peças usadas nas OS finalizadas (pelo custo do
+  produto quando saiu do estoque); compras de peças viram estoque e não contam de novo como despesa.
 
 ### Pendente
 - Relatório do total que entrou no mês: Etapa 10 (Relatórios), como pedido.

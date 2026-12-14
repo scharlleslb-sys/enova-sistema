@@ -413,6 +413,7 @@ export interface DashboardSummaryDTO {
     receivedMonthCents: number;
     receivedNetMonthCents: number;
     expensesMonthCents: number;
+    partsCostMonthCents: number;
     resultMonthCents: number;
     /** Faturamento do mês (OS concluídas), separado em serviços e produtos. */
     billingMonthCents: number;

@@ -715,6 +715,8 @@ export interface StockMovementRepository {
   }>;
   /** Quanto de cada item da OS já saiu do estoque (soma das saídas menos devoluções), por item. */
   consumedByOrder(orderId: string): Promise<{ orderItemId: string; productId: string; productName: string; qty: number }[]>;
+  /** Custo das peças que saíram do estoque para a OS (saídas − devoluções), pelo custo gravado na movimentação. */
+  partsCostByOrder(orderId: string): Promise<{ costCents: number; movements: number }>;
   /** Peças lançadas em OS abertas que ainda não saíram do estoque, por produto. */
   reservedByProduct(productIds: string[]): Promise<Record<string, number>>;
 }

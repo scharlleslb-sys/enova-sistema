@@ -209,16 +209,30 @@ export interface FinanceOverviewDTO {
   from: string;
   to: string;
   /** Faturamento: valor das OS concluídas no período (serviços e produtos), recebido ou não. */
-  billing: { totalCents: number; servicesCents: number; productsCents: number; orders: number };
+  billing: {
+    totalCents: number;
+    servicesCents: number;
+    productsCents: number;
+    orders: number;
+    /** Custo das peças usadas nessas OS (custo do produto quando saiu do estoque). */
+    partsCostCents: number;
+    /** Faturamento − custo das peças. */
+    grossProfitCents: number;
+  };
   /** Recebimento efetivo no período. */
   receivedCents: number;
   /** Taxas de cartão sobre o recebido. */
   feesCents: number;
   /** Recebido menos as taxas. */
   receivedNetCents: number;
+  /** Custo das peças usadas nas OS finalizadas no período. */
+  partsCostCents: number;
+  /** Despesas da empresa, sem as compras de peças/mercadorias (essas viram estoque e entram pelo custo da peça usada). */
   expensesCents: number;
+  /** Compras de peças/mercadorias pagas no período (só informativo: não entra no resultado). */
+  purchasesPaidCents: number;
   withdrawalsCents: number;
-  /** Resultado: recebido líquido − despesas. */
+  /** Resultado: recebido − taxas − custo das peças usadas − despesas. */
   resultCents: number;
   /** Hoje, sem depender do período. */
   pending: {

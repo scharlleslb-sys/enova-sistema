@@ -221,6 +221,11 @@ Modelo completo planejado (próximas etapas): ver seção "Modelagem inicial do 
 - Compras (`purchases`, `purchase_items`): dão entrada no estoque com custo médio e geram a conta a pagar (a prazo ou
   paga na hora, pelo caixa ou banco). Cancelar a compra tira as peças do estoque e cancela a conta em aberto; compra
   já paga exige desfazer o pagamento antes.
+- Custo das peças (pedido do Scharlles): cada saída de peça para a OS guarda o custo médio do momento
+  (`stock_movements.unit_cost_cents`). O resultado desconta só o custo das peças das OS finalizadas no período
+  (OS que ainda não baixou o estoque usa o custo atual do produto). Compra de peças/mercadorias (categoria `compra`)
+  vira estoque e não é despesa no resultado, para não contar o mesmo custo duas vezes; aparece à parte como
+  "compras pagas". Resultado = recebido − taxas − custo das peças usadas − despesas.
 - Taxas e prazos de cartão: `payment_methods.fee_bp` (centésimos de %) e `settle_days`. Cada pagamento guarda a taxa
   e o dia em que cai na conta (`payments.fee_cents`, `available_on`) na hora do recebimento; mudar a taxa não altera o
   passado.

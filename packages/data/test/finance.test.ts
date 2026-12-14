@@ -363,7 +363,11 @@ describe('financeiro: compras', () => {
       ),
     ).toMatch(/já foi paga/);
     const o = await overview(env, ctx);
-    expect(o.expensesByCategory).toEqual([expect.objectContaining({ label: 'Compras de peças e mercadorias', amountCents: 20000 })]);
+    // Compra de peça vira estoque: não é despesa (o custo entra quando a peça é usada numa OS finalizada)
+    expect(o.expensesCents).toBe(0);
+    expect(o.expensesByCategory).toEqual([]);
+    expect(o.purchasesPaidCents).toBe(20000);
+    expect(o.resultCents).toBe(0);
   });
 
   it('respeita as permissões do financeiro', async () => {
@@ -381,5 +385,72 @@ describe('financeiro: compras', () => {
     const emp = (await env.auth.resolve(s.token)).ctx;
     expect(await fail(overview(env, emp))).toMatch(/FORBIDDEN/);
     expect(await fail(bill(env, emp, { kind: 'pagar', description: 'Luz', category: 'energia', amountCents: 100 }))).toMatch(/FORBIDDEN/);
+  });
+});
+
+describe('financeiro: custo das peças usadas', () => {
+  it('desconta só o custo das peças das OS finalizadas (exemplo: recebe R$ 1.000, peça custou R$ 200, líquido R$ 800)', async () => {
+    const env = setup();
+    const { ctx } = await withAdmin(env);
+    const m = await methods(env, ctx);
+    const ssd = await env.catalog.createProduct(
+      ctx,
+      schemas['products.create'].parse({ data: { name: 'SSD 480GB', priceCents: 40000, costCents: 20000, stockQty: 0, minStock: 0 } }),
+    );
+    // Compra da peça paga na hora: vira estoque, não despesa
+    await env.finance.createPurchase(
+      ctx,
+      schemas['purchases.create'].parse({
+        requestId: randomUUID(),
+        purchasedOn: TODAY,
+        items: [{ productId: ssd.id, quantity: 2, unitCostCents: 20000 }],
+        payment: { mode: 'pago', via: 'conta', methodId: m.pix.id },
+      }),
+    );
+    const addSsd = (orderId: string) =>
+      env.catalog.addItem(
+        ctx,
+        schemas['orders.addItem'].parse({ orderId, kind: 'produto', catalogId: ssd.id, values: { quantity: 1, unitPriceCents: 40000 } }),
+      );
+
+    // OS finalizada: serviço R$ 600 + SSD R$ 400 = R$ 1.000
+    const a = await orderWithService(env, ctx, 60000, 'Ana Prado');
+    await addSsd(a.id);
+    await approve(env, ctx, a.id);
+    await pay(env, ctx, a.id, m.pix.id, 100000);
+    await go(env, ctx, a.id, 'em_avaliacao');
+    await go(env, ctx, a.id, 'servico_em_andamento');
+    await go(env, ctx, a.id, 'servico_concluido');
+
+    // OS ainda aberta com a outra peça: o custo dela não entra
+    const b = await orderWithService(env, ctx, 10000, 'Bruno Costa');
+    await addSsd(b.id);
+    await approve(env, ctx, b.id);
+
+    // O custo do produto muda depois: vale o custo de quando a peça saiu do estoque
+    const p = await env.catalog.getProduct(ctx, ssd.id);
+    await env.catalog.updateProduct(
+      ctx,
+      schemas['products.update'].parse({
+        id: p.id,
+        version: p.version,
+        data: { name: p.name, priceCents: 40000, costCents: 25000, minStock: 0 },
+      }),
+    );
+
+    const o = await overview(env, ctx);
+    expect(o.receivedCents).toBe(100000);
+    expect(o.partsCostCents).toBe(20000);
+    expect(o.billing).toMatchObject({
+      totalCents: 100000,
+      productsCents: 40000,
+      partsCostCents: 20000,
+      grossProfitCents: 80000,
+      orders: 1,
+    });
+    expect(o.expensesCents).toBe(0);
+    expect(o.purchasesPaidCents).toBe(40000);
+    expect(o.resultCents).toBe(80000);
+    expect((await env.dashboard.summary(ctx)).finance).toMatchObject({ partsCostMonthCents: 20000, resultMonthCents: 80000 });
   });
 });

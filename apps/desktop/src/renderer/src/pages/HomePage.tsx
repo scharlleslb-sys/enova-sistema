@@ -144,7 +144,12 @@ function FinanceOverview({ f }: { f: NonNullable<DashboardSummaryDTO['finance']>
       value: formatMoney(f.billingMonthCents),
       hint: `${f.ordersMonth} OS · serviços ${formatMoney(f.servicesMonthCents)} · produtos ${formatMoney(f.productsMonthCents)}`,
     },
-    { label: 'Despesas do mês', value: formatMoney(f.expensesMonthCents), hint: `Resultado: ${formatMoney(f.resultMonthCents)}` },
+    {
+      label: 'Líquido do mês',
+      value: formatMoney(f.resultMonthCents),
+      hint: `Custo das peças: ${formatMoney(f.partsCostMonthCents)} · despesas: ${formatMoney(f.expensesMonthCents)}`,
+      color: f.resultMonthCents < 0 ? 'red.7' : undefined,
+    },
     { label: 'A receber', value: formatMoney(f.receivableCents), hint: `Cartões a cair: ${formatMoney(f.toSettleNetCents)}` },
     {
       label: 'A pagar',

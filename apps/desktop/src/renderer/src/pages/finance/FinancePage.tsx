@@ -213,30 +213,37 @@ function SummaryTab({ period }: { period: Period }) {
           Relatório em PDF
         </Button>
       </Group>
-      <SimpleGrid cols={{ base: 2, md: 5 }}>
+      <SimpleGrid cols={{ base: 2, md: 3, lg: 6 }}>
         <Stat
           label="Faturamento"
           value={formatMoney(o.billing.totalCents)}
-          hint={`${o.billing.orders} OS concluída(s) · serviços ${formatMoney(o.billing.servicesCents)} · produtos ${formatMoney(o.billing.productsCents)}`}
+          hint={`${o.billing.orders} OS finalizada(s) · serviços ${formatMoney(o.billing.servicesCents)} · produtos ${formatMoney(o.billing.productsCents)} · lucro bruto ${formatMoney(o.billing.grossProfitCents)}`}
         />
-        <Stat
-          label="Recebido"
-          value={formatMoney(o.receivedCents)}
-          hint={`Líquido das taxas: ${formatMoney(o.receivedNetCents)}`}
-          color="green.8"
-        />
+        <Stat label="Recebido" value={formatMoney(o.receivedCents)} color="green.8" hint="Valor bruto que entrou" />
         <Stat label="Taxas de cartão" value={formatMoney(o.feesCents)} />
+        <Stat
+          label="Custo das peças usadas"
+          value={formatMoney(o.partsCostCents)}
+          hint="Só das OS finalizadas no período, pelo custo do produto"
+        />
         <Stat
           label="Despesas"
           value={formatMoney(o.expensesCents)}
           color="red.7"
-          hint={o.withdrawalsCents ? `Retiradas (fora): ${formatMoney(o.withdrawalsCents)}` : undefined}
+          hint={
+            [
+              o.purchasesPaidCents ? `Compras de peças pagas (viram estoque): ${formatMoney(o.purchasesPaidCents)}` : null,
+              o.withdrawalsCents ? `Retiradas (fora): ${formatMoney(o.withdrawalsCents)}` : null,
+            ]
+              .filter(Boolean)
+              .join(' · ') || undefined
+          }
         />
         <Stat
-          label="Resultado"
+          label="Resultado (líquido)"
           value={formatMoney(o.resultCents)}
           color={o.resultCents < 0 ? 'red.7' : 'green.8'}
-          hint="Recebido líquido − despesas"
+          hint="Recebido − taxas − custo das peças − despesas"
         />
       </SimpleGrid>
       <Text fw={600} mt="xs">
@@ -303,8 +310,9 @@ function SummaryTab({ period }: { period: Period }) {
         </Card>
       )}
       <Text size="xs" c="dimmed">
-        Faturamento é o valor das OS concluídas no período, recebido ou não. Recebido é o dinheiro que entrou (pagamentos das OS, entradas
-        avulsas do caixa e contas recebidas). Taxas e prazos dos cartões ficam em Configurações › Formas de pagamento.
+        Faturamento é o valor das OS finalizadas no período, recebido ou não. Recebido é o dinheiro que entrou (pagamentos das OS, entradas
+        avulsas do caixa e contas recebidas). O custo de cada peça entra no resultado quando ela é usada numa OS finalizada; por isso a
+        compra de peças não é descontada de novo como despesa. Taxas e prazos dos cartões ficam em Configurações › Formas de pagamento.
       </Text>
     </Stack>
   );

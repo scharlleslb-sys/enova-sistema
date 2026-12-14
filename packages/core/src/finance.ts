@@ -253,19 +253,29 @@ export async function financeOverview(repos: Repositories, from: string, to: str
   const today = localDay(now);
   const ledger = await ledgerBetween(repos, start, end);
   const income = ledger.filter((e) => e.type === 'receita');
-  const expenses = ledger.filter((e) => e.type === 'despesa');
+  // Compras de peças/mercadorias viram estoque: entram no resultado pelo custo da peça usada na OS, não pelo pagamento.
+  const expenses = ledger.filter((e) => e.type === 'despesa' && e.category !== 'compra');
+  const purchases = ledger.filter((e) => e.type === 'despesa' && e.category === 'compra');
   const withdrawals = ledger.filter((e) => e.type === 'retirada');
 
-  const billing = { totalCents: 0, servicesCents: 0, productsCents: 0, orders: 0 };
+  const billing = { totalCents: 0, servicesCents: 0, productsCents: 0, orders: 0, partsCostCents: 0, grossProfitCents: 0 };
   for (const o of await repos.orders.listConcludedBetween(start, end)) {
-    const q = toQuoteDTO(o, (await repos.orderItems.listByOrder(o.id)).map(toItemDTO));
+    const items = await repos.orderItems.listByOrder(o.id);
+    const q = toQuoteDTO(o, items.map(toItemDTO));
     if (q.finalCents <= 0) continue;
+    // Custo das peças: o que saiu do estoque para a OS; se ainda não saiu (regra de baixa na entrega), o custo atual do produto.
+    const used = await repos.stockMovements.partsCostByOrder(o.id);
+    if (used.movements) billing.partsCostCents += used.costCents;
+    else
+      for (const i of items)
+        if (i.kind === 'produto') billing.partsCostCents += i.quantity * ((await repos.products.findById(i.catalogId))?.costCents ?? 0);
     billing.orders += 1;
     billing.totalCents += q.finalCents;
     // Desconto geral fica com os serviços para que serviços + produtos = total.
     billing.productsCents += q.productsTotalCents - q.productsGroupDiscountCents;
   }
   billing.servicesCents = billing.totalCents - billing.productsCents;
+  billing.grossProfitCents = billing.totalCents - billing.partsCostCents;
 
   const forecast = await cashForecast(repos);
   const open = await repos.bills.list({ status: 'aberto', today, limit: 100_000, offset: 0 });
@@ -296,9 +306,11 @@ export async function financeOverview(repos: Repositories, from: string, to: str
     receivedCents,
     feesCents,
     receivedNetCents: receivedCents - feesCents,
+    partsCostCents: billing.partsCostCents,
     expensesCents,
+    purchasesPaidCents: sum(purchases),
     withdrawalsCents: sum(withdrawals),
-    resultCents: receivedCents - feesCents - expensesCents,
+    resultCents: receivedCents - feesCents - billing.partsCostCents - expensesCents,
     pending: {
       ordersCents: forecast.totalCents,
       ordersCount: forecast.items.length,
@@ -662,15 +674,18 @@ export class FinanceService {
         <div class="box"><h3>Resultado do período</h3><table class="kv">
           ${row('Recebido', money(o.receivedCents))}
           ${row('Taxas de cartão', `− ${money(o.feesCents)}`)}
-          ${row('Recebido líquido', money(o.receivedNetCents))}
+          ${row('Custo das peças usadas nas OS finalizadas', `− ${money(o.partsCostCents)}`)}
           ${row('Despesas', `− ${money(o.expensesCents)}`)}
-          ${row('Resultado', money(o.resultCents), 'strong')}
+          ${row('Resultado (líquido)', money(o.resultCents), 'strong')}
+          ${row('Compras de peças pagas (viram estoque, fora do resultado)', money(o.purchasesPaidCents))}
           ${row('Retiradas do dono (fora do resultado)', money(o.withdrawalsCents))}
         </table></div>
         <div class="box"><h3>Faturamento × recebimento</h3><table class="kv">
           ${row(`Faturamento (${o.billing.orders} OS concluídas)`, money(o.billing.totalCents))}
           ${row('Serviços', money(o.billing.servicesCents))}
           ${row('Produtos', money(o.billing.productsCents))}
+          ${row('Custo das peças usadas', `− ${money(o.billing.partsCostCents)}`)}
+          ${row('Lucro bruto das OS', money(o.billing.grossProfitCents))}
           ${row('Recebido no período', money(o.receivedCents), 'strong')}
           ${row(`A receber das OS (${o.pending.ordersCount})`, money(o.pending.ordersCents))}
           ${row(`Contas a receber (${o.pending.receivableCount})`, money(o.pending.receivableCents))}
@@ -682,7 +697,7 @@ export class FinanceService {
       ${groupTable('Recebido por forma de pagamento', o.byMethod, true)}
       <div class="cols">
         ${groupTable('Receitas por categoria', o.incomeByCategory, false)}
-        ${groupTable('Despesas por categoria', o.expensesByCategory, false)}
+        ${groupTable('Despesas por categoria (sem compras de peças)', o.expensesByCategory, false)}
       </div>
       <div class="box"><h3>Lançamentos (${ledger.length})</h3>${
         ledger.length

@@ -101,7 +101,8 @@ export async function moveStock(
       kind: m.kind,
       quantity: m.quantity,
       balanceAfter: balance,
-      unitCostCents: m.unitCostCents ?? null,
+      // Peça usada/devolvida na OS guarda o custo médio do momento: é o custo da peça no resultado do financeiro.
+      unitCostCents: m.unitCostCents ?? (m.kind === 'uso_os' || m.kind === 'devolucao_os' ? p.costCents : null),
       reason: m.reason ?? null,
       requestId: m.requestId ?? null,
       supplierId: m.supplierId ?? null,

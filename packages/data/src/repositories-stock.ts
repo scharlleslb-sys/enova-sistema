@@ -3,7 +3,7 @@ import { normalizeSearch, type SupplierInput } from '@enova/contracts';
 import type { AuditMeta, StockMovementRecord, StockMovementRepository, SupplierRecord, SupplierRepository } from '@enova/core';
 import type { Db } from './database';
 import { writeChange } from './repositories';
-import { serviceOrderItems, serviceOrders, stockMovements, suppliers } from './schema';
+import { products, serviceOrderItems, serviceOrders, stockMovements, suppliers } from './schema';
 
 /*
  * Repositórios da Etapa 8 (estoque e fornecedores).
@@ -164,6 +164,19 @@ class SqliteStockMovementRepository implements StockMovementRepository {
       .groupBy(stockMovements.orderItemId, stockMovements.productId, stockMovements.productName)
       .all()
       .map((r) => ({ orderItemId: r.orderItemId!, productId: r.productId, productName: r.productName, qty: Number(r.qty) }));
+  }
+
+  async partsCostByOrder(orderId: string) {
+    const r = this.db
+      .select({
+        cost: sql<number>`coalesce(sum(-${stockMovements.quantity} * coalesce(${stockMovements.unitCostCents}, ${products.costCents}, 0)), 0)`,
+        n: count(),
+      })
+      .from(stockMovements)
+      .innerJoin(products, eq(products.id, stockMovements.productId))
+      .where(and(eq(stockMovements.orderId, orderId), inArray(stockMovements.kind, ['uso_os', 'devolucao_os'])))
+      .get();
+    return { costCents: Number(r?.cost ?? 0), movements: Number(r?.n ?? 0) };
   }
 
   async reservedByProduct(productIds: string[]) {

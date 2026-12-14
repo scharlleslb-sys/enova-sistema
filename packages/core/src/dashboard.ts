@@ -209,6 +209,7 @@ export class DashboardService {
         receivedMonthCents: month.receivedCents,
         receivedNetMonthCents: month.receivedNetCents,
         expensesMonthCents: month.expensesCents,
+        partsCostMonthCents: month.partsCostCents,
         resultMonthCents: month.resultCents,
         billingMonthCents: month.billing.totalCents,
         servicesMonthCents: month.billing.servicesCents,
