@@ -82,7 +82,14 @@ export function PhotosPanel({
         <Text fw={600}>Fotografias ({photos.length})</Text>
         <Group gap="xs">
           {!orderId && (
-            <Button size="xs" variant="default" leftSection={<IconFileTypePdf size={14} />} onClick={() => report.mutate()} loading={report.isPending} disabled={!photos.length}>
+            <Button
+              size="xs"
+              variant="default"
+              leftSection={<IconFileTypePdf size={14} />}
+              onClick={() => report.mutate()}
+              loading={report.isPending}
+              disabled={!photos.length}
+            >
               Relatório fotográfico
             </Button>
           )}
@@ -103,11 +110,18 @@ export function PhotosPanel({
           {grouped.map((g) => (
             <div key={g.key}>
               <Text size="sm" fw={600} mb={6}>
-                {PHOTO_CATEGORIES[g.key]} <Badge variant="light" size="sm">{g.items.length}</Badge>
+                {PHOTO_CATEGORIES[g.key]}{' '}
+                <Badge variant="light" size="sm">
+                  {g.items.length}
+                </Badge>
               </Text>
               <SimpleGrid cols={{ base: 3, md: 5 }} spacing="sm">
                 {g.items.map((p) => (
-                  <UnstyledButton key={p.id} onClick={() => setViewing(p)} aria-label={`Ampliar foto ${p.description ?? PHOTO_CATEGORIES[p.category]}`}>
+                  <UnstyledButton
+                    key={p.id}
+                    onClick={() => setViewing(p)}
+                    aria-label={`Ampliar foto ${p.description ?? PHOTO_CATEGORIES[p.category]}`}
+                  >
                     <div className="enova-image-frame" style={{ height: 120 }}>
                       {p.thumbDataUrl ? <img src={p.thumbDataUrl} alt={p.description ?? ''} /> : <Text size="xs">Arquivo ausente</Text>}
                     </div>
@@ -138,8 +152,21 @@ export function PhotosPanel({
               ))}
             </SimpleGrid>
             <SimpleGrid cols={2}>
-              <Select label="Categoria" data={CATEGORY_OPTIONS} value={category} onChange={(v) => v && setCategory(v as PhotoCategory)} allowDeselect={false} />
-              <Textarea label="Descrição (opcional)" autosize minRows={1} value={description} onChange={(e) => setDescription(e.currentTarget.value)} maxLength={500} />
+              <Select
+                label="Categoria"
+                data={CATEGORY_OPTIONS}
+                value={category}
+                onChange={(v) => v && setCategory(v as PhotoCategory)}
+                allowDeselect={false}
+              />
+              <Textarea
+                label="Descrição (opcional)"
+                autosize
+                minRows={1}
+                value={description}
+                onChange={(e) => setDescription(e.currentTarget.value)}
+                maxLength={500}
+              />
             </SimpleGrid>
             <Text size="xs" c="dimmed">
               Os arquivos são copiados para a pasta Fotografias do ENOVA sem alteração (só fotos acima de 2400 px são reduzidas).
@@ -161,8 +188,23 @@ export function PhotosPanel({
   );
 }
 
-function PhotoViewer({ photo, editable, onClose, onChanged }: { photo: PhotoDTO | null; editable: boolean; onClose(): void; onChanged(p: PhotoDTO | null): void }) {
-  const full = useQuery({ queryKey: ['photo', photo?.id], queryFn: () => call('photos.image', { id: photo!.id }), enabled: !!photo, staleTime: Infinity });
+function PhotoViewer({
+  photo,
+  editable,
+  onClose,
+  onChanged,
+}: {
+  photo: PhotoDTO | null;
+  editable: boolean;
+  onClose(): void;
+  onChanged(p: PhotoDTO | null): void;
+}) {
+  const full = useQuery({
+    queryKey: ['photo', photo?.id],
+    queryFn: () => call('photos.image', { id: photo!.id }),
+    enabled: !!photo,
+    staleTime: Infinity,
+  });
   const [category, setCategory] = useState<PhotoCategory | null>(null);
   const [description, setDescription] = useState<string | null>(null);
   const cat = category ?? photo?.category ?? 'completo';
@@ -200,7 +242,13 @@ function PhotoViewer({ photo, editable, onClose, onChanged }: { photo: PhotoDTO 
       {photo && (
         <Stack>
           <div className="enova-image-frame" style={{ height: '62vh' }}>
-            {full.isLoading ? <Loader /> : full.data ? <Image src={full.data.dataUrl} alt={photo.description ?? ''} fit="contain" h="100%" w="auto" /> : <Text>Arquivo não encontrado.</Text>}
+            {full.isLoading ? (
+              <Loader />
+            ) : full.data ? (
+              <Image src={full.data.dataUrl} alt={photo.description ?? ''} fit="contain" h="100%" w="auto" />
+            ) : (
+              <Text>Arquivo não encontrado.</Text>
+            )}
           </div>
           <Text size="xs" c="dimmed">
             {formatDateTime(photo.createdAt)}
@@ -209,12 +257,30 @@ function PhotoViewer({ photo, editable, onClose, onChanged }: { photo: PhotoDTO 
           {editable ? (
             <>
               <SimpleGrid cols={2}>
-                <Select label="Categoria" data={CATEGORY_OPTIONS} value={cat} onChange={(v) => v && setCategory(v as PhotoCategory)} allowDeselect={false} />
-                <Textarea label="Descrição" autosize minRows={1} value={desc} onChange={(e) => setDescription(e.currentTarget.value)} maxLength={500} />
+                <Select
+                  label="Categoria"
+                  data={CATEGORY_OPTIONS}
+                  value={cat}
+                  onChange={(v) => v && setCategory(v as PhotoCategory)}
+                  allowDeselect={false}
+                />
+                <Textarea
+                  label="Descrição"
+                  autosize
+                  minRows={1}
+                  value={desc}
+                  onChange={(e) => setDescription(e.currentTarget.value)}
+                  maxLength={500}
+                />
               </SimpleGrid>
               <Group justify="space-between">
                 <Group gap="xs">
-                  <Button variant="default" leftSection={<IconRefresh size={16} />} onClick={() => replace.mutate()} loading={replace.isPending}>
+                  <Button
+                    variant="default"
+                    leftSection={<IconRefresh size={16} />}
+                    onClick={() => replace.mutate()}
+                    loading={replace.isPending}
+                  >
                     Substituir
                   </Button>
                   <Button
@@ -225,7 +291,9 @@ function PhotoViewer({ photo, editable, onClose, onChanged }: { photo: PhotoDTO 
                     onClick={() =>
                       modals.openConfirmModal({
                         title: 'Excluir foto',
-                        children: <Text size="sm">A foto sai do cadastro do equipamento. O arquivo continua guardado na pasta de dados.</Text>,
+                        children: (
+                          <Text size="sm">A foto sai do cadastro do equipamento. O arquivo continua guardado na pasta de dados.</Text>
+                        ),
                         labels: { confirm: 'Excluir', cancel: 'Cancelar' },
                         confirmProps: { color: 'red' },
                         onConfirm: () => remove.mutate(),

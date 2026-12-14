@@ -1,5 +1,23 @@
 import { useEffect, useState } from 'react';
-import { Alert, Anchor, Button, Card, Group, List, Loader, Modal, SimpleGrid, Spoiler, Stack, Tabs, Text, Textarea, TextInput, Timeline, Title } from '@mantine/core';
+import {
+  Alert,
+  Anchor,
+  Button,
+  Card,
+  Group,
+  List,
+  Loader,
+  Modal,
+  SimpleGrid,
+  Spoiler,
+  Stack,
+  Tabs,
+  Text,
+  Textarea,
+  TextInput,
+  Timeline,
+  Title,
+} from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { IconArrowLeft, IconClipboardCheck, IconFileTypePdf, IconHistory, IconPhoto, IconReceipt, IconTool } from '@tabler/icons-react';
@@ -191,7 +209,6 @@ export function OrderDetailPage() {
   );
 }
 
-
 function TextsCard({ detail, final, onSaved }: { detail: OsDetailDTO; final: boolean; onSaved(): void }) {
   const session = useSession();
   const o = detail.order;
@@ -204,7 +221,14 @@ function TextsCard({ detail, final, onSaved }: { detail: OsDetailDTO; final: boo
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [o.version]);
   const save = useMutation({
-    mutationFn: () => call('orders.updateTexts', { id: o.id, version: o.version, ...form.values, diagnosis: form.values.diagnosis || null, notes: form.values.notes || null }),
+    mutationFn: () =>
+      call('orders.updateTexts', {
+        id: o.id,
+        version: o.version,
+        ...form.values,
+        diagnosis: form.values.diagnosis || null,
+        notes: form.values.notes || null,
+      }),
     onSuccess: () => {
       notify.ok('OS atualizada.');
       onSaved();
@@ -316,13 +340,23 @@ function EventsCard({ detail }: { detail: OsDetailDTO }) {
         {detail.events.map((e) => {
           const color = e.toStatus ? OS_STATUS_BY_KEY[e.toStatus].color : 'var(--mantine-color-gray-5)';
           return (
-            <Timeline.Item key={e.id} bullet={<span style={{ display: 'block', width: 14, height: 14, borderRadius: 7, background: color }} />} title={<Text size="sm">{e.summary}</Text>}>
+            <Timeline.Item
+              key={e.id}
+              bullet={<span style={{ display: 'block', width: 14, height: 14, borderRadius: 7, background: color }} />}
+              title={<Text size="sm">{e.summary}</Text>}
+            >
               <Text size="xs" c="dimmed">
                 {formatDateTime(e.at)}
                 {e.userName ? ` · ${e.userName}` : ''}
               </Text>
               {(e.before || e.after) && (
-                <Spoiler maxHeight={0} showLabel="Ver antes e depois" hideLabel="Ocultar" mt={2} styles={{ control: { fontSize: "var(--mantine-font-size-xs)" } }}>
+                <Spoiler
+                  maxHeight={0}
+                  showLabel="Ver antes e depois"
+                  hideLabel="Ocultar"
+                  mt={2}
+                  styles={{ control: { fontSize: 'var(--mantine-font-size-xs)' } }}
+                >
                   <SimpleGrid cols={2} mt={4}>
                     <div>
                       <Text size="xs" c="dimmed">
@@ -351,7 +385,17 @@ function EventsCard({ detail }: { detail: OsDetailDTO }) {
   );
 }
 
-function StatusModal({ detail, target, onClose, onDone }: { detail: OsDetailDTO; target: OsStatusKey | null; onClose(): void; onDone(): void }) {
+function StatusModal({
+  detail,
+  target,
+  onClose,
+  onDone,
+}: {
+  detail: OsDetailDTO;
+  target: OsStatusKey | null;
+  onClose(): void;
+  onDone(): void;
+}) {
   const [note, setNote] = useState('');
   const [deliveredTo, setDeliveredTo] = useState('');
   useEffect(() => {
@@ -359,7 +403,14 @@ function StatusModal({ detail, target, onClose, onDone }: { detail: OsDetailDTO;
     setDeliveredTo(detail.customer.name);
   }, [target, detail.customer.name]);
   const change = useMutation({
-    mutationFn: () => call('orders.changeStatus', { id: detail.order.id, version: detail.order.version, to: target!, note: note || null, deliveredTo: target === 'entregue' ? deliveredTo : null }),
+    mutationFn: () =>
+      call('orders.changeStatus', {
+        id: detail.order.id,
+        version: detail.order.version,
+        to: target!,
+        note: note || null,
+        deliveredTo: target === 'entregue' ? deliveredTo : null,
+      }),
     onSuccess: (o) => {
       notify.ok(`OS nº ${o.number}: ${OS_STATUS_BY_KEY[o.status].label}.`);
       onClose();
@@ -370,7 +421,12 @@ function StatusModal({ detail, target, onClose, onDone }: { detail: OsDetailDTO;
   if (!target) return null;
   const cancel = target === 'cancelada';
   return (
-    <Modal opened onClose={onClose} title={cancel ? `Cancelar a OS nº ${detail.order.number}` : `Mudar status da OS nº ${detail.order.number}`} centered>
+    <Modal
+      opened
+      onClose={onClose}
+      title={cancel ? `Cancelar a OS nº ${detail.order.number}` : `Mudar status da OS nº ${detail.order.number}`}
+      centered
+    >
       <Stack>
         <Group gap="xs">
           <OsStatusBadge status={detail.order.status} />
@@ -378,7 +434,12 @@ function StatusModal({ detail, target, onClose, onDone }: { detail: OsDetailDTO;
           <OsStatusBadge status={target} />
         </Group>
         {target === 'entregue' && (
-          <TextInput label="Quem retirou o equipamento" value={deliveredTo} onChange={(e) => setDeliveredTo(e.currentTarget.value)} maxLength={160} />
+          <TextInput
+            label="Quem retirou o equipamento"
+            value={deliveredTo}
+            onChange={(e) => setDeliveredTo(e.currentTarget.value)}
+            maxLength={160}
+          />
         )}
         <Textarea
           label={cancel ? 'Justificativa do cancelamento' : 'Observação (opcional)'}
@@ -394,7 +455,12 @@ function StatusModal({ detail, target, onClose, onDone }: { detail: OsDetailDTO;
           <Button variant="default" onClick={onClose}>
             Voltar
           </Button>
-          <Button color={OS_STATUS_BY_KEY[target].color} onClick={() => change.mutate()} loading={change.isPending} disabled={cancel && note.trim().length < 5}>
+          <Button
+            color={OS_STATUS_BY_KEY[target].color}
+            onClick={() => change.mutate()}
+            loading={change.isPending}
+            disabled={cancel && note.trim().length < 5}
+          >
             {cancel ? 'Cancelar OS' : 'Confirmar'}
           </Button>
         </Group>

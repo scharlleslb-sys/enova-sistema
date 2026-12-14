@@ -89,7 +89,11 @@ class SqliteUserRepository implements UserRepository {
   }
 
   private one(where: ReturnType<typeof eq>): UserRecord | null {
-    const row = this.db.select().from(users).where(and(where, isNull(users.deletedAt))).get();
+    const row = this.db
+      .select()
+      .from(users)
+      .where(and(where, isNull(users.deletedAt)))
+      .get();
     return row ? this.map(row) : null;
   }
 
@@ -307,7 +311,14 @@ class SqliteAuditRepository implements AuditRepository {
     if (filter.userId) conds.push(eq(auditLog.userId, filter.userId));
     if (filter.action) conds.push(sql`${auditLog.action} like ${filter.action + '%'}`);
     const where = conds.length ? and(...conds) : undefined;
-    const rows = this.db.select().from(auditLog).where(where).orderBy(desc(auditLog.at), desc(auditLog.id)).limit(filter.limit).offset(filter.offset).all();
+    const rows = this.db
+      .select()
+      .from(auditLog)
+      .where(where)
+      .orderBy(desc(auditLog.at), desc(auditLog.id))
+      .limit(filter.limit)
+      .offset(filter.offset)
+      .all();
     const total = this.db.select({ n: count() }).from(auditLog).where(where).get()?.n ?? 0;
     return {
       total,
@@ -354,7 +365,18 @@ class SqliteCompanyRepository implements CompanyRepository {
   constructor(private readonly db: Db) {}
 
   private map(r: typeof companyProfile.$inferSelect): CompanyRecord {
-    const { documentPreferencesJson, createdAt: _c, createdBy: _cb, updatedBy: _ub, deletedAt: _d, deletedBy: _db, originDeviceId: _o, legacyId: _l, updatedAt, ...rest } = r;
+    const {
+      documentPreferencesJson,
+      createdAt: _c,
+      createdBy: _cb,
+      updatedBy: _ub,
+      deletedAt: _d,
+      deletedBy: _db,
+      originDeviceId: _o,
+      legacyId: _l,
+      updatedAt,
+      ...rest
+    } = r;
     return { ...rest, documentPreferences: JSON.parse(documentPreferencesJson), updatedAt: new Date(updatedAt) } as CompanyRecord;
   }
 
@@ -372,7 +394,15 @@ class SqliteCompanyRepository implements CompanyRepository {
     const at = meta.at.toISOString();
     this.db
       .insert(companyProfile)
-      .values({ id, ...this.values(data), createdAt: at, updatedAt: at, createdBy: meta.actorId, updatedBy: meta.actorId, originDeviceId: meta.deviceId })
+      .values({
+        id,
+        ...this.values(data),
+        createdAt: at,
+        updatedAt: at,
+        createdBy: meta.actorId,
+        updatedBy: meta.actorId,
+        originDeviceId: meta.deviceId,
+      })
       .run();
     const saved = (await this.getCurrent())!;
     writeChange(this.db, 'company_profile', id, 'insert', saved.version, data, meta);
@@ -414,7 +444,15 @@ class SqliteCompanyRepository implements CompanyRepository {
     const at = meta.at.toISOString();
     this.db
       .insert(companyAssets)
-      .values({ ...a, active: true, createdAt: at, updatedAt: at, createdBy: meta.actorId, updatedBy: meta.actorId, originDeviceId: meta.deviceId })
+      .values({
+        ...a,
+        active: true,
+        createdAt: at,
+        updatedAt: at,
+        createdBy: meta.actorId,
+        updatedBy: meta.actorId,
+        originDeviceId: meta.deviceId,
+      })
       .run();
     writeChange(this.db, 'company_assets', a.id, 'insert', 1, { ...a, active: true }, meta);
     return { ...a, active: true, updatedAt: meta.at };
@@ -457,7 +495,15 @@ class SqliteDocumentIssueRepository implements DocumentIssueRepository {
         deviceId: r.deviceId,
       })
       .run();
-    writeChange(this.db, 'document_issues', r.id, 'insert', 1, { ...r, issuedAt: r.issuedAt.toISOString() }, { actorId: r.issuedBy, deviceId: r.deviceId, at: r.issuedAt });
+    writeChange(
+      this.db,
+      'document_issues',
+      r.id,
+      'insert',
+      1,
+      { ...r, issuedAt: r.issuedAt.toISOString() },
+      { actorId: r.issuedBy, deviceId: r.deviceId, at: r.issuedAt },
+    );
   }
 
   async findById(id: string) {

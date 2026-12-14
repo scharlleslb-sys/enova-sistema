@@ -26,7 +26,14 @@ export function OrdersPage() {
 
   const list = useQuery({
     queryKey: ['orders', q, statuses.join(','), staleOnly, page],
-    queryFn: () => call('orders.list', { query: q, statuses: statuses.length ? statuses : undefined, staleOnly, limit: PAGE, offset: (page - 1) * PAGE }),
+    queryFn: () =>
+      call('orders.list', {
+        query: q,
+        statuses: statuses.length ? statuses : undefined,
+        staleOnly,
+        limit: PAGE,
+        offset: (page - 1) * PAGE,
+      }),
     placeholderData: (prev) => prev,
   });
 

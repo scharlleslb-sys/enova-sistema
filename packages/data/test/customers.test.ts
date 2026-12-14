@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { companyInputSchema, customerInputSchema, equipmentInputSchema, inspectionInputSchema, schemas, type Permission } from '@enova/contracts';
+import {
+  companyInputSchema,
+  customerInputSchema,
+  equipmentInputSchema,
+  inspectionInputSchema,
+  schemas,
+  type Permission,
+} from '@enova/contracts';
 import { AppError } from '@enova/core';
 import { setup, withAdmin, type Env } from './helpers';
 
@@ -29,7 +36,17 @@ const newCustomer = (env: Env, ctx: Parameters<Env['customers']['create']>[0], d
   env.customers.create(ctx, schemas['customers.create'].parse({ data, confirmDuplicates: confirm }));
 
 const notebook = (customerId: string, extra: Record<string, unknown> = {}) =>
-  equipmentInputSchema.parse({ customerId, type: 'notebook', brand: 'Dell', model: 'Inspiron 15', serialNumber: 'ABC123', cpu: 'i5', ram: '8 GB', gpu: 'MX', ...extra });
+  equipmentInputSchema.parse({
+    customerId,
+    type: 'notebook',
+    brand: 'Dell',
+    model: 'Inspiron 15',
+    serialNumber: 'ABC123',
+    cpu: 'i5',
+    ram: '8 GB',
+    gpu: 'MX',
+    ...extra,
+  });
 
 async function employee(env: Env, admin: Parameters<Env['customers']['create']>[0], permissions: Permission[]) {
   await env.users.create(admin, { name: 'Maria', username: 'maria', email: null, role: 'funcionario', password: 'Senha1234', permissions });
@@ -52,7 +69,13 @@ describe('validações de cliente e equipamento', () => {
     const e = notebook('0190f5c2-0000-7000-8000-000000000000');
     expect(e.gpu).toBeNull(); // notebook comum não tem placa de vídeo dedicada no cadastro
     expect(e.cpu).toBe('i5');
-    const console = equipmentInputSchema.parse({ customerId: '0190f5c2-0000-7000-8000-000000000000', type: 'console', brand: 'Sony', cpu: 'x', storage: '1 TB' });
+    const console = equipmentInputSchema.parse({
+      customerId: '0190f5c2-0000-7000-8000-000000000000',
+      type: 'console',
+      brand: 'Sony',
+      cpu: 'x',
+      storage: '1 TB',
+    });
     expect(console.cpu).toBeNull();
     expect(console.storage).toBe('1 TB');
   });
@@ -64,7 +87,9 @@ describe('validações de cliente e equipamento', () => {
   it('avaliação: "Outros" precisa de descrição e itens não se repetem', () => {
     const id = '0190f5c2-0000-7000-8000-000000000000';
     expect(inspectionInputSchema.safeParse({ equipmentId: id, generalCondition: 'bom', items: [{ key: 'outros' }] }).success).toBe(false);
-    expect(inspectionInputSchema.safeParse({ equipmentId: id, generalCondition: 'bom', items: [{ key: 'riscos' }, { key: 'riscos' }] }).success).toBe(false);
+    expect(
+      inspectionInputSchema.safeParse({ equipmentId: id, generalCondition: 'bom', items: [{ key: 'riscos' }, { key: 'riscos' }] }).success,
+    ).toBe(false);
     expect(inspectionInputSchema.safeParse({ equipmentId: id, items: [] }).success).toBe(false); // estado geral obrigatório
   });
 });
@@ -111,7 +136,8 @@ describe('clientes', () => {
     const env = setup();
     const { ctx } = await withAdmin(env);
     const c = await newCustomer(env, ctx);
-    const upd = (version: number, data = joao({ phone: '11911112222' })) => env.customers.update(ctx, schemas['customers.update'].parse({ id: c.id, version, data }));
+    const upd = (version: number, data = joao({ phone: '11911112222' })) =>
+      env.customers.update(ctx, schemas['customers.update'].parse({ id: c.id, version, data }));
     const saved = await upd(c.version);
     expect(saved.phone).toBe('11911112222');
     expect(saved.version).toBe(2);
@@ -120,7 +146,9 @@ describe('clientes', () => {
     const h = await env.customers.history(ctx, c.id);
     expect(h[0]!.summary).toBe('Alterou telefone do cliente João da Silva.');
     expect(h.at(-1)!.summary).toBe('Cadastrou o cliente João da Silva.');
-    const changes = env.opened.sqlite.prepare("select count(*) n from change_log where entity='customers' and entity_id=?").get(c.id) as { n: number };
+    const changes = env.opened.sqlite.prepare("select count(*) n from change_log where entity='customers' and entity_id=?").get(c.id) as {
+      n: number;
+    };
     expect(changes.n).toBe(2);
   });
 
@@ -163,7 +191,10 @@ describe('equipamentos', () => {
     const a = await newCustomer(env, ctx);
     const b = await newCustomer(env, ctx, joao({ name: 'Beatriz Souza', document: null, phone: null, email: null }));
     const e1 = await env.equipment.create(ctx, notebook(a.id));
-    await env.equipment.create(ctx, equipmentInputSchema.parse({ customerId: a.id, type: 'console', brand: 'Sony', model: 'PlayStation 5' }));
+    await env.equipment.create(
+      ctx,
+      equipmentInputSchema.parse({ customerId: a.id, type: 'console', brand: 'Sony', model: 'PlayStation 5' }),
+    );
     expect((await env.customers.get(ctx, a.id)).equipment).toHaveLength(2);
     expect((await env.equipment.list(ctx, { query: 'abc123', limit: 50, offset: 0 })).items.map((i) => i.id)).toEqual([e1.id]);
     expect((await env.equipment.list(ctx, { query: 'beatriz', limit: 50, offset: 0 })).total).toBe(0);
@@ -171,7 +202,9 @@ describe('equipamentos', () => {
 
     await env.equipment.update(ctx, schemas['equipment.update'].parse({ id: e1.id, version: e1.version, data: notebook(b.id) }));
     expect((await env.equipment.get(ctx, e1.id)).equipment.customerName).toBe('Beatriz Souza');
-    expect((await env.customers.history(ctx, a.id)).map((h) => h.summary)).toContain('Equipamento Notebook Dell Inspiron 15 transferido para Beatriz Souza.');
+    expect((await env.customers.history(ctx, a.id)).map((h) => h.summary)).toContain(
+      'Equipamento Notebook Dell Inspiron 15 transferido para Beatriz Souza.',
+    );
     expect((await env.customers.history(ctx, b.id)).map((h) => h.summary)).toContain(
       'Transferiu o equipamento Notebook Dell Inspiron 15 de João da Silva para Beatriz Souza.',
     );
@@ -212,12 +245,18 @@ describe('equipamentos', () => {
     const { ctx } = await withAdmin(env);
     const c = await newCustomer(env, ctx);
     const e = await env.equipment.create(ctx, notebook(c.id));
-    const added = await env.equipment.addPhotos(ctx, schemas['photos.add'].parse({ equipmentId: e.id, filePaths: ['/a.jpg', '/b.jpg'], category: 'tela', description: 'Tela trincada' }));
+    const added = await env.equipment.addPhotos(
+      ctx,
+      schemas['photos.add'].parse({ equipmentId: e.id, filePaths: ['/a.jpg', '/b.jpg'], category: 'tela', description: 'Tela trincada' }),
+    );
     expect(added).toHaveLength(2);
     expect(added[0]!.thumbDataUrl).toMatch(/^data:image\/jpeg;base64,/);
     expect([...env.files.files.keys()].filter((k) => k.startsWith(`Fotografias/Equipamentos/${e.id}/`))).toHaveLength(4); // foto + miniatura
 
-    await env.equipment.updatePhoto(ctx, schemas['photos.update'].parse({ id: added[0]!.id, category: 'avarias', description: 'Canto quebrado' }));
+    await env.equipment.updatePhoto(
+      ctx,
+      schemas['photos.update'].parse({ id: added[0]!.id, category: 'avarias', description: 'Canto quebrado' }),
+    );
     const replaced = await env.equipment.replacePhoto(ctx, { id: added[1]!.id, filePath: '/c.jpg' });
     expect(replaced.category).toBe('tela');
     const old = env.opened.sqlite.prepare('select deleted_at from photos where id=?').get(added[1]!.id) as { deleted_at: string };
@@ -250,7 +289,12 @@ describe('equipamentos', () => {
     const c = await newCustomer(env, ctx);
     const e = await env.equipment.create(ctx, notebook(c.id));
     expect(await code(env.equipment.photoReport(ctx, e.id))).toBe('INVALID_STATE');
-    await expect(env.equipment.addPhotos(ctx, schemas['photos.add'].parse({ equipmentId: e.id, filePaths: ['/ok.jpg', '/x.txt'], category: 'outros' }))).rejects.toThrow();
+    await expect(
+      env.equipment.addPhotos(
+        ctx,
+        schemas['photos.add'].parse({ equipmentId: e.id, filePaths: ['/ok.jpg', '/x.txt'], category: 'outros' }),
+      ),
+    ).rejects.toThrow();
     expect((await env.equipment.get(ctx, e.id)).photos).toHaveLength(0);
   });
 
@@ -261,8 +305,12 @@ describe('equipamentos', () => {
     const e = await env.equipment.create(ctx, notebook(c.id));
     await env.equipment.addPhotos(ctx, schemas['photos.add'].parse({ equipmentId: e.id, filePaths: ['/a.jpg'], category: 'completo' }));
     await env.equipment.remove(ctx, e.id);
-    const n = env.opened.sqlite.prepare('select count(*) n from photos where equipment_id=? and deleted_at is not null').get(e.id) as { n: number };
+    const n = env.opened.sqlite.prepare('select count(*) n from photos where equipment_id=? and deleted_at is not null').get(e.id) as {
+      n: number;
+    };
     expect(n.n).toBe(1);
-    expect((await env.customers.history(ctx, c.id))[0]!.summary).toBe('Excluiu o equipamento Notebook Dell Inspiron 15 de João da Silva (e 1 foto(s)).');
+    expect((await env.customers.history(ctx, c.id))[0]!.summary).toBe(
+      'Excluiu o equipamento Notebook Dell Inspiron 15 de João da Silva (e 1 foto(s)).',
+    );
   });
 });

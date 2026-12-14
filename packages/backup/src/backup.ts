@@ -11,7 +11,17 @@ import { integrityCheck, tableCounts } from '@enova/data';
 import { readStreamToBuffer, sha256File, walkZip, writeZip, type ZipInput } from './zip';
 
 /** Pastas da pasta de dados que entram no backup (além do banco). */
-export const BACKUP_FOLDERS = ['Fotografias', 'Documentos', 'Clientes', 'Equipamentos', 'OrdensServico', 'Laudos', 'Garantias', 'Relatorios', 'Empresa'];
+export const BACKUP_FOLDERS = [
+  'Fotografias',
+  'Documentos',
+  'Clientes',
+  'Equipamentos',
+  'OrdensServico',
+  'Laudos',
+  'Garantias',
+  'Relatorios',
+  'Empresa',
+];
 const DB_ENTRY = 'database/enova.db';
 const MANIFEST_ENTRY = 'manifest.json';
 

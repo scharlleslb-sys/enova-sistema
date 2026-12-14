@@ -56,24 +56,41 @@ export class DashboardService {
           to: '/configuracoes/empresa',
         });
       } else if (!(await this.uow.read.company.activeAssets()).some((a) => a.kind === 'logo')) {
-        alerts.push({ level: 'info', title: 'Logo não cadastrada', message: 'Insira a logo original para usar nos documentos e na tela.', to: '/configuracoes/empresa' });
+        alerts.push({
+          level: 'info',
+          title: 'Logo não cadastrada',
+          message: 'Insira a logo original para usar nos documentos e na tela.',
+          to: '/configuracoes/empresa',
+        });
       }
     }
 
     if (can(ctx, 'backup.executar')) {
       const last = await this.sources.lastVerifiedBackupAt();
       if (!last) {
-        alerts.push({ level: 'critical', title: 'Nenhum backup feito', message: 'Faça o primeiro backup e guarde uma cópia fora do computador.', to: '/configuracoes/backup' });
+        alerts.push({
+          level: 'critical',
+          title: 'Nenhum backup feito',
+          message: 'Faça o primeiro backup e guarde uma cópia fora do computador.',
+          to: '/configuracoes/backup',
+        });
       } else {
         const days = Math.floor((now.getTime() - last.getTime()) / 86_400_000);
         if (days >= 3) {
-          alerts.push({ level: 'warning', title: `Último backup há ${days} dias`, message: 'Faça um backup novo para não arriscar perder dados.', to: '/configuracoes/backup' });
+          alerts.push({
+            level: 'warning',
+            title: `Último backup há ${days} dias`,
+            message: 'Faça um backup novo para não arriscar perder dados.',
+            to: '/configuracoes/backup',
+          });
         }
       }
     }
 
     if (can(ctx, 'usuarios.visualizar')) {
-      const pending = (await this.uow.read.users.list({ includeBlocked: false })).filter((u) => u.mustChangePassword && u.id !== ctx.userId);
+      const pending = (await this.uow.read.users.list({ includeBlocked: false })).filter(
+        (u) => u.mustChangePassword && u.id !== ctx.userId,
+      );
       if (pending.length) {
         alerts.push({
           level: 'info',
@@ -87,10 +104,19 @@ export class DashboardService {
     let os: DashboardSummaryDTO['os'] = null;
     if (can(ctx, 'os.visualizar')) {
       const counts = await this.uow.read.orders.countByStatus();
-      const byStatus = Object.fromEntries(OS_STATUS_KEYS.map((k) => [k, counts[k] ?? 0])) as Record<(typeof OS_STATUS_KEYS)[number], number>;
+      const byStatus = Object.fromEntries(OS_STATUS_KEYS.map((k) => [k, counts[k] ?? 0])) as Record<
+        (typeof OS_STATUS_KEYS)[number],
+        number
+      >;
       const { dayStart, monthStart } = localBounds(now);
       const st = await this.uow.read.orders.stats({ dayStart, monthStart, staleBefore: new Date(now.getTime() - STALE_DAYS * 86_400_000) });
-      os = { byStatus, enteredToday: st.enteredToday, concludedMonth: st.concludedMonth, deliveredMonth: st.deliveredMonth, avgConclusionHours: st.avgConclusionHours };
+      os = {
+        byStatus,
+        enteredToday: st.enteredToday,
+        concludedMonth: st.concludedMonth,
+        deliveredMonth: st.deliveredMonth,
+        avgConclusionHours: st.avgConclusionHours,
+      };
       if (st.staleOpen)
         alerts.push({
           level: 'warning',

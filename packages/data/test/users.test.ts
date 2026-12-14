@@ -39,10 +39,28 @@ describe('usuários e permissões', () => {
     const { ctx } = await withAdmin(env);
     await employee(env, ctx);
     expect(
-      await code(env.users.create(ctx, { name: 'Outra', username: 'MARIA', email: null, role: 'funcionario', password: 'Senha1234', permissions: [] })),
+      await code(
+        env.users.create(ctx, {
+          name: 'Outra',
+          username: 'MARIA',
+          email: null,
+          role: 'funcionario',
+          password: 'Senha1234',
+          permissions: [],
+        }),
+      ),
     ).toBe('CONFLICT');
     expect(
-      await code(env.users.create(ctx, { name: 'Outra', username: 'outra', email: 'maria@enova.com.br', role: 'funcionario', password: 'Senha1234', permissions: [] })),
+      await code(
+        env.users.create(ctx, {
+          name: 'Outra',
+          username: 'outra',
+          email: 'maria@enova.com.br',
+          role: 'funcionario',
+          password: 'Senha1234',
+          permissions: [],
+        }),
+      ),
     ).toBe('CONFLICT');
   });
 
@@ -52,15 +70,26 @@ describe('usuários e permissões', () => {
     const { ctx: maria } = await employee(env, admin, ['clientes.visualizar']);
     expect(await code(env.users.list(maria, { includeBlocked: true }))).toBe('FORBIDDEN');
     expect(await code(env.audit.list(maria, { limit: 10, offset: 0 }))).toBe('FORBIDDEN');
-    expect(await code(env.settings.updateSecurity(maria, { maxLoginAttempts: 3, lockoutMinutes: 5, idleLockMinutes: 5 }))).toBe('FORBIDDEN');
+    expect(await code(env.settings.updateSecurity(maria, { maxLoginAttempts: 3, lockoutMinutes: 5, idleLockMinutes: 5 }))).toBe(
+      'FORBIDDEN',
+    );
     // Funcionário com permissão de gerenciar usuários não pode criar administrador
     const { ctx: gestor } = await (async () => {
-      await env.users.create(admin, { name: 'Gestor', username: 'gestor', email: null, role: 'funcionario', password: 'Senha1234', permissions: ['usuarios.gerenciar'] });
+      await env.users.create(admin, {
+        name: 'Gestor',
+        username: 'gestor',
+        email: null,
+        role: 'funcionario',
+        password: 'Senha1234',
+        permissions: ['usuarios.gerenciar'],
+      });
       const s = await env.auth.login({ login: 'gestor', password: 'Senha1234', keepConnected: false });
       return env.auth.resolve(s.token);
     })();
     expect(
-      await code(env.users.create(gestor, { name: 'X', username: 'xadm', email: null, role: 'admin', password: 'Senha1234', permissions: [] })),
+      await code(
+        env.users.create(gestor, { name: 'X', username: 'xadm', email: null, role: 'admin', password: 'Senha1234', permissions: [] }),
+      ),
     ).toBe('FORBIDDEN');
   });
 

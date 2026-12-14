@@ -1,13 +1,42 @@
 import { useState } from 'react';
-import { Badge, Button, Card, Checkbox, Group, List, Modal, Radio, SimpleGrid, Stack, Text, Textarea, TextInput, Title } from '@mantine/core';
+import {
+  Badge,
+  Button,
+  Card,
+  Checkbox,
+  Group,
+  List,
+  Modal,
+  Radio,
+  SimpleGrid,
+  Stack,
+  Text,
+  Textarea,
+  TextInput,
+  Title,
+} from '@mantine/core';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { IconClipboardCheck } from '@tabler/icons-react';
-import { ACCESSORIES, BATTERY_OPTIONS, GENERAL_CONDITIONS, INSPECTION_ITEMS, inspectionInputSchema, type GeneralCondition, type InspectionDTO } from '@enova/contracts';
+import {
+  ACCESSORIES,
+  BATTERY_OPTIONS,
+  GENERAL_CONDITIONS,
+  INSPECTION_ITEMS,
+  inspectionInputSchema,
+  type GeneralCondition,
+  type InspectionDTO,
+} from '@enova/contracts';
 import { call } from '../../lib/api';
 import { formatDateTime } from '../../lib/format';
 import { notify } from '../../lib/notify';
 
-const CONDITION_COLORS: Record<GeneralCondition, string> = { excelente: 'teal', bom: 'enova', regular: 'yellow', ruim: 'orange', danificado: 'red' };
+const CONDITION_COLORS: Record<GeneralCondition, string> = {
+  excelente: 'teal',
+  bom: 'enova',
+  regular: 'yellow',
+  ruim: 'orange',
+  danificado: 'red',
+};
 const conditionName = (c: GeneralCondition) => GENERAL_CONDITIONS[c].split(':')[0];
 
 export type Marks = Record<string, { on: boolean; note: string }>;
@@ -43,7 +72,8 @@ export function ObservedChecklist({
                 onChange={(e) => {
                   const on = e.currentTarget.checked;
                   const next = { ...marks, [key]: { ...m, on } };
-                  if (on && exclusive.includes(key)) for (const k of exclusive) if (k !== key && next[k]) next[k] = { ...next[k]!, on: false };
+                  if (on && exclusive.includes(key))
+                    for (const k of exclusive) if (k !== key && next[k]) next[k] = { ...next[k]!, on: false };
                   onChange(next);
                 }}
                 w={230}
@@ -72,7 +102,15 @@ export const toList = (marks: Marks) =>
     .filter(([, m]) => m.on)
     .map(([key, m]) => ({ key, note: m.note.trim() || null }));
 
-export function InspectionPanel({ equipmentId, inspections, editable }: { equipmentId: string; inspections: InspectionDTO[]; editable: boolean }) {
+export function InspectionPanel({
+  equipmentId,
+  inspections,
+  editable,
+}: {
+  equipmentId: string;
+  inspections: InspectionDTO[];
+  editable: boolean;
+}) {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const [condition, setCondition] = useState<GeneralCondition | null>(null);
@@ -90,7 +128,13 @@ export function InspectionPanel({ equipmentId, inspections, editable }: { equipm
 
   const save = useMutation({
     mutationFn: async () => {
-      const parsed = inspectionInputSchema.safeParse({ equipmentId, generalCondition: condition, items: toList(items), accessories: toList(accessories), notes });
+      const parsed = inspectionInputSchema.safeParse({
+        equipmentId,
+        generalCondition: condition,
+        items: toList(items),
+        accessories: toList(accessories),
+        notes,
+      });
       if (!parsed.success) throw new Error(parsed.error.issues[0]?.message ?? 'Confira a avaliação.');
       return call('inspections.create', parsed.data);
     },
@@ -194,8 +238,21 @@ export function InspectionPanel({ equipmentId, inspections, editable }: { equipm
             Checklist
           </Title>
           <ObservedChecklist title="Avarias e estado físico observados" options={INSPECTION_ITEMS} marks={items} onChange={setItems} />
-          <ObservedChecklist title="Acessórios recebidos" options={ACCESSORIES} marks={accessories} onChange={setAccessories} exclusive={BATTERY_OPTIONS} />
-          <Textarea label="Observações gerais" autosize minRows={2} value={notes} onChange={(e) => setNotes(e.currentTarget.value)} maxLength={4000} />
+          <ObservedChecklist
+            title="Acessórios recebidos"
+            options={ACCESSORIES}
+            marks={accessories}
+            onChange={setAccessories}
+            exclusive={BATTERY_OPTIONS}
+          />
+          <Textarea
+            label="Observações gerais"
+            autosize
+            minRows={2}
+            value={notes}
+            onChange={(e) => setNotes(e.currentTarget.value)}
+            maxLength={4000}
+          />
           <Group justify="flex-end">
             <Button variant="default" onClick={() => setOpen(false)}>
               Cancelar

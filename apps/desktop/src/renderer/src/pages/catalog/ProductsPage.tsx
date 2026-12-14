@@ -200,7 +200,8 @@ function ProductFormModal({ product: initial, onClose }: { product: ProductDTO |
     enabled: !!product?.hasPhoto,
   });
   const set = <K extends keyof ProductInput>(k: K, val: ProductInput[K]) => setV((x) => ({ ...x, [k]: val }));
-  const txt = (k: keyof ProductInput) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => set(k, (e.currentTarget.value || null) as never);
+  const txt = (k: keyof ProductInput) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+    set(k, (e.currentTarget.value || null) as never);
   useEffect(() => setErrors({}), [v]);
 
   const refresh = () => void qc.invalidateQueries({ queryKey: ['products'] });
@@ -283,21 +284,58 @@ function ProductFormModal({ product: initial, onClose }: { product: ProductDTO |
             )}
           </Stack>
           <Stack style={{ flex: 1 }} gap="sm">
-            <TextInput label="Nome" withAsterisk value={v.name} onChange={(e) => set('name', e.currentTarget.value)} error={errors.name} readOnly={!editable} data-autofocus maxLength={160} />
+            <TextInput
+              label="Nome"
+              withAsterisk
+              value={v.name}
+              onChange={(e) => set('name', e.currentTarget.value)}
+              error={errors.name}
+              readOnly={!editable}
+              data-autofocus
+              maxLength={160}
+            />
             <SimpleGrid cols={3}>
-              <Autocomplete label="Categoria" data={categories.data ?? []} value={v.category ?? ''} onChange={(x) => set('category', x || null)} readOnly={!editable} maxLength={80} />
+              <Autocomplete
+                label="Categoria"
+                data={categories.data ?? []}
+                value={v.category ?? ''}
+                onChange={(x) => set('category', x || null)}
+                readOnly={!editable}
+                maxLength={80}
+              />
               <TextInput label="Marca" value={v.brand ?? ''} onChange={txt('brand')} readOnly={!editable} maxLength={80} />
               <TextInput label="Modelo" value={v.model ?? ''} onChange={txt('model')} readOnly={!editable} maxLength={80} />
-              <TextInput label="Código interno" value={v.internalCode ?? ''} onChange={txt('internalCode')} readOnly={!editable} maxLength={40} />
+              <TextInput
+                label="Código interno"
+                value={v.internalCode ?? ''}
+                onChange={txt('internalCode')}
+                readOnly={!editable}
+                maxLength={40}
+              />
               <TextInput label="Código de barras" value={v.barcode ?? ''} onChange={txt('barcode')} readOnly={!editable} maxLength={40} />
               <TextInput label="Fornecedor" value={v.supplier ?? ''} onChange={txt('supplier')} readOnly={!editable} maxLength={160} />
             </SimpleGrid>
           </Stack>
         </Group>
-        <Textarea label="Especificações" autosize minRows={2} value={v.specs ?? ''} onChange={txt('specs')} readOnly={!editable} maxLength={2000} />
+        <Textarea
+          label="Especificações"
+          autosize
+          minRows={2}
+          value={v.specs ?? ''}
+          onChange={txt('specs')}
+          readOnly={!editable}
+          maxLength={2000}
+        />
         <SimpleGrid cols={5}>
           <MoneyInput label="Custo" value={v.costCents} onChange={(c) => set('costCents', c)} readOnly={!editable} />
-          <MoneyInput label="Preço de venda" withAsterisk value={v.priceCents} onChange={(c) => set('priceCents', c ?? 0)} error={errors.priceCents} readOnly={!editable} />
+          <MoneyInput
+            label="Preço de venda"
+            withAsterisk
+            value={v.priceCents}
+            onChange={(c) => set('priceCents', c ?? 0)}
+            error={errors.priceCents}
+            readOnly={!editable}
+          />
           <NumberInput
             label="Estoque atual"
             min={0}
@@ -308,7 +346,15 @@ function ProductFormModal({ product: initial, onClose }: { product: ProductDTO |
             error={errors.stockQty}
             readOnly={!editable}
           />
-          <NumberInput label="Estoque mínimo" min={0} allowDecimal={false} allowNegative={false} value={v.minStock} onChange={(x) => set('minStock', Number(x) || 0)} readOnly={!editable} />
+          <NumberInput
+            label="Estoque mínimo"
+            min={0}
+            allowDecimal={false}
+            allowNegative={false}
+            value={v.minStock}
+            onChange={(x) => set('minStock', Number(x) || 0)}
+            readOnly={!editable}
+          />
           <NumberInput
             label="Garantia (dias)"
             min={0}
@@ -321,13 +367,20 @@ function ProductFormModal({ product: initial, onClose }: { product: ProductDTO |
         </SimpleGrid>
         {v.costCents != null && v.priceCents > 0 && (
           <Text size="xs" c="dimmed">
-            Margem: {formatMoney(v.priceCents - v.costCents)} ({(((v.priceCents - v.costCents) / v.priceCents) * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% do preço)
+            Margem: {formatMoney(v.priceCents - v.costCents)} (
+            {(((v.priceCents - v.costCents) / v.priceCents) * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% do preço)
           </Text>
         )}
-        <Switch label="Ativo (aparece para lançar nas OS)" checked={v.active} onChange={(e) => set('active', e.currentTarget.checked)} disabled={!editable} />
+        <Switch
+          label="Ativo (aparece para lançar nas OS)"
+          checked={v.active}
+          onChange={(e) => set('active', e.currentTarget.checked)}
+          disabled={!editable}
+        />
         {product && (
           <Text size="xs" c="dimmed">
-            Usado em {product.usageCount} item(ns) de OS. Mudanças aqui não alteram OS já lançadas. Alterações de estoque ficam registradas na auditoria.
+            Usado em {product.usageCount} item(ns) de OS. Mudanças aqui não alteram OS já lançadas. Alterações de estoque ficam registradas
+            na auditoria.
           </Text>
         )}
         <Group justify="space-between">

@@ -241,7 +241,9 @@ export class OrderService {
         { ...input.inspection, id: newId(), equipmentId: eq.id, serviceOrderId: id, inspectedAt: at, inspectedBy: ctx.userId },
         meta(ctx, at),
       );
-      await this.event(repos, ctx, at, id, 'abertura', `OS nº ${number} aberta. Status: ${statusLabel('aguardando_avaliacao')}.`, { to: 'aguardando_avaliacao' });
+      await this.event(repos, ctx, at, id, 'abertura', `OS nº ${number} aberta. Status: ${statusLabel('aguardando_avaliacao')}.`, {
+        to: 'aguardando_avaliacao',
+      });
       const observed = input.inspection.items.map((i) => INSPECTION_ITEMS[i.key].toLowerCase());
       await this.event(
         repos,
@@ -251,7 +253,9 @@ export class OrderService {
         'avaliacao',
         `Avaliação visual na entrada: ${GENERAL_CONDITIONS[input.inspection.generalCondition].split(':')[0]!.toLowerCase()}` +
           (observed.length ? `; observado: ${observed.join(', ')}` : '; sem avarias observadas') +
-          (input.inspection.accessories.length ? `; acessórios: ${input.inspection.accessories.map((a) => ACCESSORIES[a.key].toLowerCase()).join(', ')}` : '') +
+          (input.inspection.accessories.length
+            ? `; acessórios: ${input.inspection.accessories.map((a) => ACCESSORIES[a.key].toLowerCase()).join(', ')}`
+            : '') +
           '.',
       );
       await recordAudit(repos, ctx, at, {
@@ -284,17 +288,29 @@ export class OrderService {
     const at = this.clock.now();
     return this.uow.run(async (repos) => {
       const before = await this.mustGet(repos, input.id);
-      if (FINAL.includes(before.status)) throw errors.invalidState(`A OS nº ${before.number} está ${statusLabel(before.status).toLowerCase()} e não pode ser alterada.`);
+      if (FINAL.includes(before.status))
+        throw errors.invalidState(`A OS nº ${before.number} está ${statusLabel(before.status).toLowerCase()} e não pode ser alterada.`);
       const patch: OrderPatch = { reportedDefect: input.reportedDefect, diagnosis: input.diagnosis, notes: input.notes };
       const saved = await repos.orders.update(input.id, input.version, patch, meta(ctx, at));
       if (!saved) throw errors.conflict('Esta OS foi alterada por outra pessoa enquanto você editava. Abra de novo e refaça a alteração.');
       if (before.reportedDefect !== input.reportedDefect)
-        await this.event(repos, ctx, at, input.id, 'defeito', 'Alterou o defeito relatado.', { before: before.reportedDefect, after: input.reportedDefect });
-      if ((before.diagnosis ?? null) !== input.diagnosis)
-        await this.event(repos, ctx, at, input.id, 'diagnostico', before.diagnosis ? 'Alterou o laudo técnico.' : 'Registrou o laudo técnico.', {
-          before: richTextToPlain(before.diagnosis) || null,
-          after: richTextToPlain(input.diagnosis) || null,
+        await this.event(repos, ctx, at, input.id, 'defeito', 'Alterou o defeito relatado.', {
+          before: before.reportedDefect,
+          after: input.reportedDefect,
         });
+      if ((before.diagnosis ?? null) !== input.diagnosis)
+        await this.event(
+          repos,
+          ctx,
+          at,
+          input.id,
+          'diagnostico',
+          before.diagnosis ? 'Alterou o laudo técnico.' : 'Registrou o laudo técnico.',
+          {
+            before: richTextToPlain(before.diagnosis) || null,
+            after: richTextToPlain(input.diagnosis) || null,
+          },
+        );
       if ((before.notes ?? null) !== input.notes)
         await this.event(repos, ctx, at, input.id, 'observacao', 'Alterou as observações.', { before: before.notes, after: input.notes });
       return this.dto((await repos.orders.findById(input.id))!, at);
@@ -329,7 +345,10 @@ export class OrderService {
           : input.to === 'cancelada'
             ? `OS cancelada. Justificativa: ${input.note}`
             : `Status: ${statusLabel(r.status)} → ${statusLabel(input.to)}.`;
-      await this.event(repos, ctx, at, r.id, kind, input.note && input.to !== 'cancelada' ? `${summary} ${input.note}` : summary, { from: r.status, to: input.to });
+      await this.event(repos, ctx, at, r.id, kind, input.note && input.to !== 'cancelada' ? `${summary} ${input.note}` : summary, {
+        from: r.status,
+        to: input.to,
+      });
       await recordAudit(repos, ctx, at, {
         action: input.to === 'cancelada' ? 'os.cancelar' : 'os.status',
         entity: 'equipment',
@@ -350,7 +369,9 @@ export class OrderService {
     const c = d.customer;
     const e = d.equipment;
     const row = (k: string, v: string | null | undefined) => (v ? `<tr><th>${escapeHtml(k)}</th><td>${escapeHtml(v)}</td></tr>` : '');
-    const address = [[c.street, c.number].filter(Boolean).join(', '), c.district, [c.city, c.state].filter(Boolean).join('/')].filter(Boolean).join(' · ');
+    const address = [[c.street, c.number].filter(Boolean).join(', '), c.district, [c.city, c.state].filter(Boolean).join('/')]
+      .filter(Boolean)
+      .join(' · ');
     const config = EQUIPMENT_CONFIG_FIELDS[e.type].map((f) => row(EQUIPMENT_CONFIG_LABELS[f], e[f])).join('');
     const status = OS_STATUS_BY_KEY[o.status];
     const ins = d.inspection;
@@ -358,10 +379,14 @@ export class OrderService {
       ? `<h3>Avaliação visual e estado físico do equipamento</h3>
          <p><strong>Estado geral:</strong> ${escapeHtml(GENERAL_CONDITIONS[ins.generalCondition])}</p>
          <p><strong>Observado na entrada:</strong> ${
-           ins.items.length ? ins.items.map((i) => escapeHtml(INSPECTION_ITEMS[i.key] + (i.note ? ` (${i.note})` : ''))).join('; ') : 'nenhuma avaria observada'
+           ins.items.length
+             ? ins.items.map((i) => escapeHtml(INSPECTION_ITEMS[i.key] + (i.note ? ` (${i.note})` : ''))).join('; ')
+             : 'nenhuma avaria observada'
          }.</p>
          <p><strong>Acessórios recebidos:</strong> ${
-           ins.accessories.length ? ins.accessories.map((a) => escapeHtml(ACCESSORIES[a.key] + (a.note ? ` (${a.note})` : ''))).join('; ') : 'nenhum'
+           ins.accessories.length
+             ? ins.accessories.map((a) => escapeHtml(ACCESSORIES[a.key] + (a.note ? ` (${a.note})` : ''))).join('; ')
+             : 'nenhum'
          }.</p>
          ${ins.notes ? `<p><strong>Observações da avaliação:</strong> ${escapeHtml(ins.notes)}</p>` : ''}`
       : '';
@@ -372,8 +397,12 @@ export class OrderService {
       if (!list.length) return '';
       const rows = list
         .map((i) => {
-          const extra = [i.detail, i.usage ? PRODUCT_USAGES[i.usage] : null, i.serialNumber ? `Série ${i.serialNumber}` : null, i.notes].filter(Boolean).join(' · ');
-          const disc = i.discountCents ? `${money(i.discountCents)}${i.discountType === 'percentual' ? ` (${escapeHtml(formatPercent(i.discountValue))})` : ''}` : '—';
+          const extra = [i.detail, i.usage ? PRODUCT_USAGES[i.usage] : null, i.serialNumber ? `Série ${i.serialNumber}` : null, i.notes]
+            .filter(Boolean)
+            .join(' · ');
+          const disc = i.discountCents
+            ? `${money(i.discountCents)}${i.discountType === 'percentual' ? ` (${escapeHtml(formatPercent(i.discountValue))})` : ''}`
+            : '—';
           return `<tr><td>${escapeHtml(i.name)}${extra ? `<div class="sub">${escapeHtml(extra)}</div>` : ''}</td><td class="n">${i.quantity}</td><td class="n">${money(i.unitPriceCents)}</td><td class="n">${disc}</td><td class="n">${money(i.totalCents)}</td></tr>`;
         })
         .join('');
@@ -415,7 +444,10 @@ export class OrderService {
       <div class="cols">
         <div class="box"><h3>Cliente</h3><table class="kv">${row('Nome', c.name)}${row(c.kind === 'pj' ? 'CNPJ' : 'CPF', c.document ? formatDocument(c.document) : null)}${row(
           'Telefone',
-          [c.phone, c.whatsapp].filter(Boolean).map((p) => formatPhone(p)).join(' / ') || null,
+          [c.phone, c.whatsapp]
+            .filter(Boolean)
+            .map((p) => formatPhone(p))
+            .join(' / ') || null,
         )}${row('E-mail', c.email)}${row('Endereço', address || null)}</table></div>
         <div class="box"><h3>Equipamento</h3><table class="kv">${row('Equipamento', equipmentLabel(e))}${row('Nº de série', e.serialNumber)}${row('TAG', e.tag)}${config}</table></div>
       </div>

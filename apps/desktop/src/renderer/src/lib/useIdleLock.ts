@@ -8,10 +8,13 @@ export function useIdleLock(minutes: number, onLocked: () => void) {
     let timer: ReturnType<typeof setTimeout>;
     const reset = () => {
       clearTimeout(timer);
-      timer = setTimeout(async () => {
-        await call('auth.lock').catch(() => undefined);
-        onLocked();
-      }, minutes * 60 * 1000);
+      timer = setTimeout(
+        async () => {
+          await call('auth.lock').catch(() => undefined);
+          onLocked();
+        },
+        minutes * 60 * 1000,
+      );
     };
     const events = ['mousemove', 'mousedown', 'keydown', 'wheel', 'touchstart'];
     events.forEach((e) => window.addEventListener(e, reset, { passive: true }));

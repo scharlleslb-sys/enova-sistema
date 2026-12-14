@@ -5,7 +5,17 @@ import { backupsHistory } from './schema';
 
 export function recordBackup(
   db: Db,
-  entry: { id: string; filePath: string; createdAt: Date; createdBy: string | null; kind: BackupInfoDTO['kind']; sizeBytes: number; verified: boolean; note: string | null; manifest: BackupManifest },
+  entry: {
+    id: string;
+    filePath: string;
+    createdAt: Date;
+    createdBy: string | null;
+    kind: BackupInfoDTO['kind'];
+    sizeBytes: number;
+    verified: boolean;
+    note: string | null;
+    manifest: BackupManifest;
+  },
 ): void {
   db.insert(backupsHistory)
     .values({

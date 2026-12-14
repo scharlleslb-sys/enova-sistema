@@ -1,5 +1,23 @@
 import { useEffect, useState } from 'react';
-import { Autocomplete, Badge, Button, Card, Group, Loader, Modal, NumberInput, Pagination, SegmentedControl, SimpleGrid, Stack, Switch, Table, Text, Textarea, TextInput } from '@mantine/core';
+import {
+  Autocomplete,
+  Badge,
+  Button,
+  Card,
+  Group,
+  Loader,
+  Modal,
+  NumberInput,
+  Pagination,
+  SegmentedControl,
+  SimpleGrid,
+  Stack,
+  Switch,
+  Table,
+  Text,
+  Textarea,
+  TextInput,
+} from '@mantine/core';
 import { modals } from '@mantine/modals';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { IconPlus, IconSearch, IconTrash } from '@tabler/icons-react';
@@ -78,7 +96,9 @@ export function ServicesPage() {
           <Loader size="sm" />
         ) : !list.data?.items.length ? (
           <Text c="dimmed" size="sm">
-            {q || status !== 'ativos' ? 'Nenhum serviço encontrado.' : 'Nenhum serviço cadastrado ainda. Cadastre os serviços que a Enova executa.'}
+            {q || status !== 'ativos'
+              ? 'Nenhum serviço encontrado.'
+              : 'Nenhum serviço cadastrado ainda. Cadastre os serviços que a Enova executa.'}
           </Text>
         ) : (
           <>
@@ -133,7 +153,16 @@ export function ServicesPage() {
   );
 }
 
-const emptyService: ServiceInput = { name: '', category: null, description: null, priceCents: 0, estimatedMinutes: null, warrantyDays: null, notes: null, active: true };
+const emptyService: ServiceInput = {
+  name: '',
+  category: null,
+  description: null,
+  priceCents: 0,
+  estimatedMinutes: null,
+  warrantyDays: null,
+  notes: null,
+  active: true,
+};
 
 function ServiceFormModal({ service, onClose }: { service: ServiceDTO | null; onClose(): void }) {
   const { can } = useSession();
@@ -157,20 +186,49 @@ function ServiceFormModal({ service, onClose }: { service: ServiceDTO | null; on
         setErrors(Object.fromEntries(parsed.error.issues.map((i) => [String(i.path[0]), i.message])));
         throw new Error(parsed.error.issues[0]?.message);
       }
-      return service ? call('services.update', { id: service.id, version: service.version, data: parsed.data }) : call('services.create', parsed.data);
+      return service
+        ? call('services.update', { id: service.id, version: service.version, data: parsed.data })
+        : call('services.create', parsed.data);
     },
     onSuccess: () => done(service ? 'Serviço atualizado.' : 'Serviço cadastrado.'),
     onError: notify.error,
   });
-  const remove = useMutation({ mutationFn: () => call('services.remove', { id: service!.id }), onSuccess: () => done('Serviço excluído.'), onError: notify.error });
+  const remove = useMutation({
+    mutationFn: () => call('services.remove', { id: service!.id }),
+    onSuccess: () => done('Serviço excluído.'),
+    onError: notify.error,
+  });
 
   return (
     <Modal opened onClose={onClose} title={service ? service.name : 'Novo serviço'} size="lg" centered>
       <Stack>
-        <TextInput label="Nome do serviço" withAsterisk value={v.name} onChange={(e) => set('name', e.currentTarget.value)} error={errors.name} readOnly={!editable} data-autofocus maxLength={160} />
+        <TextInput
+          label="Nome do serviço"
+          withAsterisk
+          value={v.name}
+          onChange={(e) => set('name', e.currentTarget.value)}
+          error={errors.name}
+          readOnly={!editable}
+          data-autofocus
+          maxLength={160}
+        />
         <SimpleGrid cols={2}>
-          <Autocomplete label="Categoria" data={categories.data ?? []} value={v.category ?? ''} onChange={(x) => set('category', x || null)} readOnly={!editable} maxLength={80} />
-          <MoneyInput label="Preço padrão" withAsterisk value={v.priceCents} onChange={(c) => set('priceCents', c ?? 0)} error={errors.priceCents} readOnly={!editable} />
+          <Autocomplete
+            label="Categoria"
+            data={categories.data ?? []}
+            value={v.category ?? ''}
+            onChange={(x) => set('category', x || null)}
+            readOnly={!editable}
+            maxLength={80}
+          />
+          <MoneyInput
+            label="Preço padrão"
+            withAsterisk
+            value={v.priceCents}
+            onChange={(c) => set('priceCents', c ?? 0)}
+            error={errors.priceCents}
+            readOnly={!editable}
+          />
           <NumberInput
             label="Tempo estimado (minutos)"
             min={0}
@@ -189,9 +247,30 @@ function ServiceFormModal({ service, onClose }: { service: ServiceDTO | null; on
             readOnly={!editable}
           />
         </SimpleGrid>
-        <Textarea label="Descrição" autosize minRows={2} value={v.description ?? ''} onChange={(e) => set('description', e.currentTarget.value || null)} readOnly={!editable} maxLength={2000} />
-        <Textarea label="Observações" autosize minRows={2} value={v.notes ?? ''} onChange={(e) => set('notes', e.currentTarget.value || null)} readOnly={!editable} maxLength={2000} />
-        <Switch label="Ativo (aparece para lançar nas OS)" checked={v.active} onChange={(e) => set('active', e.currentTarget.checked)} disabled={!editable} />
+        <Textarea
+          label="Descrição"
+          autosize
+          minRows={2}
+          value={v.description ?? ''}
+          onChange={(e) => set('description', e.currentTarget.value || null)}
+          readOnly={!editable}
+          maxLength={2000}
+        />
+        <Textarea
+          label="Observações"
+          autosize
+          minRows={2}
+          value={v.notes ?? ''}
+          onChange={(e) => set('notes', e.currentTarget.value || null)}
+          readOnly={!editable}
+          maxLength={2000}
+        />
+        <Switch
+          label="Ativo (aparece para lançar nas OS)"
+          checked={v.active}
+          onChange={(e) => set('active', e.currentTarget.checked)}
+          disabled={!editable}
+        />
         {service && (
           <Text size="xs" c="dimmed">
             Usado em {service.usageCount} item(ns) de OS. Mudanças aqui não alteram OS já lançadas.

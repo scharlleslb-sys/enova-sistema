@@ -24,7 +24,16 @@ import { escapeHtml } from '@enova/documents';
 import type { ActorContext } from './context';
 import { AppError, errors } from './errors';
 import { newId, type Clock } from './ids';
-import type { AuditMeta, CustomerRecord, EquipmentRecord, FileStorage, InspectionRecord, PhotoRecord, Repositories, UnitOfWork } from './ports';
+import type {
+  AuditMeta,
+  CustomerRecord,
+  EquipmentRecord,
+  FileStorage,
+  InspectionRecord,
+  PhotoRecord,
+  Repositories,
+  UnitOfWork,
+} from './ports';
 import { can, requirePermission } from './authorization';
 import { recordAudit } from './audit';
 import type { DocumentService } from './documents';
@@ -86,11 +95,26 @@ function pickEquipment(r: EquipmentRecord): EquipmentInput {
 export { toInspectionDTO };
 
 export function toCustomerDTO(r: CustomerRecord, equipmentCount: number): CustomerDTO {
-  return { ...pickCustomer(r), id: r.id, createdAt: r.createdAt.toISOString(), updatedAt: r.updatedAt.toISOString(), version: r.version, equipmentCount };
+  return {
+    ...pickCustomer(r),
+    id: r.id,
+    createdAt: r.createdAt.toISOString(),
+    updatedAt: r.updatedAt.toISOString(),
+    version: r.version,
+    equipmentCount,
+  };
 }
 
 export function toEquipmentDTO(r: EquipmentRecord): EquipmentDTO {
-  return { ...pickEquipment(r), id: r.id, customerName: r.customerName, createdAt: r.createdAt.toISOString(), updatedAt: r.updatedAt.toISOString(), version: r.version, photoCount: r.photoCount };
+  return {
+    ...pickEquipment(r),
+    id: r.id,
+    customerName: r.customerName,
+    createdAt: r.createdAt.toISOString(),
+    updatedAt: r.updatedAt.toISOString(),
+    version: r.version,
+    photoCount: r.photoCount,
+  };
 }
 
 export function equipmentLabel(e: Pick<EquipmentInput, 'type' | 'brand' | 'model'>): string {
@@ -132,13 +156,19 @@ export class CustomerService {
     requirePermission(ctx, 'clientes.visualizar');
     const c = await this.uow.read.customers.findById(id);
     if (!c) throw errors.notFound('Cliente');
-    const eq = can(ctx, 'equipamentos.visualizar') ? await this.uow.read.equipment.search({ customerId: id, limit: 200, offset: 0 }) : { items: [], total: 0 };
+    const eq = can(ctx, 'equipamentos.visualizar')
+      ? await this.uow.read.equipment.search({ customerId: id, limit: 200, offset: 0 })
+      : { items: [], total: 0 };
     const count = await this.uow.read.customers.countEquipment(id);
     return { customer: toCustomerDTO(c, count), equipment: eq.items.map(toEquipmentDTO) };
   }
 
   /** Clientes parecidos: mesmo documento, telefone/WhatsApp, e-mail ou nome. */
-  async findDuplicates(ctx: ActorContext, q: ParsedInput<'customers.findDuplicates'>, repos: Repositories = this.uow.read): Promise<CustomerDuplicateDTO[]> {
+  async findDuplicates(
+    ctx: ActorContext,
+    q: ParsedInput<'customers.findDuplicates'>,
+    repos: Repositories = this.uow.read,
+  ): Promise<CustomerDuplicateDTO[]> {
     if (!can(ctx, 'clientes.cadastrar') && !can(ctx, 'clientes.editar')) throw errors.forbidden();
     const phones = [...new Set([q.phone, q.whatsapp].filter((p): p is string => !!p && p.length >= 10))];
     const nameSearch = normalizeSearch(q.name);
@@ -168,7 +198,10 @@ export class CustomerService {
     const sameDoc = dups.find((d) => d.reasons.includes('documento'));
     if (sameDoc) throw errors.conflict(`Já existe um cliente com este ${data.kind === 'pj' ? 'CNPJ' : 'CPF'}: ${sameDoc.name}.`);
     if (dups.length && !confirm) {
-      throw new AppError('CONFLICT', 'Encontramos clientes parecidos. Confira antes de salvar.', { kind: 'possible_duplicates', duplicates: dups });
+      throw new AppError('CONFLICT', 'Encontramos clientes parecidos. Confira antes de salvar.', {
+        kind: 'possible_duplicates',
+        duplicates: dups,
+      });
     }
   }
 
@@ -179,7 +212,12 @@ export class CustomerService {
       await this.checkDuplicates(ctx, repos, input.data, input.confirmDuplicates);
       const id = newId();
       const saved = await repos.customers.insert(id, input.data, meta(ctx, at));
-      await recordAudit(repos, ctx, at, { action: 'cliente.cadastrar', entity: 'customers', entityId: id, summary: `Cadastrou o cliente ${saved.name}.` });
+      await recordAudit(repos, ctx, at, {
+        action: 'cliente.cadastrar',
+        entity: 'customers',
+        entityId: id,
+        summary: `Cadastrou o cliente ${saved.name}.`,
+      });
       return toCustomerDTO(saved, 0);
     });
   }
@@ -192,13 +230,18 @@ export class CustomerService {
       if (!before) throw errors.notFound('Cliente');
       await this.checkDuplicates(ctx, repos, input.data, input.confirmDuplicates, input.id);
       const saved = await repos.customers.update(input.id, input.version, input.data, meta(ctx, at));
-      if (!saved) throw errors.conflict('Este cliente foi alterado por outra pessoa enquanto você editava. Abra o cadastro de novo e refaça a alteração.');
+      if (!saved)
+        throw errors.conflict(
+          'Este cliente foi alterado por outra pessoa enquanto você editava. Abra o cadastro de novo e refaça a alteração.',
+        );
       const changes = changedFields(pickCustomer(before), input.data, CUSTOMER_FIELDS);
       await recordAudit(repos, ctx, at, {
         action: 'cliente.editar',
         entity: 'customers',
         entityId: input.id,
-        summary: Object.keys(changes).length ? `Alterou ${Object.keys(changes).join(', ')} do cliente ${saved.name}.` : `Salvou o cliente ${saved.name} sem mudanças.`,
+        summary: Object.keys(changes).length
+          ? `Alterou ${Object.keys(changes).join(', ')} do cliente ${saved.name}.`
+          : `Salvou o cliente ${saved.name} sem mudanças.`,
         details: changes,
       });
       return toCustomerDTO(saved, await repos.customers.countEquipment(input.id));
@@ -214,7 +257,12 @@ export class CustomerService {
       const n = await repos.customers.countEquipment(id);
       if (n > 0) throw errors.invalidState(`Este cliente tem ${n} equipamento(s) cadastrado(s). Exclua os equipamentos antes.`);
       await repos.customers.softDelete(id, meta(ctx, at));
-      await recordAudit(repos, ctx, at, { action: 'cliente.excluir', entity: 'customers', entityId: id, summary: `Excluiu o cliente ${c.name}.` });
+      await recordAudit(repos, ctx, at, {
+        action: 'cliente.excluir',
+        entity: 'customers',
+        entityId: id,
+        summary: `Excluiu o cliente ${c.name}.`,
+      });
       return { ok: true as const };
     });
   }
@@ -266,7 +314,13 @@ export class EquipmentService {
 
   async list(ctx: ActorContext, q: ParsedInput<'equipment.list'>) {
     requirePermission(ctx, 'equipamentos.visualizar');
-    const r = await this.uow.read.equipment.search({ query: q?.query, customerId: q?.customerId, type: q?.type, limit: q?.limit ?? 50, offset: q?.offset ?? 0 });
+    const r = await this.uow.read.equipment.search({
+      query: q?.query,
+      customerId: q?.customerId,
+      type: q?.type,
+      limit: q?.limit ?? 50,
+      offset: q?.offset ?? 0,
+    });
     return { total: r.total, items: r.items.map(toEquipmentDTO) };
   }
 
@@ -304,7 +358,10 @@ export class EquipmentService {
       const owner = await repos.customers.findById(input.data.customerId);
       if (!owner) throw errors.notFound('Cliente');
       const saved = await repos.equipment.update(input.id, input.version, input.data, meta(ctx, at));
-      if (!saved) throw errors.conflict('Este equipamento foi alterado por outra pessoa enquanto você editava. Abra o cadastro de novo e refaça a alteração.');
+      if (!saved)
+        throw errors.conflict(
+          'Este equipamento foi alterado por outra pessoa enquanto você editava. Abra o cadastro de novo e refaça a alteração.',
+        );
       const changes = changedFields(pickEquipment(before), input.data, EQUIPMENT_FIELDS);
       const ownerChanged = before.customerId !== input.data.customerId;
       await recordAudit(repos, ctx, at, {
@@ -364,7 +421,14 @@ export class EquipmentService {
     const at = this.clock.now();
     return this.uow.run(async (repos) => {
       const e = await this.mustGet(repos, input.equipmentId);
-      const record: InspectionRecord = { ...input, id: newId(), serviceOrderId: null, inspectedAt: at, inspectedBy: ctx.userId, inspectedByName: ctx.userName };
+      const record: InspectionRecord = {
+        ...input,
+        id: newId(),
+        serviceOrderId: null,
+        inspectedAt: at,
+        inspectedBy: ctx.userId,
+        inspectedByName: ctx.userName,
+      };
       await repos.inspections.insert(record, meta(ctx, at));
       const observed = input.items.map((i) => INSPECTION_ITEMS[i.key].toLowerCase());
       await recordAudit(repos, ctx, at, {
@@ -388,7 +452,11 @@ export class EquipmentService {
    * Copia e registra fotos. A permissão é conferida por quem chama
    * (cadastro do equipamento ou OS). `serviceOrderId` liga as fotos a uma OS.
    */
-  async storePhotos(ctx: ActorContext, input: ParsedInput<'photos.add'>, serviceOrder: { id: string; number: number } | null): Promise<PhotoDTO[]> {
+  async storePhotos(
+    ctx: ActorContext,
+    input: ParsedInput<'photos.add'>,
+    serviceOrder: { id: string; number: number } | null,
+  ): Promise<PhotoDTO[]> {
     const e = await this.mustGet(this.uow.read, input.equipmentId);
     // Copia os arquivos primeiro (fora da transação); depois registra tudo de uma vez.
     const stored: { id: string; file: Awaited<ReturnType<FileStorage['importPhoto']>> }[] = [];
@@ -402,7 +470,15 @@ export class EquipmentService {
       for (const s of stored) {
         out.push(
           await repos.photos.insert(
-            { id: s.id, equipmentId: e.id, serviceOrderId: serviceOrder?.id ?? null, category: input.category, description: input.description, replacesId: null, ...s.file },
+            {
+              id: s.id,
+              equipmentId: e.id,
+              serviceOrderId: serviceOrder?.id ?? null,
+              category: input.category,
+              description: input.description,
+              replacesId: null,
+              ...s.file,
+            },
             meta(ctx, at),
           ),
         );
@@ -453,10 +529,23 @@ export class EquipmentService {
       await this.mustGetPhoto(repos, input.id);
       await repos.photos.softDelete(old.id, meta(ctx, at));
       const r = await repos.photos.insert(
-        { id, equipmentId: old.equipmentId, serviceOrderId: old.serviceOrderId, category: old.category, description: old.description, replacesId: old.id, ...file },
+        {
+          id,
+          equipmentId: old.equipmentId,
+          serviceOrderId: old.serviceOrderId,
+          category: old.category,
+          description: old.description,
+          replacesId: old.id,
+          ...file,
+        },
         meta(ctx, at),
       );
-      await recordAudit(repos, ctx, at, { action: 'foto.substituir', entity: 'equipment', entityId: old.equipmentId, summary: `Substituiu uma foto (${PHOTO_CATEGORIES[old.category]}).` });
+      await recordAudit(repos, ctx, at, {
+        action: 'foto.substituir',
+        entity: 'equipment',
+        entityId: old.equipmentId,
+        summary: `Substituiu uma foto (${PHOTO_CATEGORIES[old.category]}).`,
+      });
       return r;
     });
     return this.photoDTO(saved);
@@ -468,7 +557,12 @@ export class EquipmentService {
     return this.uow.run(async (repos) => {
       const p = await this.mustGetPhoto(repos, id);
       await repos.photos.softDelete(id, meta(ctx, at));
-      await recordAudit(repos, ctx, at, { action: 'foto.excluir', entity: 'equipment', entityId: p.equipmentId, summary: `Excluiu uma foto (${PHOTO_CATEGORIES[p.category]}).` });
+      await recordAudit(repos, ctx, at, {
+        action: 'foto.excluir',
+        entity: 'equipment',
+        entityId: p.equipmentId,
+        summary: `Excluiu uma foto (${PHOTO_CATEGORIES[p.category]}).`,
+      });
       return { ok: true as const };
     });
   }
@@ -495,7 +589,14 @@ export class EquipmentService {
       ['Cliente', customer?.name],
       ['CPF/CNPJ', customer?.document ? formatDocument(customer.document) : null],
       ['Telefone', customer?.phone ? formatPhone(customer.phone) : customer?.whatsapp ? formatPhone(customer.whatsapp) : null],
-      ['Endereço', customer ? [customer.street, customer.number, customer.district, customer.city, customer.cep ? formatCep(customer.cep) : null].filter(Boolean).join(', ') : null],
+      [
+        'Endereço',
+        customer
+          ? [customer.street, customer.number, customer.district, customer.city, customer.cep ? formatCep(customer.cep) : null]
+              .filter(Boolean)
+              .join(', ')
+          : null,
+      ],
       ['Equipamento', equipmentLabel(e)],
       ['Nº de série', e.serialNumber],
       ['TAG', e.tag],
@@ -506,8 +607,12 @@ export class EquipmentService {
 
     let inspectionHtml = '';
     if (inspection) {
-      const items = inspection.items.map((i) => `<li>${escapeHtml(INSPECTION_ITEMS[i.key])}${i.note ? `: ${escapeHtml(i.note)}` : ''}</li>`).join('');
-      const acc = inspection.accessories.map((i) => `<li>${escapeHtml(ACCESSORIES[i.key])}${i.note ? `: ${escapeHtml(i.note)}` : ''}</li>`).join('');
+      const items = inspection.items
+        .map((i) => `<li>${escapeHtml(INSPECTION_ITEMS[i.key])}${i.note ? `: ${escapeHtml(i.note)}` : ''}</li>`)
+        .join('');
+      const acc = inspection.accessories
+        .map((i) => `<li>${escapeHtml(ACCESSORIES[i.key])}${i.note ? `: ${escapeHtml(i.note)}` : ''}</li>`)
+        .join('');
       inspectionHtml =
         `<h3>Avaliação visual e estado físico do equipamento</h3>` +
         `<p class="muted">Registrada em ${escapeHtml(dt.format(inspection.inspectedAt))}${inspection.inspectedByName ? ` por ${escapeHtml(inspection.inspectedByName)}` : ''}.</p>` +
@@ -554,7 +659,12 @@ export class EquipmentService {
       entityId: e.id,
     });
     await this.uow.run((repos) =>
-      recordAudit(repos, ctx, this.clock.now(), { action: 'foto.relatorio', entity: 'equipment', entityId: e.id, summary: `Gerou relatório fotográfico de ${equipmentLabel(e)}.` }),
+      recordAudit(repos, ctx, this.clock.now(), {
+        action: 'foto.relatorio',
+        entity: 'equipment',
+        entityId: e.id,
+        summary: `Gerou relatório fotográfico de ${equipmentLabel(e)}.`,
+      }),
     );
     return issued;
   }

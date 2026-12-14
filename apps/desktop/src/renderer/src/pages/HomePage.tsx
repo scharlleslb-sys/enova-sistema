@@ -1,6 +1,16 @@
 import { Alert, Badge, Button, Card, Group, Loader, SimpleGrid, Stack, Text, Title, UnstyledButton } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
-import { IconAlertTriangle, IconChevronRight, IconCircleCheck, IconClipboardList, IconPlus, IconDatabase, IconInfoCircle, IconShieldCheck, IconUser } from '@tabler/icons-react';
+import {
+  IconAlertTriangle,
+  IconChevronRight,
+  IconCircleCheck,
+  IconClipboardList,
+  IconPlus,
+  IconDatabase,
+  IconInfoCircle,
+  IconShieldCheck,
+  IconUser,
+} from '@tabler/icons-react';
 import { useNavigate } from 'react-router-dom';
 import { OS_STATUSES, type DashboardAlertDTO, type DashboardSummaryDTO } from '@enova/contracts';
 import { call } from '../lib/api';

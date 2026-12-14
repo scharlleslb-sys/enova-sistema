@@ -7,7 +7,14 @@ import { FontSize, TextStyle } from '@tiptap/extension-text-style';
 import { isRichText, RICH_FONT_SIZES } from '@enova/contracts';
 import '@mantine/tiptap/styles.css';
 
-const SIZE_LABELS: Record<string, string> = { '12px': 'Pequeno', '14px': 'Normal', '16px': 'Médio', '18px': 'Grande', '20px': 'Maior', '24px': 'Título' };
+const SIZE_LABELS: Record<string, string> = {
+  '12px': 'Pequeno',
+  '14px': 'Normal',
+  '16px': 'Médio',
+  '18px': 'Grande',
+  '20px': 'Maior',
+  '24px': 'Título',
+};
 
 /** Converte texto antigo (simples) em parágrafos para o editor. */
 export function toEditorHtml(v: string | null | undefined): string {
@@ -43,7 +50,11 @@ export function RichTextField({
   resetKey?: unknown;
 }) {
   const editor = useEditor({
-    extensions: [StarterKit.configure({ link: false, heading: false, code: false, codeBlock: false, blockquote: false, horizontalRule: false }), TextStyle, FontSize],
+    extensions: [
+      StarterKit.configure({ link: false, heading: false, code: false, codeBlock: false, blockquote: false, horizontalRule: false }),
+      TextStyle,
+      FontSize,
+    ],
     content: toEditorHtml(value),
     editable: !readOnly,
     immediatelyRender: true,
@@ -99,9 +110,7 @@ export function RichTextField({
         )}
         <RichTextEditor.Content mih={readOnly ? undefined : 140} data-placeholder={placeholder} />
       </RichTextEditor>
-      {readOnly && !value && placeholder && (
-        <Input.Description mt={4}>{placeholder}</Input.Description>
-      )}
+      {readOnly && !value && placeholder && <Input.Description mt={4}>{placeholder}</Input.Description>}
     </Input.Wrapper>
   );
 }

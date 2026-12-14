@@ -54,7 +54,11 @@ function contactsLine(p: CompanySnapshot['profile']): string {
 function companyBlock(s: CompanySnapshot): string {
   const p = s.profile;
   const prefs = p.documentPreferences;
-  const ids = [p.document ? (p.document.length === 14 ? 'CNPJ ' : 'CPF ') + formatDocument(p.document) : null, p.stateRegistration ? `IE ${p.stateRegistration}` : null, p.municipalRegistration ? `IM ${p.municipalRegistration}` : null]
+  const ids = [
+    p.document ? (p.document.length === 14 ? 'CNPJ ' : 'CPF ') + formatDocument(p.document) : null,
+    p.stateRegistration ? `IE ${p.stateRegistration}` : null,
+    p.municipalRegistration ? `IM ${p.municipalRegistration}` : null,
+  ]
     .filter(Boolean)
     .map(escapeHtml)
     .join(' · ');
@@ -72,7 +76,11 @@ export function renderDocumentHtml(snapshot: CompanySnapshot, images: DocumentIm
   const accent = p.brandColor ?? '#1a963d';
   const showLogo = prefs.logoInHeader && images.logo;
   const dataInHeader = prefs.companyDataPosition === 'cabecalho';
-  const issued = new Date(content.issuedAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' });
+  const issued = new Date(content.issuedAt).toLocaleString('pt-BR', {
+    dateStyle: 'short',
+    timeStyle: 'short',
+    timeZone: 'America/Sao_Paulo',
+  });
 
   const signatures: string[] = [];
   if (prefs.technicianSignature) {
@@ -81,7 +89,9 @@ export function renderDocumentHtml(snapshot: CompanySnapshot, images: DocumentIm
       <div class="sig-line">${escapeHtml(content.technicianName ?? 'Técnico responsável')}</div></div>`);
   }
   if (prefs.customerSignature) {
-    signatures.push(`<div class="sig"><div class="sig-space"></div><div class="sig-line">${escapeHtml(content.customerName ?? 'Cliente')}</div></div>`);
+    signatures.push(
+      `<div class="sig"><div class="sig-space"></div><div class="sig-line">${escapeHtml(content.customerName ?? 'Cliente')}</div></div>`,
+    );
   }
 
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"/>

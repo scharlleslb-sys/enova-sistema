@@ -232,10 +232,9 @@ export class AuthService {
   private assertNotTemporarilyLocked(user: UserRecord, at: Date): void {
     if (user.lockedUntil && user.lockedUntil > at) {
       const minutes = Math.ceil((user.lockedUntil.getTime() - at.getTime()) / 60000);
-      throw errors.locked(
-        `Acesso bloqueado temporariamente por excesso de tentativas. Tente novamente em ${minutes} minuto(s).`,
-        { lockedUntil: user.lockedUntil.toISOString() },
-      );
+      throw errors.locked(`Acesso bloqueado temporariamente por excesso de tentativas. Tente novamente em ${minutes} minuto(s).`, {
+        lockedUntil: user.lockedUntil.toISOString(),
+      });
     }
   }
 

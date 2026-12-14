@@ -57,7 +57,9 @@ describe('login', () => {
     expect(await code(env.auth.login({ login: 'admin', password: 'Senha1234', keepConnected: false }))).toBe('LOCKED');
     env.clock.advance(16 * 60 * 1000);
     expect(await code(env.auth.login({ login: 'admin', password: 'Senha1234', keepConnected: false }))).toBe('OK');
-    const audit = env.opened.sqlite.prepare("select count(*) n from audit_log where action = 'auth.bloqueio_temporario'").get() as { n: number };
+    const audit = env.opened.sqlite.prepare("select count(*) n from audit_log where action = 'auth.bloqueio_temporario'").get() as {
+      n: number;
+    };
     expect(audit.n).toBe(1);
   });
 

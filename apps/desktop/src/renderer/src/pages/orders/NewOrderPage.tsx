@@ -77,7 +77,11 @@ export function NewOrderPage() {
   const [custOpen, custForm] = useDisclosure(false);
   const [eqOpen, eqForm] = useDisclosure(false);
 
-  const customer = useQuery({ queryKey: ['customer', customerId], queryFn: () => call('customers.get', { id: customerId! }), enabled: !!customerId });
+  const customer = useQuery({
+    queryKey: ['customer', customerId],
+    queryFn: () => call('customers.get', { id: customerId! }),
+    enabled: !!customerId,
+  });
   const openOrders = useQuery({
     queryKey: ['orders', 'open-for', equipmentId],
     queryFn: () => call('orders.openForEquipment', { equipmentId: equipmentId! }),
@@ -133,11 +137,23 @@ export function NewOrderPage() {
     }
     setSaving(true);
     try {
-      const os = await call('orders.open', { customerId: customerId!, equipmentId: equipmentId!, reportedDefect: defect, notes, inspection: inspection as never, confirmOpenOrder });
+      const os = await call('orders.open', {
+        customerId: customerId!,
+        equipmentId: equipmentId!,
+        reportedDefect: defect,
+        notes,
+        inspection: inspection as never,
+        confirmOpenOrder,
+      });
       let photoError = false;
       for (const b of batches) {
         try {
-          await call('orders.addPhotos', { id: os.id, filePaths: b.photos.map((p) => p.path), category: b.category, description: b.description || null });
+          await call('orders.addPhotos', {
+            id: os.id,
+            filePaths: b.photos.map((p) => p.path),
+            category: b.category,
+            description: b.description || null,
+          });
         } catch (e) {
           photoError = true;
           notify.error(e);
@@ -210,7 +226,12 @@ export function NewOrderPage() {
             </Group>
             {customer.data && (
               <Text size="sm" c="dimmed">
-                {[customer.data.customer.whatsapp || customer.data.customer.phone ? formatPhone(customer.data.customer.whatsapp ?? customer.data.customer.phone) : null, customer.data.customer.city]
+                {[
+                  customer.data.customer.whatsapp || customer.data.customer.phone
+                    ? formatPhone(customer.data.customer.whatsapp ?? customer.data.customer.phone)
+                    : null,
+                  customer.data.customer.city,
+                ]
                   .filter(Boolean)
                   .join(' · ')}{' '}
                 · {customer.data.customer.equipmentCount} equipamento(s) cadastrado(s)
@@ -239,7 +260,15 @@ export function NewOrderPage() {
               <SimpleGrid cols={{ base: 1, md: 3 }}>
                 {customer.data.equipment.map((e) => (
                   <UnstyledButton key={e.id} onClick={() => setEquipmentId(e.id)} aria-pressed={equipmentId === e.id}>
-                    <Card withBorder shadow="none" padding="sm" style={{ borderColor: equipmentId === e.id ? 'var(--mantine-color-enova-7)' : undefined, borderWidth: equipmentId === e.id ? 2 : 1 }}>
+                    <Card
+                      withBorder
+                      shadow="none"
+                      padding="sm"
+                      style={{
+                        borderColor: equipmentId === e.id ? 'var(--mantine-color-enova-7)' : undefined,
+                        borderWidth: equipmentId === e.id ? 2 : 1,
+                      }}
+                    >
                       <Text fw={600} size="sm">
                         {[e.brand, e.model].filter(Boolean).join(' ') || EQUIPMENT_TYPES[e.type]}
                       </Text>
@@ -268,14 +297,22 @@ export function NewOrderPage() {
               maxLength={4000}
               data-autofocus
             />
-            <Textarea label="Observações da entrada (opcional)" autosize minRows={2} value={notes} onChange={(e) => setNotes(e.currentTarget.value)} maxLength={4000} />
+            <Textarea
+              label="Observações da entrada (opcional)"
+              autosize
+              minRows={2}
+              value={notes}
+              onChange={(e) => setNotes(e.currentTarget.value)}
+              maxLength={4000}
+            />
           </Stack>
         )}
 
         {step === 3 && (
           <Stack>
             <Text size="sm" c="dimmed">
-              Avaliação visual e estado físico do equipamento. Registre somente o que foi efetivamente observado. Não presuma defeitos ou danos.
+              Avaliação visual e estado físico do equipamento. Registre somente o que foi efetivamente observado. Não presuma defeitos ou
+              danos.
             </Text>
             <Radio.Group label="Estado geral" withAsterisk value={condition} onChange={(v) => setCondition(v as GeneralCondition)}>
               <SimpleGrid cols={{ base: 1, md: 3 }} mt="xs" spacing={6}>
@@ -286,9 +323,22 @@ export function NewOrderPage() {
             </Radio.Group>
             <SimpleGrid cols={{ base: 1, lg: 2 }} spacing="xl">
               <ObservedChecklist title="Avarias e estado físico observados" options={INSPECTION_ITEMS} marks={items} onChange={setItems} />
-              <ObservedChecklist title="Acessórios recebidos" options={ACCESSORIES} marks={accessories} onChange={setAccessories} exclusive={BATTERY_OPTIONS} />
+              <ObservedChecklist
+                title="Acessórios recebidos"
+                options={ACCESSORIES}
+                marks={accessories}
+                onChange={setAccessories}
+                exclusive={BATTERY_OPTIONS}
+              />
             </SimpleGrid>
-            <Textarea label="Observações da avaliação" autosize minRows={2} value={inspectionNotes} onChange={(e) => setInspectionNotes(e.currentTarget.value)} maxLength={4000} />
+            <Textarea
+              label="Observações da avaliação"
+              autosize
+              minRows={2}
+              value={inspectionNotes}
+              onChange={(e) => setInspectionNotes(e.currentTarget.value)}
+              maxLength={4000}
+            />
           </Stack>
         )}
 
@@ -328,7 +378,12 @@ export function NewOrderPage() {
                     }}
                     maxLength={500}
                   />
-                  <Button variant="subtle" color="red" leftSection={<IconTrash size={14} />} onClick={() => setBatches((all) => all.filter((x) => x.key !== b.key))}>
+                  <Button
+                    variant="subtle"
+                    color="red"
+                    leftSection={<IconTrash size={14} />}
+                    onClick={() => setBatches((all) => all.filter((x) => x.key !== b.key))}
+                  >
                     Remover
                   </Button>
                 </Group>
@@ -357,7 +412,9 @@ export function NewOrderPage() {
                 <Text size="xs" c="dimmed">
                   Equipamento
                 </Text>
-                <Text fw={600}>{equipment ? [EQUIPMENT_TYPES[equipment.type], equipment.brand, equipment.model].filter(Boolean).join(' ') : '—'}</Text>
+                <Text fw={600}>
+                  {equipment ? [EQUIPMENT_TYPES[equipment.type], equipment.brand, equipment.model].filter(Boolean).join(' ') : '—'}
+                </Text>
               </div>
             </SimpleGrid>
             <div>
@@ -374,7 +431,9 @@ export function NewOrderPage() {
               </Text>
               <Text size="sm">
                 {condition ? GENERAL_CONDITIONS[condition] : '—'}.{' '}
-                {inspection.items.length ? `Observado: ${inspection.items.map((i) => INSPECTION_ITEMS[i.key as keyof typeof INSPECTION_ITEMS]).join(', ')}.` : 'Sem avarias observadas.'}{' '}
+                {inspection.items.length
+                  ? `Observado: ${inspection.items.map((i) => INSPECTION_ITEMS[i.key as keyof typeof INSPECTION_ITEMS]).join(', ')}.`
+                  : 'Sem avarias observadas.'}{' '}
                 {inspection.accessories.length
                   ? `Acessórios: ${inspection.accessories.map((a) => ACCESSORIES[a.key as keyof typeof ACCESSORIES]).join(', ')}.`
                   : 'Sem acessórios.'}
@@ -387,7 +446,10 @@ export function NewOrderPage() {
               <Badge variant="light">{batches.reduce((n, b) => n + b.photos.length, 0)}</Badge>
             </Group>
             {!!openOrders.data?.length && (
-              <Alert color="orange">Este equipamento já tem OS em aberto (nº {openOrders.data.map((o) => o.number).join(', ')}). Ao confirmar, uma nova OS será aberta mesmo assim.</Alert>
+              <Alert color="orange">
+                Este equipamento já tem OS em aberto (nº {openOrders.data.map((o) => o.number).join(', ')}). Ao confirmar, uma nova OS será
+                aberta mesmo assim.
+              </Alert>
             )}
           </Stack>
         )}

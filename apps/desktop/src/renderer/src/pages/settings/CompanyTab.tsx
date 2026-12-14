@@ -354,7 +354,10 @@ export function CompanyTab() {
             </Title>
             <SimpleGrid cols={{ base: 1, md: 2 }} spacing="xl">
               <Stack gap="sm">
-                <Switch label="Mostrar a logo no cabeçalho" {...form.getInputProps('documentPreferences.logoInHeader', { type: 'checkbox' })} />
+                <Switch
+                  label="Mostrar a logo no cabeçalho"
+                  {...form.getInputProps('documentPreferences.logoInHeader', { type: 'checkbox' })}
+                />
                 <div>
                   <Text size="sm" fw={500} mb={4}>
                     Dados da empresa no documento
@@ -367,9 +370,18 @@ export function CompanyTab() {
                     {...form.getInputProps('documentPreferences.companyDataPosition')}
                   />
                 </div>
-                <Switch label="Mostrar telefone, WhatsApp e e-mail" {...form.getInputProps('documentPreferences.showContacts', { type: 'checkbox' })} />
-                <Switch label="Campo de assinatura do técnico" {...form.getInputProps('documentPreferences.technicianSignature', { type: 'checkbox' })} />
-                <Switch label="Campo de assinatura do cliente" {...form.getInputProps('documentPreferences.customerSignature', { type: 'checkbox' })} />
+                <Switch
+                  label="Mostrar telefone, WhatsApp e e-mail"
+                  {...form.getInputProps('documentPreferences.showContacts', { type: 'checkbox' })}
+                />
+                <Switch
+                  label="Campo de assinatura do técnico"
+                  {...form.getInputProps('documentPreferences.technicianSignature', { type: 'checkbox' })}
+                />
+                <Switch
+                  label="Campo de assinatura do cliente"
+                  {...form.getInputProps('documentPreferences.customerSignature', { type: 'checkbox' })}
+                />
                 <Switch
                   label="Usar a imagem da assinatura"
                   description={assets.assinatura ? undefined : 'Cadastre a assinatura acima para usar.'}
@@ -489,8 +501,8 @@ function AssetCard({
       title: `Remover ${lower}`,
       children: (
         <Text size="sm">
-          A imagem deixa de aparecer nos próximos documentos. Os documentos já emitidos continuam com a imagem que tinham. O arquivo fica guardado no
-          histórico.
+          A imagem deixa de aparecer nos próximos documentos. Os documentos já emitidos continuam com a imagem que tinham. O arquivo fica
+          guardado no histórico.
         </Text>
       ),
       labels: { confirm: 'Remover', cancel: 'Cancelar' },
@@ -519,11 +531,25 @@ function AssetCard({
       )}
       {editable && (
         <Group gap="xs">
-          <Button size="xs" variant="light" leftSection={<IconPhotoUp size={14} />} onClick={choose} aria-label={`${asset ? 'Trocar' : 'Inserir'} ${lower}`}>
+          <Button
+            size="xs"
+            variant="light"
+            leftSection={<IconPhotoUp size={14} />}
+            onClick={choose}
+            aria-label={`${asset ? 'Trocar' : 'Inserir'} ${lower}`}
+          >
             {asset ? 'Trocar' : 'Inserir imagem'}
           </Button>
           {asset && (
-            <Button size="xs" variant="subtle" color="red" leftSection={<IconTrash size={14} />} onClick={confirmRemove} aria-label={`Remover ${lower}`} loading={remove.isPending}>
+            <Button
+              size="xs"
+              variant="subtle"
+              color="red"
+              leftSection={<IconTrash size={14} />}
+              onClick={confirmRemove}
+              aria-label={`Remover ${lower}`}
+              loading={remove.isPending}
+            >
               Remover
             </Button>
           )}

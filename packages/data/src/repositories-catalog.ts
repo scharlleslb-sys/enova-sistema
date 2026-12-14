@@ -61,14 +61,21 @@ class SqliteServiceRepository implements ServiceRepository {
 
   async insert(r: Omit<ServiceRecord, 'version' | 'createdAt' | 'updatedAt'>, meta: AuditMeta) {
     const { id, ...data } = r;
-    this.db.insert(services).values({ id, ...this.values(data), ...stamp(meta) }).run();
+    this.db
+      .insert(services)
+      .values({ id, ...this.values(data), ...stamp(meta) })
+      .run();
     const saved = this.get(id);
     writeChange(this.db, 'services', id, 'insert', 1, saved, meta);
     return saved;
   }
 
   async findById(id: string) {
-    const r = this.db.select().from(services).where(and(eq(services.id, id), isNull(services.deletedAt))).get();
+    const r = this.db
+      .select()
+      .from(services)
+      .where(and(eq(services.id, id), isNull(services.deletedAt)))
+      .get();
     return r ? this.map(r) : null;
   }
 
@@ -79,7 +86,15 @@ class SqliteServiceRepository implements ServiceRepository {
     const text = normalizeSearch(q.query);
     if (text) conds.push(like(services.searchText, likeAny(text)));
     const where = and(...conds);
-    const items = this.db.select().from(services).where(where).orderBy(asc(services.name)).limit(q.limit).offset(q.offset).all().map((r) => this.map(r));
+    const items = this.db
+      .select()
+      .from(services)
+      .where(where)
+      .orderBy(asc(services.name))
+      .limit(q.limit)
+      .offset(q.offset)
+      .all()
+      .map((r) => this.map(r));
     const total = this.db.select({ n: count() }).from(services).where(where).get()?.n ?? 0;
     return { items, total };
   }
@@ -168,7 +183,11 @@ class SqliteProductRepository implements ProductRepository {
   }
 
   async findById(id: string) {
-    const r = this.db.select().from(products).where(and(eq(products.id, id), isNull(products.deletedAt))).get();
+    const r = this.db
+      .select()
+      .from(products)
+      .where(and(eq(products.id, id), isNull(products.deletedAt)))
+      .get();
     return r ? this.map(r) : null;
   }
 
@@ -190,10 +209,22 @@ class SqliteProductRepository implements ProductRepository {
     const text = normalizeSearch(q.query);
     if (text) {
       const d = onlyDigits(q.query);
-      conds.push(d.length >= 6 && d === (q.query ?? '').trim() ? sql`(${like(products.searchText, likeAny(text))} or ${eq(products.barcode, d)})` : like(products.searchText, likeAny(text)));
+      conds.push(
+        d.length >= 6 && d === (q.query ?? '').trim()
+          ? sql`(${like(products.searchText, likeAny(text))} or ${eq(products.barcode, d)})`
+          : like(products.searchText, likeAny(text)),
+      );
     }
     const where = and(...conds);
-    const items = this.db.select().from(products).where(where).orderBy(asc(products.name)).limit(q.limit).offset(q.offset).all().map((r) => this.map(r));
+    const items = this.db
+      .select()
+      .from(products)
+      .where(where)
+      .orderBy(asc(products.name))
+      .limit(q.limit)
+      .offset(q.offset)
+      .all()
+      .map((r) => this.map(r));
     const total = this.db.select({ n: count() }).from(products).where(where).get()?.n ?? 0;
     return { items, total };
   }
@@ -239,7 +270,14 @@ class SqliteProductRepository implements ProductRepository {
       this.db
         .select({ n: count() })
         .from(products)
-        .where(and(isNull(products.deletedAt), eq(products.active, true), sql`${products.minStock} > 0`, lte(products.stockQty, products.minStock)))
+        .where(
+          and(
+            isNull(products.deletedAt),
+            eq(products.active, true),
+            sql`${products.minStock} > 0`,
+            lte(products.stockQty, products.minStock),
+          ),
+        )
         .get()?.n ?? 0
     );
   }
@@ -279,7 +317,10 @@ class SqliteOrderItemRepository implements OrderItemRepository {
   }
 
   private rows() {
-    return this.db.select({ i: serviceOrderItems, by: users.name }).from(serviceOrderItems).leftJoin(users, eq(users.id, serviceOrderItems.createdBy));
+    return this.db
+      .select({ i: serviceOrderItems, by: users.name })
+      .from(serviceOrderItems)
+      .leftJoin(users, eq(users.id, serviceOrderItems.createdBy));
   }
 
   async insert(r: Omit<OrderItemRecord, 'version' | 'createdAt' | 'createdBy' | 'createdByName'>, meta: AuditMeta) {

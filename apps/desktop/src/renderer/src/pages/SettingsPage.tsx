@@ -18,7 +18,15 @@ import {
 } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { IconAlertTriangle, IconBuildingStore, IconDatabaseExport, IconFolder, IconHistory, IconRestore, IconShieldLock } from '@tabler/icons-react';
+import {
+  IconAlertTriangle,
+  IconBuildingStore,
+  IconDatabaseExport,
+  IconFolder,
+  IconHistory,
+  IconRestore,
+  IconShieldLock,
+} from '@tabler/icons-react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { CompanyTab } from './settings/CompanyTab';
 import type { BackupInspectDTO, SecuritySettingsDTO } from '@enova/contracts';
@@ -102,8 +110,20 @@ function SecurityTab() {
       <form onSubmit={form.onSubmit((v) => save.mutate(v))}>
         <Stack>
           <Title order={4}>Acesso e sessão</Title>
-          <NumberInput label="Tentativas de senha antes do bloqueio temporário" min={3} max={20} disabled={!editable} {...form.getInputProps('maxLoginAttempts')} />
-          <NumberInput label="Tempo de bloqueio temporário (minutos)" min={1} max={1440} disabled={!editable} {...form.getInputProps('lockoutMinutes')} />
+          <NumberInput
+            label="Tentativas de senha antes do bloqueio temporário"
+            min={3}
+            max={20}
+            disabled={!editable}
+            {...form.getInputProps('maxLoginAttempts')}
+          />
+          <NumberInput
+            label="Tempo de bloqueio temporário (minutos)"
+            min={1}
+            max={1440}
+            disabled={!editable}
+            {...form.getInputProps('lockoutMinutes')}
+          />
           <NumberInput
             label="Bloquear a tela após inatividade (minutos)"
             description="Use 0 para desativar. Ao bloquear, a senha é pedida novamente."
@@ -125,7 +145,12 @@ function SecurityTab() {
   );
 }
 
-const KIND_LABEL = { manual: 'Manual', automatico: 'Automático', pre_migracao: 'Antes de atualização', pre_restauracao: 'Antes de restauração' } as const;
+const KIND_LABEL = {
+  manual: 'Manual',
+  automatico: 'Automático',
+  pre_migracao: 'Antes de atualização',
+  pre_restauracao: 'Antes de restauração',
+} as const;
 
 function BackupTab() {
   const { can, status } = useSession();
@@ -165,16 +190,13 @@ function BackupTab() {
               Guarde uma cópia fora deste computador (pen drive, HD externo ou pasta do Google Drive/OneDrive).
             </Text>
             <Group align="flex-end">
-              <TextInput
-                label="Destino"
-                readOnly
-                value={destination ?? `${status?.dataDir}\\Backups (padrão)`}
-                style={{ flex: 1 }}
-              />
+              <TextInput label="Destino" readOnly value={destination ?? `${status?.dataDir}\\Backups (padrão)`} style={{ flex: 1 }} />
               <Button
                 variant="default"
                 leftSection={<IconFolder size={16} />}
-                onClick={async () => setDestination((await desktop<string | null>('chooseFolder', 'Escolher onde salvar o backup')) ?? destination)}
+                onClick={async () =>
+                  setDestination((await desktop<string | null>('chooseFolder', 'Escolher onde salvar o backup')) ?? destination)
+                }
               >
                 Escolher pasta
               </Button>
@@ -196,7 +218,13 @@ function BackupTab() {
               Antes de restaurar, o sistema confere o arquivo e faz um backup de segurança dos dados atuais. O programa será reiniciado.
             </Text>
             <Group justify="flex-end">
-              <Button variant="default" color="orange" leftSection={<IconRestore size={18} />} loading={inspect.isPending} onClick={() => inspect.mutate()}>
+              <Button
+                variant="default"
+                color="orange"
+                leftSection={<IconRestore size={18} />}
+                loading={inspect.isPending}
+                onClick={() => inspect.mutate()}
+              >
                 Escolher arquivo de backup…
               </Button>
             </Group>
@@ -308,7 +336,12 @@ function RestoreModal({ info, onClose }: { info: BackupInspectDTO; onClose: () =
             Cancelar
           </Button>
           {info.valid && (
-            <Button color="orange" disabled={typed.trim().toUpperCase() !== 'RESTAURAR' || restore.isSuccess} loading={restore.isPending} onClick={() => restore.mutate()}>
+            <Button
+              color="orange"
+              disabled={typed.trim().toUpperCase() !== 'RESTAURAR' || restore.isSuccess}
+              loading={restore.isPending}
+              onClick={() => restore.mutate()}
+            >
               Restaurar e reiniciar
             </Button>
           )}
@@ -337,9 +370,7 @@ function DataFolderTab() {
     <Card maw={760}>
       <Stack>
         <Title order={4}>Pasta de dados</Title>
-        <Text size="sm">
-          Banco de dados, fotografias, documentos, backups e registros ficam em:
-        </Text>
+        <Text size="sm">Banco de dados, fotografias, documentos, backups e registros ficam em:</Text>
         <Text fw={600} style={{ wordBreak: 'break-all' }}>
           {status?.dataDir}
         </Text>
@@ -358,8 +389,8 @@ function DataFolderTab() {
         </Group>
         {can('configuracoes.editar') && (
           <Text size="xs" c="dimmed">
-            Ao mover, os dados são copiados para a nova pasta e o programa reinicia usando o novo local. A pasta antiga é mantida como
-            cópia de segurança até você decidir apagá-la.
+            Ao mover, os dados são copiados para a nova pasta e o programa reinicia usando o novo local. A pasta antiga é mantida como cópia
+            de segurança até você decidir apagá-la.
           </Text>
         )}
       </Stack>

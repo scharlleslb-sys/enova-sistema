@@ -36,7 +36,6 @@ test.beforeAll(() => {
 });
 test.afterAll(() => rmSync(base, { recursive: true, force: true }));
 
-
 test('cadastro de serviços e produtos e lançamento na OS com descontos e total', async () => {
   const { app, page } = await launch();
   const foto = join(base, 'ssd.png');

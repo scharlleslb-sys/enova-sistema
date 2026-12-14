@@ -4,7 +4,12 @@ import { formatDateTime } from '../lib/format';
 
 export function HistoryList({ items, loading }: { items: HistoryEntryDTO[] | undefined; loading: boolean }) {
   if (loading) return <Loader size="sm" />;
-  if (!items?.length) return <Text c="dimmed" size="sm">Nenhum registro ainda.</Text>;
+  if (!items?.length)
+    return (
+      <Text c="dimmed" size="sm">
+        Nenhum registro ainda.
+      </Text>
+    );
   return (
     <Timeline bulletSize={12} lineWidth={2}>
       {items.map((h) => (

@@ -53,7 +53,13 @@ export function CustomerDetailPage() {
     void qc.invalidateQueries({ queryKey: ['customer', id] });
     void qc.invalidateQueries({ queryKey: ['customers'] });
   };
-  const address = [[c.street, c.number].filter(Boolean).join(', '), c.complement, c.district, [c.city, c.state].filter(Boolean).join('/'), c.cep ? `CEP ${formatCep(c.cep)}` : null]
+  const address = [
+    [c.street, c.number].filter(Boolean).join(', '),
+    c.complement,
+    c.district,
+    [c.city, c.state].filter(Boolean).join('/'),
+    c.cep ? `CEP ${formatCep(c.cep)}` : null,
+  ]
     .filter(Boolean)
     .join(' · ');
 

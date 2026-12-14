@@ -14,16 +14,25 @@ const MAX_PHOTO_BYTES = 25 * 1024 * 1024;
 const THUMB_SIDE = 360;
 
 /** Lê uma imagem e devolve uma pré-visualização sem salvar nada. */
-export async function previewImage(path: string, maxSide?: number): Promise<{ path: string; dataUrl: string; width: number; height: number }> {
+export async function previewImage(
+  path: string,
+  maxSide?: number,
+): Promise<{ path: string; dataUrl: string; width: number; height: number }> {
   const ext = extname(path).toLowerCase();
   if (!IMAGE_TYPES[ext]) throw errors.validation('Use uma imagem PNG ou JPG.');
   const info = await stat(path);
-  if (info.size > (maxSide ? MAX_PHOTO_BYTES : MAX_IMAGE_BYTES)) throw errors.validation(`A imagem passa de ${maxSide ? 25 : 10} MB. Use um arquivo menor.`);
+  if (info.size > (maxSide ? MAX_PHOTO_BYTES : MAX_IMAGE_BYTES))
+    throw errors.validation(`A imagem passa de ${maxSide ? 25 : 10} MB. Use um arquivo menor.`);
   const img = nativeImage.createFromPath(path);
   if (img.isEmpty()) throw errors.validation('Não foi possível abrir esta imagem.');
   const { width, height } = img.getSize();
   // Para muitas fotos, a prévia é reduzida (só para exibir; o arquivo original não muda).
-  const shown = maxSide && Math.max(width, height) > maxSide ? (width >= height ? img.resize({ width: maxSide }) : img.resize({ height: maxSide })) : img;
+  const shown =
+    maxSide && Math.max(width, height) > maxSide
+      ? width >= height
+        ? img.resize({ width: maxSide })
+        : img.resize({ height: maxSide })
+      : img;
   return { path, dataUrl: maxSide ? `data:image/jpeg;base64,${shown.toJPEG(75).toString('base64')}` : shown.toDataURL(), width, height };
 }
 
@@ -43,7 +52,8 @@ export class DataFolderStorage implements FileStorage {
     const size = img.getSize();
     // Reduz imagens muito grandes mantendo a proporção. Nunca distorce.
     if (Math.max(size.width, size.height) > MAX_SIDE) {
-      img = size.width >= size.height ? img.resize({ width: MAX_SIDE, quality: 'best' }) : img.resize({ height: MAX_SIDE, quality: 'best' });
+      img =
+        size.width >= size.height ? img.resize({ width: MAX_SIDE, quality: 'best' }) : img.resize({ height: MAX_SIDE, quality: 'best' });
     }
     const bytes = img.toPNG();
     const { width, height } = img.getSize();
@@ -51,7 +61,14 @@ export class DataFolderStorage implements FileStorage {
     const full = this.resolve(relativePath);
     await mkdir(dirname(full), { recursive: true });
     await writeFile(full, bytes);
-    return { relativePath, mimeType: 'image/png', width, height, sizeBytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') };
+    return {
+      relativePath,
+      mimeType: 'image/png',
+      width,
+      height,
+      sizeBytes: bytes.length,
+      sha256: createHash('sha256').update(bytes).digest('hex'),
+    };
   }
 
   /**
@@ -71,7 +88,8 @@ export class DataFolderStorage implements FileStorage {
     let { width, height } = size;
     let fileExt = ext === '.jpeg' ? '.jpg' : ext;
     if (Math.max(width, height) > MAX_SIDE) {
-      const resized = width >= height ? img.resize({ width: MAX_SIDE, quality: 'best' }) : img.resize({ height: MAX_SIDE, quality: 'best' });
+      const resized =
+        width >= height ? img.resize({ width: MAX_SIDE, quality: 'best' }) : img.resize({ height: MAX_SIDE, quality: 'best' });
       bytes = resized.toJPEG(88);
       ({ width, height } = resized.getSize());
       mimeType = 'image/jpeg';
@@ -79,14 +97,23 @@ export class DataFolderStorage implements FileStorage {
     } else {
       bytes = await readFile(sourcePath);
     }
-    const thumb = width >= height ? img.resize({ width: THUMB_SIDE, quality: 'good' }) : img.resize({ height: THUMB_SIDE, quality: 'good' });
+    const thumb =
+      width >= height ? img.resize({ width: THUMB_SIDE, quality: 'good' }) : img.resize({ height: THUMB_SIDE, quality: 'good' });
     const relativePath = `${folder}/${baseName}${fileExt}`;
     const thumbPath = `${folder}/${baseName}_mini.jpg`;
     const full = this.resolve(relativePath);
     await mkdir(dirname(full), { recursive: true });
     await writeFile(full, bytes);
     await writeFile(this.resolve(thumbPath), thumb.toJPEG(80));
-    return { relativePath, thumbPath, mimeType, width, height, sizeBytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') };
+    return {
+      relativePath,
+      thumbPath,
+      mimeType,
+      width,
+      height,
+      sizeBytes: bytes.length,
+      sha256: createHash('sha256').update(bytes).digest('hex'),
+    };
   }
 
   async readDataUrl(relativePath: string, mimeType: string): Promise<string | null> {
@@ -123,7 +150,9 @@ export class ViaCepLookup implements CepLookup {
       const s = (k: string) => (typeof d[k] === 'string' && d[k] ? (d[k] as string) : null);
       return { cep, street: s('logradouro'), complement: s('complemento'), district: s('bairro'), city: s('localidade'), state: s('uf') };
     } catch {
-      throw errors.invalidState('Não foi possível consultar o CEP agora (sem internet ou serviço indisponível). Preencha o endereço manualmente.');
+      throw errors.invalidState(
+        'Não foi possível consultar o CEP agora (sem internet ou serviço indisponível). Preencha o endereço manualmente.',
+      );
     } finally {
       clearTimeout(timer);
     }

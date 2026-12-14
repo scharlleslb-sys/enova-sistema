@@ -53,7 +53,8 @@ function createWindow(): BrowserWindow {
     return { action: 'deny' };
   });
   win.webContents.on('will-navigate', (e, url) => {
-    if (!url.startsWith('file://') && !(process.env.ELECTRON_RENDERER_URL && url.startsWith(process.env.ELECTRON_RENDERER_URL))) e.preventDefault();
+    if (!url.startsWith('file://') && !(process.env.ELECTRON_RENDERER_URL && url.startsWith(process.env.ELECTRON_RENDERER_URL)))
+      e.preventDefault();
   });
 
   if (!app.isPackaged && process.env.ELECTRON_RENDERER_URL) {
@@ -89,7 +90,11 @@ async function main(): Promise<void> {
 
   const store = new SessionStore();
   store.restore();
-  registerIpc(() => runtime!, store, () => mainWindow);
+  registerIpc(
+    () => runtime!,
+    store,
+    () => mainWindow,
+  );
   mainWindow = createWindow();
 
   app.on('window-all-closed', () => app.quit());

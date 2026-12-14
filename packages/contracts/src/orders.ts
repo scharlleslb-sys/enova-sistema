@@ -1,7 +1,14 @@
 import { z } from 'zod';
 import type { OsItemDTO, OsTotalsDTO } from './catalog';
 import { isRichText, richTextToPlain, sanitizeRichText } from './richtext';
-import { checkInspection, inspectionFieldsSchema, type CustomerDTO, type EquipmentDTO, type InspectionDTO, type PhotoDTO } from './customers';
+import {
+  checkInspection,
+  inspectionFieldsSchema,
+  type CustomerDTO,
+  type EquipmentDTO,
+  type InspectionDTO,
+  type PhotoDTO,
+} from './customers';
 import { OS_STATUSES, type OsStatusKey } from './os-status';
 
 /*

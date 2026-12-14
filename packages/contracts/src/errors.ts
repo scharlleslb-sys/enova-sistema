@@ -1,12 +1,4 @@
-export type ErrorCode =
-  | 'VALIDATION'
-  | 'UNAUTHENTICATED'
-  | 'FORBIDDEN'
-  | 'NOT_FOUND'
-  | 'CONFLICT'
-  | 'LOCKED'
-  | 'INVALID_STATE'
-  | 'INTERNAL';
+export type ErrorCode = 'VALIDATION' | 'UNAUTHENTICATED' | 'FORBIDDEN' | 'NOT_FOUND' | 'CONFLICT' | 'LOCKED' | 'INVALID_STATE' | 'INTERNAL';
 
 export interface ErrorPayload {
   code: ErrorCode;

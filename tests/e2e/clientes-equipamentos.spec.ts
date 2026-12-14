@@ -165,7 +165,9 @@ test('clientes, duplicidade, equipamentos por tipo, fotos, avaliação visual, r
 
   // 7. Histórico do equipamento e do cliente
   await page.getByRole('tab', { name: 'Histórico' }).click();
-  await expect(page.getByText('Registrou avaliação visual de Notebook Gamer Acer Nitro 5: estado regular; observado: riscos.')).toBeVisible();
+  await expect(
+    page.getByText('Registrou avaliação visual de Notebook Gamer Acer Nitro 5: estado regular; observado: riscos.'),
+  ).toBeVisible();
   await expect(page.getByText('Adicionou 2 foto(s) (Tela) em Notebook Gamer Acer Nitro 5.')).toBeVisible();
   await page.getByRole('link', { name: 'João da Silva' }).or(page.getByText('João da Silva').first()).first().click();
   await expect(page.getByRole('tab', { name: 'Equipamentos (1)' })).toBeVisible();

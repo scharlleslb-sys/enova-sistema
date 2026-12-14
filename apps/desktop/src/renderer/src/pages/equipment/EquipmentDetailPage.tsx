@@ -55,7 +55,13 @@ export function EquipmentDetailPage() {
 
   return (
     <>
-      <Anchor size="sm" onClick={() => navigate(`/clientes/${e.customerId}`)} mb="xs" display="inline-flex" style={{ alignItems: 'center', gap: 4 }}>
+      <Anchor
+        size="sm"
+        onClick={() => navigate(`/clientes/${e.customerId}`)}
+        mb="xs"
+        display="inline-flex"
+        style={{ alignItems: 'center', gap: 4 }}
+      >
         <IconArrowLeft size={14} /> {e.customerName}
       </Anchor>
       <PageHeader
@@ -64,7 +70,10 @@ export function EquipmentDetailPage() {
         actions={
           <Group gap="xs">
             {can('os.cadastrar') && (
-              <Button leftSection={<IconClipboardList size={16} />} onClick={() => navigate(`/os/nova?cliente=${e.customerId}&equipamento=${e.id}`)}>
+              <Button
+                leftSection={<IconClipboardList size={16} />}
+                onClick={() => navigate(`/os/nova?cliente=${e.customerId}&equipamento=${e.id}`)}
+              >
                 Nova OS
               </Button>
             )}
@@ -81,7 +90,9 @@ export function EquipmentDetailPage() {
                 onClick={() =>
                   modals.openConfirmModal({
                     title: 'Excluir equipamento',
-                    children: <Text size="sm">O equipamento e as fotos saem do cadastro. Os arquivos e o histórico continuam guardados.</Text>,
+                    children: (
+                      <Text size="sm">O equipamento e as fotos saem do cadastro. Os arquivos e o histórico continuam guardados.</Text>
+                    ),
                     labels: { confirm: 'Excluir', cancel: 'Cancelar' },
                     confirmProps: { color: 'red' },
                     onConfirm: () => remove.mutate(),

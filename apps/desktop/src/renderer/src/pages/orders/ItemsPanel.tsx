@@ -1,5 +1,21 @@
 import { useMemo, useState } from 'react';
-import { ActionIcon, Button, Card, Group, Modal, NumberInput, SegmentedControl, Select, SimpleGrid, Stack, Table, Text, Textarea, TextInput, Tooltip } from '@mantine/core';
+import {
+  ActionIcon,
+  Button,
+  Card,
+  Group,
+  Modal,
+  NumberInput,
+  SegmentedControl,
+  Select,
+  SimpleGrid,
+  Stack,
+  Table,
+  Text,
+  Textarea,
+  TextInput,
+  Tooltip,
+} from '@mantine/core';
 import { modals } from '@mantine/modals';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { IconEdit, IconPackage, IconPlus, IconTool, IconTrash } from '@tabler/icons-react';
@@ -21,7 +37,19 @@ import { notify } from '../../lib/notify';
 import { useSession } from '../../lib/session';
 
 /** Serviços e produtos lançados na OS, com totais. */
-export function ItemsPanel({ orderId, items, totals, editable, onChange }: { orderId: string; items: OsItemDTO[]; totals: OsTotalsDTO; editable: boolean; onChange(): void }) {
+export function ItemsPanel({
+  orderId,
+  items,
+  totals,
+  editable,
+  onChange,
+}: {
+  orderId: string;
+  items: OsItemDTO[];
+  totals: OsTotalsDTO;
+  editable: boolean;
+  onChange(): void;
+}) {
   const [editing, setEditing] = useState<{ kind: ItemKind; item: OsItemDTO | null } | null>(null);
   const remove = useMutation({
     mutationFn: (id: string) => call('orders.removeItem', { id }),
@@ -79,7 +107,9 @@ export function ItemsPanel({ orderId, items, totals, editable, onChange }: { ord
                       {i.name}
                     </Text>
                     <Text size="xs" c="dimmed">
-                      {[i.detail, i.usage ? PRODUCT_USAGES[i.usage] : null, i.serialNumber ? `Série ${i.serialNumber}` : null, i.notes].filter(Boolean).join(' · ')}
+                      {[i.detail, i.usage ? PRODUCT_USAGES[i.usage] : null, i.serialNumber ? `Série ${i.serialNumber}` : null, i.notes]
+                        .filter(Boolean)
+                        .join(' · ')}
                     </Text>
                   </Table.Td>
                   <Table.Td ta="right">{i.quantity}</Table.Td>
@@ -168,7 +198,9 @@ export function ItemsPanel({ orderId, items, totals, editable, onChange }: { ord
           </Group>
         </Stack>
       </Card>
-      {editing && <ItemModal orderId={orderId} kind={editing.kind} item={editing.item} onClose={() => setEditing(null)} onSaved={onChange} />}
+      {editing && (
+        <ItemModal orderId={orderId} kind={editing.kind} item={editing.item} onClose={() => setEditing(null)} onSaved={onChange} />
+      )}
     </Stack>
   );
 }
@@ -180,7 +212,19 @@ interface CatalogOption {
   hint: string | null;
 }
 
-function ItemModal({ orderId, kind, item, onClose, onSaved }: { orderId: string; kind: ItemKind; item: OsItemDTO | null; onClose(): void; onSaved(): void }) {
+function ItemModal({
+  orderId,
+  kind,
+  item,
+  onClose,
+  onSaved,
+}: {
+  orderId: string;
+  kind: ItemKind;
+  item: OsItemDTO | null;
+  onClose(): void;
+  onSaved(): void;
+}) {
   const { can } = useSession();
   const qc = useQueryClient();
   const [catalogId, setCatalogId] = useState<string | null>(item?.catalogId ?? null);
@@ -208,7 +252,7 @@ function ItemModal({ orderId, kind, item, onClose, onSaved }: { orderId: string;
             value: p.id,
             label: [p.name, [p.brand, p.model].filter(Boolean).join(' ')].filter(Boolean).join(' · '),
             priceCents: p.priceCents,
-            hint: [p.internalCode ? `cód. ${p.internalCode}` : null, `estoque ${p.stockQty}`].filter(Boolean).join(" · "),
+            hint: [p.internalCode ? `cód. ${p.internalCode}` : null, `estoque ${p.stockQty}`].filter(Boolean).join(' · '),
           })),
   });
   const data = useMemo(() => options.data ?? [], [options.data]);
@@ -262,7 +306,11 @@ function ItemModal({ orderId, kind, item, onClose, onSaved }: { orderId: string;
                 const o = data.find((x) => x.value === id);
                 if (o) setUnit(o.priceCents);
               }}
-              nothingFoundMessage={options.isLoading ? 'Carregando...' : `Nenhum ${kind === 'servico' ? 'serviço' : 'produto'} ativo encontrado. Cadastre em ${kind === 'servico' ? 'Serviços' : 'Produtos'}.`}
+              nothingFoundMessage={
+                options.isLoading
+                  ? 'Carregando...'
+                  : `Nenhum ${kind === 'servico' ? 'serviço' : 'produto'} ativo encontrado. Cadastre em ${kind === 'servico' ? 'Serviços' : 'Produtos'}.`
+              }
               data-autofocus
             />
           ) : (
@@ -271,7 +319,15 @@ function ItemModal({ orderId, kind, item, onClose, onSaved }: { orderId: string;
             </Text>
           ))}
         <SimpleGrid cols={3}>
-          <NumberInput label="Quantidade" withAsterisk min={1} allowDecimal={false} allowNegative={false} value={quantity} onChange={(x) => setQuantity(Number(x) || 0)} />
+          <NumberInput
+            label="Quantidade"
+            withAsterisk
+            min={1}
+            allowDecimal={false}
+            allowNegative={false}
+            value={quantity}
+            onChange={(x) => setQuantity(Number(x) || 0)}
+          />
           <NumberInput
             label="Valor unitário"
             withAsterisk
@@ -331,7 +387,14 @@ function ItemModal({ orderId, kind, item, onClose, onSaved }: { orderId: string;
             <TextInput label="Número de série" value={serial} onChange={(e) => setSerial(e.currentTarget.value)} maxLength={80} />
           </SimpleGrid>
         )}
-        <Textarea label="Observações" autosize minRows={1} value={notes} onChange={(e) => setNotes(e.currentTarget.value)} maxLength={1000} />
+        <Textarea
+          label="Observações"
+          autosize
+          minRows={1}
+          value={notes}
+          onChange={(e) => setNotes(e.currentTarget.value)}
+          maxLength={1000}
+        />
         <Card withBorder padding="sm" bg="gray.0">
           <Group justify="space-between">
             <Text size="sm" c="dimmed">

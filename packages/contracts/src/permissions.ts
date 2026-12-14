@@ -25,7 +25,15 @@ export const PERMISSION_CATALOG = {
   laudos: { label: 'Laudos Técnicos', ops: { visualizar: 'Visualizar', cadastrar: 'Emitir', editar: 'Editar' } },
   garantias: { label: 'Garantias', ops: { visualizar: 'Visualizar', cadastrar: 'Cadastrar', editar: 'Editar' } },
   financeiro: { label: 'Financeiro', ops: { visualizar: 'Visualizar', lancar: 'Lançar', editar: 'Editar' } },
-  caixa: { label: 'Caixa', ops: { visualizar: 'Visualizar', abrir_fechar: 'Abrir e fechar caixa', lancar: 'Lançar movimentações', reabrir: 'Reabrir caixa fechado' } },
+  caixa: {
+    label: 'Caixa',
+    ops: {
+      visualizar: 'Visualizar',
+      abrir_fechar: 'Abrir e fechar caixa',
+      lancar: 'Lançar movimentações',
+      reabrir: 'Reabrir caixa fechado',
+    },
+  },
   relatorios: { label: 'Relatórios', ops: { operacionais: 'Relatórios operacionais', financeiros: 'Relatórios financeiros' } },
   usuarios: { label: 'Usuários', ops: { visualizar: 'Visualizar', gerenciar: 'Cadastrar, editar e bloquear' } },
   auditoria: { label: 'Auditoria', ops: { visualizar: 'Consultar histórico de atividades' } },

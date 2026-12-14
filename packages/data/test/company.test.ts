@@ -65,7 +65,14 @@ describe('Dados da Empresa', () => {
   it('somente quem tem permissão altera', async () => {
     const env = setup();
     const { ctx: admin } = await withAdmin(env);
-    await env.users.create(admin, { name: 'Maria', username: 'maria', email: null, role: 'funcionario', password: 'Senha1234', permissions: ['configuracoes.visualizar'] });
+    await env.users.create(admin, {
+      name: 'Maria',
+      username: 'maria',
+      email: null,
+      role: 'funcionario',
+      password: 'Senha1234',
+      permissions: ['configuracoes.visualizar'],
+    });
     const s = await env.auth.login({ login: 'maria', password: 'Senha1234', keepConnected: false });
     const { ctx: maria } = await env.auth.resolve(s.token);
     expect(await code(env.company.update(maria, base()))).toBe('FORBIDDEN');
@@ -89,7 +96,9 @@ describe('Dados da Empresa', () => {
     const first = await env.company.setAsset(ctx, 'logo', 'C:/logo-antiga.png');
     const second = await env.company.setAsset(ctx, 'logo', 'C:/logo-nova.png');
     expect(second.assets.logo!.id).not.toBe(first.assets.logo!.id);
-    const rows = env.opened.sqlite.prepare("select active from company_assets where kind = 'logo' order by created_at").all() as { active: number }[];
+    const rows = env.opened.sqlite.prepare("select active from company_assets where kind = 'logo' order by created_at").all() as {
+      active: number;
+    }[];
     expect(rows.map((r) => r.active)).toEqual([0, 1]);
     expect(env.files.files.size).toBe(2);
   });
@@ -111,7 +120,9 @@ describe('documentos emitidos', () => {
   it('exige Dados da Empresa antes de emitir', async () => {
     const env = setup();
     const { ctx } = await withAdmin(env);
-    expect(await code(env.documents.issue(ctx, { docType: 'teste', folder: 'Documentos', title: 'Teste', bodyHtml: '<p>x</p>' }))).toBe('INVALID_STATE');
+    expect(await code(env.documents.issue(ctx, { docType: 'teste', folder: 'Documentos', title: 'Teste', bodyHtml: '<p>x</p>' }))).toBe(
+      'INVALID_STATE',
+    );
   });
 
   it('guarda cópia congelada da empresa: alterações futuras não mudam o documento', async () => {
@@ -119,7 +130,13 @@ describe('documentos emitidos', () => {
     const { ctx } = await withAdmin(env);
     await env.company.update(ctx, base());
     await env.company.setAsset(ctx, 'logo', 'C:/logo-2026.png');
-    const doc = await env.documents.issue(ctx, { docType: 'os', folder: 'OrdensServico', title: 'Ordem de Serviço', subtitle: 'Nº 1', bodyHtml: '<p>corpo</p>' });
+    const doc = await env.documents.issue(ctx, {
+      docType: 'os',
+      folder: 'OrdensServico',
+      title: 'Ordem de Serviço',
+      subtitle: 'Nº 1',
+      bodyHtml: '<p>corpo</p>',
+    });
 
     await env.company.update(ctx, { ...base(), tradeName: 'Enova Nova Marca', phone: '1140000000' });
     await env.company.setAsset(ctx, 'logo', 'C:/logo-2027.png');
@@ -149,7 +166,10 @@ describe('documentos emitidos', () => {
     expect(html).toContain('descartados conforme a lei');
     expect(html).toContain('Assinatura do cliente');
 
-    await env.company.update(ctx, { ...base(), documentPreferences: { ...base().documentPreferences, logoInHeader: false, customerSignature: false, companyDataPosition: 'rodape' } });
+    await env.company.update(ctx, {
+      ...base(),
+      documentPreferences: { ...base().documentPreferences, logoInHeader: false, customerSignature: false, companyDataPosition: 'rodape' },
+    });
     await env.documents.preview(ctx);
     expect(env.pdf.last).not.toContain('alt="Logo"');
     expect(env.pdf.last).not.toContain('Assinatura do cliente');
@@ -178,7 +198,14 @@ describe('dashboard', () => {
   it('funcionário sem permissão não vê alertas administrativos', async () => {
     const env = setup();
     const { ctx: admin } = await withAdmin(env);
-    await env.users.create(admin, { name: 'Maria', username: 'maria', email: null, role: 'funcionario', password: 'Senha1234', permissions: [] });
+    await env.users.create(admin, {
+      name: 'Maria',
+      username: 'maria',
+      email: null,
+      role: 'funcionario',
+      password: 'Senha1234',
+      permissions: [],
+    });
     const s = await env.auth.login({ login: 'maria', password: 'Senha1234', keepConnected: false });
     const { ctx } = await env.auth.resolve(s.token);
     expect((await env.dashboard.summary(ctx)).alerts).toEqual([]);

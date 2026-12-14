@@ -36,7 +36,14 @@ describe('backup e restauração', () => {
   it('gera backup verificado com banco, fotos e manifesto', async () => {
     const { dataDir, env } = await prepare();
     const dest = await tempDir();
-    const b = await createBackup({ ...baseOpts, sqlite: env.opened.sqlite, dataDir, destinationDir: dest, kind: 'manual', deviceId: env.deviceId });
+    const b = await createBackup({
+      ...baseOpts,
+      sqlite: env.opened.sqlite,
+      dataDir,
+      destinationDir: dest,
+      kind: 'manual',
+      deviceId: env.deviceId,
+    });
     expect(b.inspect.valid).toBe(true);
     expect(b.manifest.tableCounts.users).toBe(1);
     expect(b.manifest.files.map((f) => f.path)).toEqual(['database/enova.db', 'files/Fotografias/2026/12/foto-1.jpg']);
@@ -46,7 +53,14 @@ describe('backup e restauração', () => {
   it('detecta arquivo de backup adulterado', async () => {
     const { dataDir, env } = await prepare();
     const dest = await tempDir();
-    const b = await createBackup({ ...baseOpts, sqlite: env.opened.sqlite, dataDir, destinationDir: dest, kind: 'manual', deviceId: env.deviceId });
+    const b = await createBackup({
+      ...baseOpts,
+      sqlite: env.opened.sqlite,
+      dataDir,
+      destinationDir: dest,
+      kind: 'manual',
+      deviceId: env.deviceId,
+    });
     env.opened.close();
 
     // Monta um zip com o mesmo manifesto e uma foto alterada
@@ -76,14 +90,28 @@ describe('backup e restauração', () => {
   it('restaura banco e arquivos e guarda o banco anterior', async () => {
     const { dataDir, env } = await prepare();
     const dest = await tempDir();
-    const b = await createBackup({ ...baseOpts, sqlite: env.opened.sqlite, dataDir, destinationDir: dest, kind: 'manual', deviceId: env.deviceId });
+    const b = await createBackup({
+      ...baseOpts,
+      sqlite: env.opened.sqlite,
+      dataDir,
+      destinationDir: dest,
+      kind: 'manual',
+      deviceId: env.deviceId,
+    });
 
     // Depois do backup: novo usuário e foto alterada
     const { ctx } = await (async () => {
       const s = await env.auth.login({ login: 'admin', password: 'Senha1234', keepConnected: false });
       return env.auth.resolve(s.token);
     })();
-    await env.users.create(ctx, { name: 'Novo', username: 'novo', email: null, role: 'funcionario', password: 'Senha1234', permissions: [] });
+    await env.users.create(ctx, {
+      name: 'Novo',
+      username: 'novo',
+      email: null,
+      role: 'funcionario',
+      password: 'Senha1234',
+      permissions: [],
+    });
     await writeFile(join(dataDir, 'Fotografias', '2026', '12', 'foto-1.jpg'), Buffer.from('mudou'));
     await writeFile(join(dataDir, 'Fotografias', '2026', '12', 'foto-nova.jpg'), Buffer.from('nova'));
     env.opened.close();

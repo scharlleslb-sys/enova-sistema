@@ -1,4 +1,20 @@
-import type { AssetKind, CompanyInput, CustomerInput, EquipmentInput, EquipmentType, InspectionInput, ItemKind, OsEventKind, OsItemValues, OsStatusKey, Permission, PhotoCategory, ProductInput, Role, ServiceInput } from '@enova/contracts';
+import type {
+  AssetKind,
+  CompanyInput,
+  CustomerInput,
+  EquipmentInput,
+  EquipmentType,
+  InspectionInput,
+  ItemKind,
+  OsEventKind,
+  OsItemValues,
+  OsStatusKey,
+  Permission,
+  PhotoCategory,
+  ProductInput,
+  Role,
+  ServiceInput,
+} from '@enova/contracts';
 
 /*
  * Interfaces de acesso a dados. As regras de negócio dependem só delas;
@@ -32,7 +48,10 @@ export interface UserRecord {
   version: number;
 }
 
-export type NewUser = Pick<UserRecord, 'id' | 'name' | 'username' | 'email' | 'passwordHash' | 'role' | 'permissions' | 'mustChangePassword'>;
+export type NewUser = Pick<
+  UserRecord,
+  'id' | 'name' | 'username' | 'email' | 'passwordHash' | 'role' | 'permissions' | 'mustChangePassword'
+>;
 
 export type UserPatch = Partial<
   Pick<
@@ -168,9 +187,19 @@ export interface CustomerRecord extends CustomerInput {
 
 export interface CustomerRepository {
   findById(id: string): Promise<CustomerRecord | null>;
-  search(q: { query?: string; limit: number; offset: number }): Promise<{ items: (CustomerRecord & { equipmentCount: number })[]; total: number }>;
+  search(q: {
+    query?: string;
+    limit: number;
+    offset: number;
+  }): Promise<{ items: (CustomerRecord & { equipmentCount: number })[]; total: number }>;
   /** Clientes ativos com o mesmo documento, telefone/WhatsApp, e-mail ou nome. */
-  findSimilar(q: { excludeId?: string; nameSearch?: string; document?: string | null; phones: string[]; email?: string | null }): Promise<CustomerRecord[]>;
+  findSimilar(q: {
+    excludeId?: string;
+    nameSearch?: string;
+    document?: string | null;
+    phones: string[];
+    email?: string | null;
+  }): Promise<CustomerRecord[]>;
   insert(id: string, data: CustomerInput, meta: AuditMeta): Promise<CustomerRecord>;
   /** Atualiza só se a versão conferir. Devolve null se outro usuário alterou antes. */
   update(id: string, expectedVersion: number, data: CustomerInput, meta: AuditMeta): Promise<CustomerRecord | null>;
@@ -189,7 +218,13 @@ export interface EquipmentRecord extends EquipmentInput {
 
 export interface EquipmentRepository {
   findById(id: string): Promise<EquipmentRecord | null>;
-  search(q: { query?: string; customerId?: string; type?: EquipmentType; limit: number; offset: number }): Promise<{ items: EquipmentRecord[]; total: number }>;
+  search(q: {
+    query?: string;
+    customerId?: string;
+    type?: EquipmentType;
+    limit: number;
+    offset: number;
+  }): Promise<{ items: EquipmentRecord[]; total: number }>;
   insert(id: string, data: EquipmentInput, meta: AuditMeta): Promise<EquipmentRecord>;
   update(id: string, expectedVersion: number, data: EquipmentInput, meta: AuditMeta): Promise<EquipmentRecord | null>;
   softDelete(id: string, meta: AuditMeta): Promise<void>;
@@ -275,7 +310,19 @@ export interface OrderRow extends OrderRecord {
 }
 
 export type OrderPatch = Partial<
-  Pick<OrderRecord, 'status' | 'statusChangedAt' | 'reportedDefect' | 'diagnosis' | 'notes' | 'concludedAt' | 'deliveredAt' | 'deliveredTo' | 'cancelledAt' | 'cancelReason'>
+  Pick<
+    OrderRecord,
+    | 'status'
+    | 'statusChangedAt'
+    | 'reportedDefect'
+    | 'diagnosis'
+    | 'notes'
+    | 'concludedAt'
+    | 'deliveredAt'
+    | 'deliveredTo'
+    | 'cancelledAt'
+    | 'cancelReason'
+  >
 >;
 
 export interface OrderEventRecord {
@@ -298,7 +345,15 @@ export interface OrderRepository {
   nextNumber(): Promise<number>;
   insert(r: Omit<OrderRecord, 'createdAt' | 'updatedAt' | 'version' | 'createdBy'>, meta: AuditMeta): Promise<OrderRecord>;
   findById(id: string): Promise<OrderRow | null>;
-  search(q: { query?: string; statuses?: OsStatusKey[]; customerId?: string; equipmentId?: string; staleBefore?: Date; limit: number; offset: number }): Promise<{ items: OrderRow[]; total: number }>;
+  search(q: {
+    query?: string;
+    statuses?: OsStatusKey[];
+    customerId?: string;
+    equipmentId?: string;
+    staleBefore?: Date;
+    limit: number;
+    offset: number;
+  }): Promise<{ items: OrderRow[]; total: number }>;
   update(id: string, expectedVersion: number, patch: OrderPatch, meta: AuditMeta): Promise<OrderRecord | null>;
   countByStatus(): Promise<Partial<Record<OsStatusKey, number>>>;
   insertEvent(e: OrderEventRecord): Promise<void>;

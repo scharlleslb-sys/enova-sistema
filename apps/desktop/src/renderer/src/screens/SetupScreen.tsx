@@ -14,7 +14,8 @@ export function SetupScreen() {
     initialValues: { name: '', username: '', email: '', password: '', confirm: '' },
     validate: {
       name: (v) => (v.trim().length < 2 ? 'Informe o nome.' : null),
-      username: (v) => (/^[a-z0-9._-]{3,40}$/.test(v.trim().toLowerCase()) ? null : 'Use 3 a 40 letras sem acento, números, ponto ou hífen.'),
+      username: (v) =>
+        /^[a-z0-9._-]{3,40}$/.test(v.trim().toLowerCase()) ? null : 'Use 3 a 40 letras sem acento, números, ponto ou hífen.',
       password: passwordRule,
       confirm: (v, all) => (v === all.password ? null : 'As senhas não conferem.'),
     },

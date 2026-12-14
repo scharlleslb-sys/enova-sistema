@@ -28,7 +28,6 @@ import { useSession } from '../lib/session';
 import { PageHeader } from '../components/PageHeader';
 import { PermissionHint, PermissionMatrix } from '../components/PermissionMatrix';
 
-
 export function UsersPage() {
   const { can, session } = useSession();
   const qc = useQueryClient();
@@ -147,7 +146,14 @@ export function UsersPage() {
         </Table>
       </Card>
 
-      {editing && <UserFormModal user={editing === 'new' ? null : editing} canCreateAdmin={isAdmin} onClose={() => setEditing(null)} onSaved={invalidate} />}
+      {editing && (
+        <UserFormModal
+          user={editing === 'new' ? null : editing}
+          canCreateAdmin={isAdmin}
+          onClose={() => setEditing(null)}
+          onSaved={invalidate}
+        />
+      )}
       {permsOf && <PermissionsModal user={permsOf} onClose={() => setPermsOf(null)} onSaved={invalidate} />}
       {resetOf && <ResetPasswordModal user={resetOf} onClose={() => setResetOf(null)} onSaved={invalidate} />}
       {blockOf && <BlockModal user={blockOf} onClose={() => setBlockOf(null)} onSaved={invalidate} />}
@@ -155,7 +161,17 @@ export function UsersPage() {
   );
 }
 
-function UserFormModal({ user, canCreateAdmin, onClose, onSaved }: { user: UserDTO | null; canCreateAdmin: boolean; onClose: () => void; onSaved: () => void }) {
+function UserFormModal({
+  user,
+  canCreateAdmin,
+  onClose,
+  onSaved,
+}: {
+  user: UserDTO | null;
+  canCreateAdmin: boolean;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
   const [saving, setSaving] = useState(false);
   const [permissions, setPermissions] = useState<Permission[]>(DEFAULT_EMPLOYEE_PERMISSIONS);
   const form = useForm({
@@ -168,7 +184,8 @@ function UserFormModal({ user, canCreateAdmin, onClose, onSaved }: { user: UserD
     },
     validate: {
       name: (v) => (v.trim().length < 2 ? 'Informe o nome.' : null),
-      username: (v) => (/^[a-z0-9._-]{3,40}$/.test(v.trim().toLowerCase()) ? null : 'Use 3 a 40 letras sem acento, números, ponto ou hífen.'),
+      username: (v) =>
+        /^[a-z0-9._-]{3,40}$/.test(v.trim().toLowerCase()) ? null : 'Use 3 a 40 letras sem acento, números, ponto ou hífen.',
       password: (v) => (user ? null : passwordRule(v)),
     },
   });
@@ -180,7 +197,14 @@ function UserFormModal({ user, canCreateAdmin, onClose, onSaved }: { user: UserD
         await call('users.update', { id: user.id, name: v.name, username: v.username, email: v.email || null, role: v.role });
         notify.ok('Usuário atualizado.');
       } else {
-        await call('users.create', { name: v.name, username: v.username, email: v.email || null, role: v.role, password: v.password, permissions });
+        await call('users.create', {
+          name: v.name,
+          username: v.username,
+          email: v.email || null,
+          role: v.role,
+          password: v.password,
+          permissions,
+        });
         notify.ok('Usuário cadastrado. Ele deverá trocar a senha no primeiro acesso.');
       }
       onSaved();
@@ -215,7 +239,14 @@ function UserFormModal({ user, canCreateAdmin, onClose, onSaved }: { user: UserD
               />
             </Stack>
           )}
-          {!user && <PasswordInput label="Senha provisória" description="O usuário deverá trocá-la no primeiro acesso." required {...form.getInputProps('password')} />}
+          {!user && (
+            <PasswordInput
+              label="Senha provisória"
+              description="O usuário deverá trocá-la no primeiro acesso."
+              required
+              {...form.getInputProps('password')}
+            />
+          )}
           {!user && form.values.role === 'funcionario' && (
             <Stack gap="xs">
               <Text size="sm" fw={500}>
@@ -344,4 +375,3 @@ function BlockModal({ user, onClose, onSaved }: { user: UserDTO; onClose: () => 
     </Modal>
   );
 }
-

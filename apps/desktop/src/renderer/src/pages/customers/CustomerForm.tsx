@@ -1,5 +1,19 @@
 import { useEffect, useState } from 'react';
-import { Alert, Anchor, Button, Group, List, Modal, SegmentedControl, Select, SimpleGrid, Stack, Text, Textarea, TextInput } from '@mantine/core';
+import {
+  Alert,
+  Anchor,
+  Button,
+  Group,
+  List,
+  Modal,
+  SegmentedControl,
+  Select,
+  SimpleGrid,
+  Stack,
+  Text,
+  Textarea,
+  TextInput,
+} from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { IconSearch } from '@tabler/icons-react';
@@ -115,7 +129,13 @@ export function CustomerFormModal({
 
   // Verificação de possíveis duplicidades enquanto digita
   const key = useDebounced(
-    JSON.stringify([form.values.name, onlyDigits(form.values.document), onlyDigits(form.values.phone), onlyDigits(form.values.whatsapp), form.values.email]),
+    JSON.stringify([
+      form.values.name,
+      onlyDigits(form.values.document),
+      onlyDigits(form.values.phone),
+      onlyDigits(form.values.whatsapp),
+      form.values.email,
+    ]),
     500,
   );
   useEffect(() => {
@@ -148,7 +168,8 @@ export function CustomerFormModal({
     },
     onError: (e) => {
       if (e instanceof Error && e.message === 'validation') return notify.warn('Confira os campos destacados.');
-      const details = e instanceof ApiError ? (e.payload.details as { kind?: string; duplicates?: CustomerDuplicateDTO[] } | undefined) : undefined;
+      const details =
+        e instanceof ApiError ? (e.payload.details as { kind?: string; duplicates?: CustomerDuplicateDTO[] } | undefined) : undefined;
       if (details?.kind === 'possible_duplicates' && details.duplicates) return setConfirmDups(details.duplicates);
       notify.error(e);
     },
@@ -187,17 +208,37 @@ export function CustomerFormModal({
             w="fit-content"
           />
           <SimpleGrid cols={2}>
-            <TextInput label={kind === 'pj' ? 'Razão social' : 'Nome completo'} withAsterisk data-autofocus {...form.getInputProps('name')} />
+            <TextInput
+              label={kind === 'pj' ? 'Razão social' : 'Nome completo'}
+              withAsterisk
+              data-autofocus
+              {...form.getInputProps('name')}
+            />
             <TextInput
               label={kind === 'pj' ? 'CNPJ' : 'CPF'}
               {...form.getInputProps('document')}
-              onChange={(e) => form.setFieldValue('document', kind === 'pj' ? formatCnpj(e.currentTarget.value) : formatCpf(e.currentTarget.value))}
+              onChange={(e) =>
+                form.setFieldValue('document', kind === 'pj' ? formatCnpj(e.currentTarget.value) : formatCpf(e.currentTarget.value))
+              }
             />
-            <TextInput label="Telefone" {...form.getInputProps('phone')} onChange={(e) => form.setFieldValue('phone', formatPhone(e.currentTarget.value))} />
-            <TextInput label="WhatsApp" {...form.getInputProps('whatsapp')} onChange={(e) => form.setFieldValue('whatsapp', formatPhone(e.currentTarget.value))} />
+            <TextInput
+              label="Telefone"
+              {...form.getInputProps('phone')}
+              onChange={(e) => form.setFieldValue('phone', formatPhone(e.currentTarget.value))}
+            />
+            <TextInput
+              label="WhatsApp"
+              {...form.getInputProps('whatsapp')}
+              onChange={(e) => form.setFieldValue('whatsapp', formatPhone(e.currentTarget.value))}
+            />
             <TextInput label="E-mail" {...form.getInputProps('email')} />
             <Group align="flex-end" gap="xs" wrap="nowrap">
-              <TextInput label="CEP" style={{ flex: 1 }} {...form.getInputProps('cep')} onChange={(e) => form.setFieldValue('cep', formatCep(e.currentTarget.value))} />
+              <TextInput
+                label="CEP"
+                style={{ flex: 1 }}
+                {...form.getInputProps('cep')}
+                onChange={(e) => form.setFieldValue('cep', formatCep(e.currentTarget.value))}
+              />
               <Button variant="light" leftSection={<IconSearch size={16} />} onClick={fillCep} loading={cep.loading}>
                 Buscar CEP
               </Button>

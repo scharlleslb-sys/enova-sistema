@@ -1,7 +1,21 @@
 import { app } from 'electron';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { AuditService, AuthService, CompanyService, CustomerService, DashboardService, EquipmentService, OrderService, CatalogService, DocumentService, SettingsService, UserService, newId, systemClock } from '@enova/core';
+import {
+  AuditService,
+  AuthService,
+  CompanyService,
+  CustomerService,
+  DashboardService,
+  EquipmentService,
+  OrderService,
+  CatalogService,
+  DocumentService,
+  SettingsService,
+  UserService,
+  newId,
+  systemClock,
+} from '@enova/core';
 import {
   appliedMigrationCount,
   ensureDeviceId,

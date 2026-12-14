@@ -73,7 +73,8 @@ export class CompanyService {
     const out: CompanyDTO['assets'] = {};
     for (const a of assets) {
       const dataUrl = await this.files.readDataUrl(a.relativePath, a.mimeType);
-      if (dataUrl) out[a.kind] = { id: a.id, kind: a.kind, dataUrl, width: a.width, height: a.height, updatedAt: a.updatedAt.toISOString() };
+      if (dataUrl)
+        out[a.kind] = { id: a.id, kind: a.kind, dataUrl, width: a.width, height: a.height, updatedAt: a.updatedAt.toISOString() };
     }
     return out;
   }
@@ -159,7 +160,14 @@ export class CompanyService {
     }
     const assets: CompanySnapshot['assets'] = {};
     for (const a of await repos.company.activeAssets()) {
-      assets[a.kind] = { assetId: a.id, sha256: a.sha256, relativePath: a.relativePath, mimeType: a.mimeType, width: a.width, height: a.height };
+      assets[a.kind] = {
+        assetId: a.id,
+        sha256: a.sha256,
+        relativePath: a.relativePath,
+        mimeType: a.mimeType,
+        width: a.width,
+        height: a.height,
+      };
     }
     return { takenAt: this.clock.now().toISOString(), companyVersion: current.version, profile: pickInput(current), assets };
   }

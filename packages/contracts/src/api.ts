@@ -98,7 +98,14 @@ export const companyInputSchema = z
     country: z.string().trim().max(60).default('Brasil'),
     businessHours: optText(200),
     serviceDays: optText(200),
-    defaultWarrantyDays: z.number().int().min(0).max(3650).nullable().optional().transform((v) => v ?? null),
+    defaultWarrantyDays: z
+      .number()
+      .int()
+      .min(0)
+      .max(3650)
+      .nullable()
+      .optional()
+      .transform((v) => v ?? null),
     commercialNotes: optText(2000),
     documentMessage: optText(1000),
     additionalInfo: optText(2000),
@@ -180,7 +187,12 @@ export const schemas = {
   'company.update': companyInputSchema,
   'company.setAsset': z.object({ kind: assetKindSchema, filePath: z.string().min(1) }),
   'company.removeAsset': z.object({ kind: assetKindSchema }),
-  'cep.lookup': z.object({ cep: z.string().transform((v) => onlyDigits(v)).refine((v) => v.length === 8, 'CEP deve ter 8 dígitos.') }),
+  'cep.lookup': z.object({
+    cep: z
+      .string()
+      .transform((v) => onlyDigits(v))
+      .refine((v) => v.length === 8, 'CEP deve ter 8 dígitos.'),
+  }),
   'documents.preview': z.object({}).optional(),
   'dashboard.summary': z.object({}).optional(),
   'backup.create': z.object({ destinationDir: z.string().min(1).optional(), note: z.string().max(200).optional() }).optional(),
@@ -376,5 +388,7 @@ export interface CompanySnapshot {
   takenAt: string;
   companyVersion: number | null;
   profile: CompanyInput;
-  assets: Partial<Record<AssetKind, { assetId: string; sha256: string; relativePath: string; mimeType: string; width: number; height: number }>>;
+  assets: Partial<
+    Record<AssetKind, { assetId: string; sha256: string; relativePath: string; mimeType: string; width: number; height: number }>
+  >;
 }

@@ -31,7 +31,8 @@ const FINAL = ['entregue', 'cancelada'];
 /** Lista o que mudou entre duas versões de um cadastro (para auditoria). */
 function diff<T extends object>(before: T, after: T, keys: (keyof T)[]) {
   const changes: Record<string, { de: unknown; para: unknown }> = {};
-  for (const k of keys) if ((before[k] ?? null) !== (after[k] ?? null)) changes[String(k)] = { de: before[k] ?? null, para: after[k] ?? null };
+  for (const k of keys)
+    if ((before[k] ?? null) !== (after[k] ?? null)) changes[String(k)] = { de: before[k] ?? null, para: after[k] ?? null };
   return changes;
 }
 
@@ -57,7 +58,16 @@ export function toItemDTO(r: OrderItemRecord): OsItemDTO {
   return { ...rest, createdAt: createdAt.toISOString() };
 }
 
-const SERVICE_KEYS: (keyof ServiceInput)[] = ['name', 'category', 'description', 'priceCents', 'estimatedMinutes', 'warrantyDays', 'notes', 'active'];
+const SERVICE_KEYS: (keyof ServiceInput)[] = [
+  'name',
+  'category',
+  'description',
+  'priceCents',
+  'estimatedMinutes',
+  'warrantyDays',
+  'notes',
+  'active',
+];
 const PRODUCT_KEYS: (keyof ProductInput)[] = [
   'name',
   'category',
@@ -87,8 +97,17 @@ export class CatalogService {
   async listServices(ctx: ActorContext, q: ParsedInput<'services.list'>) {
     requirePermission(ctx, 'servicos.visualizar');
     const repos = this.uow.read;
-    const r = await repos.services.search({ query: q?.query, category: q?.category, status: q?.status ?? 'ativos', limit: q?.limit ?? 50, offset: q?.offset ?? 0 });
-    const usage = await repos.orderItems.usageCounts('servico', r.items.map((i) => i.id));
+    const r = await repos.services.search({
+      query: q?.query,
+      category: q?.category,
+      status: q?.status ?? 'ativos',
+      limit: q?.limit ?? 50,
+      offset: q?.offset ?? 0,
+    });
+    const usage = await repos.orderItems.usageCounts(
+      'servico',
+      r.items.map((i) => i.id),
+    );
     return { total: r.total, items: r.items.map((i) => toServiceDTO(i, usage[i.id] ?? 0)) };
   }
 
@@ -115,7 +134,12 @@ export class CatalogService {
     const at = this.clock.now();
     return this.uow.run(async (repos) => {
       const saved = await repos.services.insert({ id: newId(), ...data }, meta(ctx, at));
-      await recordAudit(repos, ctx, at, { action: 'servicos.cadastrar', entity: 'services', entityId: saved.id, summary: `Cadastrou o serviço "${saved.name}".` });
+      await recordAudit(repos, ctx, at, {
+        action: 'servicos.cadastrar',
+        entity: 'services',
+        entityId: saved.id,
+        summary: `Cadastrou o serviço "${saved.name}".`,
+      });
       return toServiceDTO(saved, 0);
     });
   }
@@ -126,14 +150,18 @@ export class CatalogService {
     return this.uow.run(async (repos) => {
       const before = await this.mustGetService(repos, input.id);
       const saved = await repos.services.update(input.id, input.version, input.data, meta(ctx, at));
-      if (!saved) throw errors.conflict('Este serviço foi alterado por outra pessoa enquanto você editava. Abra de novo e refaça a alteração.');
+      if (!saved)
+        throw errors.conflict('Este serviço foi alterado por outra pessoa enquanto você editava. Abra de novo e refaça a alteração.');
       const changes = diff(before, saved, SERVICE_KEYS);
       if (Object.keys(changes).length)
         await recordAudit(repos, ctx, at, {
           action: 'servicos.editar',
           entity: 'services',
           entityId: saved.id,
-          summary: before.active !== saved.active ? `${saved.active ? 'Reativou' : 'Inativou'} o serviço "${saved.name}".` : `Alterou o serviço "${saved.name}".`,
+          summary:
+            before.active !== saved.active
+              ? `${saved.active ? 'Reativou' : 'Inativou'} o serviço "${saved.name}".`
+              : `Alterou o serviço "${saved.name}".`,
           details: changes,
         });
       const usage = await repos.orderItems.usageCounts('servico', [saved.id]);
@@ -150,7 +178,12 @@ export class CatalogService {
       const usage = await repos.orderItems.usageCounts('servico', [id]);
       if (usage[id]) throw errors.invalidState(`O serviço "${r.name}" já foi usado em ${usage[id]} OS. Inative-o em vez de excluir.`);
       await repos.services.softDelete(id, meta(ctx, at));
-      await recordAudit(repos, ctx, at, { action: 'servicos.excluir', entity: 'services', entityId: id, summary: `Excluiu o serviço "${r.name}".` });
+      await recordAudit(repos, ctx, at, {
+        action: 'servicos.excluir',
+        entity: 'services',
+        entityId: id,
+        summary: `Excluiu o serviço "${r.name}".`,
+      });
       return { ok: true as const };
     });
   }
@@ -168,7 +201,10 @@ export class CatalogService {
       limit: q?.limit ?? 50,
       offset: q?.offset ?? 0,
     });
-    const usage = await repos.orderItems.usageCounts('produto', r.items.map((i) => i.id));
+    const usage = await repos.orderItems.usageCounts(
+      'produto',
+      r.items.map((i) => i.id),
+    );
     return { total: r.total, items: r.items.map((i) => toProductDTO(i, usage[i.id] ?? 0)) };
   }
 
@@ -213,7 +249,9 @@ export class CatalogService {
     requirePermission(ctx, 'produtos.cadastrar');
     const id = newId();
     await this.checkCodes(this.uow.read, input.data);
-    const photo = input.photoPath ? await this.importPhoto(id, input.photoPath) : { photoPath: null, photoThumbPath: null, photoMime: null };
+    const photo = input.photoPath
+      ? await this.importPhoto(id, input.photoPath)
+      : { photoPath: null, photoThumbPath: null, photoMime: null };
     const at = this.clock.now();
     return this.uow.run(async (repos) => {
       await this.checkCodes(repos, input.data);
@@ -235,7 +273,8 @@ export class CatalogService {
       const before = await this.mustGetProduct(repos, input.id);
       await this.checkCodes(repos, input.data, input.id);
       const saved = await repos.products.update(input.id, input.version, input.data, meta(ctx, at));
-      if (!saved) throw errors.conflict('Este produto foi alterado por outra pessoa enquanto você editava. Abra de novo e refaça a alteração.');
+      if (!saved)
+        throw errors.conflict('Este produto foi alterado por outra pessoa enquanto você editava. Abra de novo e refaça a alteração.');
       const changes = diff(before, saved, PRODUCT_KEYS);
       if (Object.keys(changes).length)
         await recordAudit(repos, ctx, at, {
@@ -262,7 +301,12 @@ export class CatalogService {
       const usage = await repos.orderItems.usageCounts('produto', [id]);
       if (usage[id]) throw errors.invalidState(`O produto "${r.name}" já foi usado em ${usage[id]} OS. Inative-o em vez de excluir.`);
       await repos.products.softDelete(id, meta(ctx, at));
-      await recordAudit(repos, ctx, at, { action: 'produtos.excluir', entity: 'products', entityId: id, summary: `Excluiu o produto "${r.name}".` });
+      await recordAudit(repos, ctx, at, {
+        action: 'produtos.excluir',
+        entity: 'products',
+        entityId: id,
+        summary: `Excluiu o produto "${r.name}".`,
+      });
       return { ok: true as const };
     });
   }
@@ -294,7 +338,12 @@ export class CatalogService {
       const r = await this.mustGetProduct(repos, id);
       const saved = await repos.products.update(r.id, r.version, { photoPath: null, photoThumbPath: null, photoMime: null }, meta(ctx, at));
       if (!saved) throw errors.conflict('Este produto foi alterado por outra pessoa. Tente de novo.');
-      await recordAudit(repos, ctx, at, { action: 'produtos.editar', entity: 'products', entityId: id, summary: `Removeu a foto do produto "${r.name}".` });
+      await recordAudit(repos, ctx, at, {
+        action: 'produtos.editar',
+        entity: 'products',
+        entityId: id,
+        summary: `Removeu a foto do produto "${r.name}".`,
+      });
       return this.productDTO(repos, saved);
     });
   }
@@ -310,7 +359,15 @@ export class CatalogService {
 
   // ---------------- Itens da OS ----------------
 
-  private async event(repos: Repositories, ctx: ActorContext, at: Date, orderId: string, summary: string, before: string | null = null, after: string | null = null) {
+  private async event(
+    repos: Repositories,
+    ctx: ActorContext,
+    at: Date,
+    orderId: string,
+    summary: string,
+    before: string | null = null,
+    after: string | null = null,
+  ) {
     await repos.orders.insertEvent({
       id: newId(),
       orderId,
@@ -331,7 +388,9 @@ export class CatalogService {
     const o = await repos.orders.findById(orderId);
     if (!o) throw errors.notFound('Ordem de serviço');
     if (FINAL.includes(o.status))
-      throw errors.invalidState(`A OS nº ${o.number} está ${OS_STATUS_BY_KEY[o.status].label.toLowerCase()} e não pode mais receber alterações de serviços ou produtos.`);
+      throw errors.invalidState(
+        `A OS nº ${o.number} está ${OS_STATUS_BY_KEY[o.status].label.toLowerCase()} e não pode mais receber alterações de serviços ou produtos.`,
+      );
     return o;
   }
 
@@ -371,10 +430,18 @@ export class CatalogService {
         };
       }
       const c = computeItem(v.quantity, v.unitPriceCents, v.discountType, v.discountValue);
-      const saved = await repos.orderItems.insert({ id: newId(), orderId: o.id, kind: input.kind, catalogId: input.catalogId, ...snap, ...v, ...c }, meta(ctx, at));
+      const saved = await repos.orderItems.insert(
+        { id: newId(), orderId: o.id, kind: input.kind, catalogId: input.catalogId, ...snap, ...v, ...c },
+        meta(ctx, at),
+      );
       const text = CatalogService.describe(input.kind, { ...v, name: snap.name });
       await this.event(repos, ctx, at, o.id, `Incluiu ${ITEM_KINDS[input.kind].toLowerCase()}: ${text}.`);
-      await recordAudit(repos, ctx, at, { action: 'os.item_incluir', entity: 'service_orders', entityId: o.id, summary: `OS nº ${o.number}: incluiu ${text}.` });
+      await recordAudit(repos, ctx, at, {
+        action: 'os.item_incluir',
+        entity: 'service_orders',
+        entityId: o.id,
+        summary: `OS nº ${o.number}: incluiu ${text}.`,
+      });
       return toItemDTO(saved);
     });
   }
@@ -394,7 +461,13 @@ export class CatalogService {
       const a = CatalogService.describe(saved.kind, saved);
       if (a !== b) {
         await this.event(repos, ctx, at, o.id, `Alterou ${ITEM_KINDS[before.kind].toLowerCase()} "${before.name}".`, b, a);
-        await recordAudit(repos, ctx, at, { action: 'os.item_alterar', entity: 'service_orders', entityId: o.id, summary: `OS nº ${o.number}: alterou "${before.name}".`, details: { antes: b, depois: a } });
+        await recordAudit(repos, ctx, at, {
+          action: 'os.item_alterar',
+          entity: 'service_orders',
+          entityId: o.id,
+          summary: `OS nº ${o.number}: alterou "${before.name}".`,
+          details: { antes: b, depois: a },
+        });
       }
       return toItemDTO(saved);
     });
@@ -410,7 +483,12 @@ export class CatalogService {
       await repos.orderItems.softDelete(id, meta(ctx, at));
       const text = CatalogService.describe(it.kind, it);
       await this.event(repos, ctx, at, o.id, `Removeu ${ITEM_KINDS[it.kind].toLowerCase()}: ${text}.`, text, null);
-      await recordAudit(repos, ctx, at, { action: 'os.item_remover', entity: 'service_orders', entityId: o.id, summary: `OS nº ${o.number}: removeu ${text}.` });
+      await recordAudit(repos, ctx, at, {
+        action: 'os.item_remover',
+        entity: 'service_orders',
+        entityId: o.id,
+        summary: `OS nº ${o.number}: removeu ${text}.`,
+      });
       return { ok: true as const };
     });
   }

@@ -14,7 +14,11 @@ export function Brand({ dark = false, compact = false }: { dark?: boolean; compa
   return (
     <Stack gap={6} align={compact ? 'flex-start' : 'center'}>
       <span className="enova-logo-chip">
-        <img src={logo} alt={status?.branding.companyName ?? 'Enova Informática'} style={{ maxHeight: compact ? 34 : 72, maxWidth: compact ? 150 : 300 }} />
+        <img
+          src={logo}
+          alt={status?.branding.companyName ?? 'Enova Informática'}
+          style={{ maxHeight: compact ? 34 : 72, maxWidth: compact ? 150 : 300 }}
+        />
       </span>
       {!compact && (
         <Text size="sm" c={dark ? 'gray.4' : 'dimmed'}>

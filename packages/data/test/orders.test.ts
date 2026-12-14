@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { companyInputSchema, customerInputSchema, equipmentInputSchema, OS_STATUSES, schemas, type OsStatusKey, type Permission } from '@enova/contracts';
+import {
+  companyInputSchema,
+  customerInputSchema,
+  equipmentInputSchema,
+  OS_STATUSES,
+  schemas,
+  type OsStatusKey,
+  type Permission,
+} from '@enova/contracts';
 import { AppError, localBounds } from '@enova/core';
 import { setup, withAdmin, type Env } from './helpers';
 
@@ -15,8 +23,14 @@ const code = async (p: Promise<unknown>) => {
 };
 
 async function base(env: Env, ctx: Ctx) {
-  const c = await env.customers.create(ctx, schemas['customers.create'].parse({ data: customerInputSchema.parse({ name: 'João da Silva', phone: '11987654321' }) }));
-  const e = await env.equipment.create(ctx, equipmentInputSchema.parse({ customerId: c.id, type: 'notebook', brand: 'Dell', model: 'Inspiron 15' }));
+  const c = await env.customers.create(
+    ctx,
+    schemas['customers.create'].parse({ data: customerInputSchema.parse({ name: 'João da Silva', phone: '11987654321' }) }),
+  );
+  const e = await env.equipment.create(
+    ctx,
+    equipmentInputSchema.parse({ customerId: c.id, type: 'notebook', brand: 'Dell', model: 'Inspiron 15' }),
+  );
   return { c, e };
 }
 
@@ -74,13 +88,19 @@ describe('ordens de serviço', () => {
     expect(os1.status).toBe('aguardando_avaliacao');
 
     const d = await env.orders.get(ctx, os1.id);
-    expect(d.inspection).toMatchObject({ generalCondition: 'regular', serviceOrderId: os1.id, items: [{ key: 'liquido', note: 'teclado' }] });
+    expect(d.inspection).toMatchObject({
+      generalCondition: 'regular',
+      serviceOrderId: os1.id,
+      items: [{ key: 'liquido', note: 'teclado' }],
+    });
     expect(d.events.map((x) => x.kind).sort()).toEqual(['abertura', 'avaliacao']);
     expect(d.nextStatuses).toEqual(['em_avaliacao', 'cancelada']);
     // a avaliação da OS também aparece no equipamento
     expect((await env.equipment.get(ctx, e.id)).inspections).toHaveLength(1);
     // e a abertura aparece no histórico do cliente
-    expect((await env.customers.history(ctx, c.id)).map((h) => h.summary)).toContain('Abriu a OS nº 1 para Notebook Dell Inspiron 15 de João da Silva.');
+    expect((await env.customers.history(ctx, c.id)).map((h) => h.summary)).toContain(
+      'Abriu a OS nº 1 para Notebook Dell Inspiron 15 de João da Silva.',
+    );
   });
 
   it('numeração não repete mesmo com aberturas simultâneas', async () => {
@@ -88,7 +108,9 @@ describe('ordens de serviço', () => {
     const { ctx } = await withAdmin(env);
     const { c } = await base(env, ctx);
     const eqs = await Promise.all(
-      Array.from({ length: 8 }, (_, i) => env.equipment.create(ctx, equipmentInputSchema.parse({ customerId: c.id, type: 'outro', model: `Item ${i}` }))),
+      Array.from({ length: 8 }, (_, i) =>
+        env.equipment.create(ctx, equipmentInputSchema.parse({ customerId: c.id, type: 'outro', model: `Item ${i}` })),
+      ),
     );
     const orders = await Promise.all(eqs.map((e) => env.orders.open(ctx, openInput(c.id, e.id))));
     expect(orders.map((o) => o.number).sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
@@ -101,7 +123,10 @@ describe('ordens de serviço', () => {
     await env.orders.open(ctx, openInput(c.id, e.id));
     expect(await code(env.orders.open(ctx, openInput(c.id, e.id)))).toBe('CONFLICT');
     expect(await code(env.orders.open(ctx, openInput(c.id, e.id, { confirmOpenOrder: true })))).toBe('OK');
-    const other = await env.customers.create(ctx, schemas['customers.create'].parse({ data: customerInputSchema.parse({ name: 'Outra Pessoa' }) }));
+    const other = await env.customers.create(
+      ctx,
+      schemas['customers.create'].parse({ data: customerInputSchema.parse({ name: 'Outra Pessoa' }) }),
+    );
     expect(await code(env.orders.open(ctx, openInput(other.id, e.id)))).toBe('VALIDATION');
   });
 
@@ -110,7 +135,17 @@ describe('ordens de serviço', () => {
     const { ctx } = await withAdmin(env);
     const { c, e } = await base(env, ctx);
     let os = await env.orders.open(ctx, openInput(c.id, e.id));
-    const path: OsStatusKey[] = ['em_avaliacao', 'aguardando_aprovacao', 'servico_em_andamento', 'aguardando_peca', 'servico_em_andamento', 'em_testes', 'servico_concluido', 'cliente_avisado', 'pronta_para_retirada'];
+    const path: OsStatusKey[] = [
+      'em_avaliacao',
+      'aguardando_aprovacao',
+      'servico_em_andamento',
+      'aguardando_peca',
+      'servico_em_andamento',
+      'em_testes',
+      'servico_concluido',
+      'cliente_avisado',
+      'pronta_para_retirada',
+    ];
     for (const to of path) {
       env.clock.advance(3_600_000);
       os = await move(env, ctx, os.id, os.version, to);
@@ -122,10 +157,17 @@ describe('ordens de serviço', () => {
     const d = await env.orders.get(ctx, os.id);
     expect(d.nextStatuses).toEqual([]);
     expect(d.events.filter((x) => x.kind === 'status')).toHaveLength(path.length);
-    expect(d.events[0]).toMatchObject({ kind: 'entrega', summary: 'Equipamento entregue a Ana (esposa).', fromStatus: 'pronta_para_retirada', toStatus: 'entregue' });
+    expect(d.events[0]).toMatchObject({
+      kind: 'entrega',
+      summary: 'Equipamento entregue a Ana (esposa).',
+      fromStatus: 'pronta_para_retirada',
+      toStatus: 'entregue',
+    });
     // entregue é final: não volta nem edita
     expect(await code(move(env, ctx, os.id, os.version, 'em_testes'))).toBe('INVALID_STATE');
-    expect(await code(env.orders.updateTexts(ctx, { id: os.id, version: os.version, reportedDefect: 'x x x', diagnosis: null, notes: null }))).toBe('INVALID_STATE');
+    expect(
+      await code(env.orders.updateTexts(ctx, { id: os.id, version: os.version, reportedDefect: 'x x x', diagnosis: null, notes: null })),
+    ).toBe('INVALID_STATE');
   });
 
   it('recusa transições fora do fluxo e versão desatualizada', async () => {
@@ -157,8 +199,20 @@ describe('ordens de serviço', () => {
     const { ctx } = await withAdmin(env);
     const { c, e } = await base(env, ctx);
     let os = await env.orders.open(ctx, openInput(c.id, e.id));
-    os = await env.orders.updateTexts(ctx, { id: os.id, version: os.version, reportedDefect: os.reportedDefect, diagnosis: 'Curto no circuito de carga.', notes: null });
-    os = await env.orders.updateTexts(ctx, { id: os.id, version: os.version, reportedDefect: os.reportedDefect, diagnosis: 'Curto no CI de carga; trocar o CI.', notes: null });
+    os = await env.orders.updateTexts(ctx, {
+      id: os.id,
+      version: os.version,
+      reportedDefect: os.reportedDefect,
+      diagnosis: 'Curto no circuito de carga.',
+      notes: null,
+    });
+    os = await env.orders.updateTexts(ctx, {
+      id: os.id,
+      version: os.version,
+      reportedDefect: os.reportedDefect,
+      diagnosis: 'Curto no CI de carga; trocar o CI.',
+      notes: null,
+    });
     const ev = (await env.orders.get(ctx, os.id)).events.filter((x) => x.kind === 'diagnostico');
     expect(ev.map((x) => [x.summary, x.before, x.after])).toEqual([
       ['Alterou o laudo técnico.', 'Curto no circuito de carga.', 'Curto no CI de carga; trocar o CI.'],
@@ -172,7 +226,9 @@ describe('ordens de serviço', () => {
     const { ctx } = await withAdmin(env);
     const { c, e } = await base(env, ctx);
     const os = await env.orders.open(ctx, openInput(c.id, e.id));
-    expect(() => env.opened.sqlite.prepare("update service_order_events set summary='x' where order_id=?").run(os.id)).toThrow(/não pode ser alterado/);
+    expect(() => env.opened.sqlite.prepare("update service_order_events set summary='x' where order_id=?").run(os.id)).toThrow(
+      /não pode ser alterado/,
+    );
     expect(() => env.opened.sqlite.prepare('delete from service_order_events where order_id=?').run(os.id)).toThrow(/não pode ser apagado/);
   });
 
@@ -181,7 +237,8 @@ describe('ordens de serviço', () => {
     const { ctx } = await withAdmin(env);
     const { c, e } = await base(env, ctx);
     const os = await env.orders.open(ctx, openInput(c.id, e.id));
-    const s = (query?: string, statuses?: OsStatusKey[]) => env.orders.list(ctx, { query, statuses, limit: 50, offset: 0 }).then((r) => r.items.map((i) => i.number));
+    const s = (query?: string, statuses?: OsStatusKey[]) =>
+      env.orders.list(ctx, { query, statuses, limit: 50, offset: 0 }).then((r) => r.items.map((i) => i.number));
     expect(await s('1')).toEqual([1]);
     expect(await s('OS 1')).toEqual([1]);
     expect(await s('joao')).toEqual([1]);
@@ -204,7 +261,15 @@ describe('ordens de serviço', () => {
     const os = await env.orders.open(ctx, openInput(c.id, e.id));
     const issued = await env.orders.print(ctx, os.id);
     expect(issued.relativePath).toMatch(/^OrdensServico\/\d{4}\/os-/);
-    for (const t of ['Ordem de Serviço', 'Nº 1', 'João da Silva', 'Não liga depois que caiu café', 'Sinais de líquido ou umidade (teclado)', 'Carregador', 'Aguardando avaliação'])
+    for (const t of [
+      'Ordem de Serviço',
+      'Nº 1',
+      'João da Silva',
+      'Não liga depois que caiu café',
+      'Sinais de líquido ou umidade (teclado)',
+      'Carregador',
+      'Aguardando avaliação',
+    ])
       expect(env.pdf.last).toContain(t);
   });
 });

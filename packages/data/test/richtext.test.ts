@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { companyInputSchema, customerInputSchema, equipmentInputSchema, richTextToHtml, richTextToPlain, sanitizeRichText, schemas } from '@enova/contracts';
+import {
+  companyInputSchema,
+  customerInputSchema,
+  equipmentInputSchema,
+  richTextToHtml,
+  richTextToPlain,
+  sanitizeRichText,
+  schemas,
+} from '@enova/contracts';
 import { setup, withAdmin } from './helpers';
 
 describe('laudo técnico com formatação', () => {
@@ -14,7 +22,9 @@ describe('laudo técnico com formatação', () => {
     expect(richTextToHtml('a < b\nc')).toBe('a &lt; b<br/>c');
     // editor vazio vira "sem laudo"
     const id = '0190f5c2-0000-7000-8000-000000000000';
-    expect(schemas['orders.updateTexts'].parse({ id, version: 1, reportedDefect: 'Não liga', diagnosis: '<p></p>', notes: null }).diagnosis).toBeNull();
+    expect(
+      schemas['orders.updateTexts'].parse({ id, version: 1, reportedDefect: 'Não liga', diagnosis: '<p></p>', notes: null }).diagnosis,
+    ).toBeNull();
   });
 
   it('no PDF a avaliação visual vem antes do laudo, com a formatação', async () => {
@@ -25,11 +35,22 @@ describe('laudo técnico com formatação', () => {
     const e = await env.equipment.create(ctx, equipmentInputSchema.parse({ customerId: c.id, type: 'notebook', brand: 'Dell' }));
     const os = await env.orders.open(
       ctx,
-      schemas['orders.open'].parse({ customerId: c.id, equipmentId: e.id, reportedDefect: 'Não liga.', inspection: { generalCondition: 'bom', items: [], accessories: [] } }),
+      schemas['orders.open'].parse({
+        customerId: c.id,
+        equipmentId: e.id,
+        reportedDefect: 'Não liga.',
+        inspection: { generalCondition: 'bom', items: [], accessories: [] },
+      }),
     );
     const saved = await env.orders.updateTexts(
       ctx,
-      schemas['orders.updateTexts'].parse({ id: os.id, version: os.version, reportedDefect: 'Não liga.', diagnosis: '<p>Curto no <strong>CI de carga</strong>.</p>', notes: null }),
+      schemas['orders.updateTexts'].parse({
+        id: os.id,
+        version: os.version,
+        reportedDefect: 'Não liga.',
+        diagnosis: '<p>Curto no <strong>CI de carga</strong>.</p>',
+        notes: null,
+      }),
     );
     expect(saved.diagnosis).toBe('<p>Curto no <strong>CI de carga</strong>.</p>');
     const d = await env.orders.get(ctx, os.id);
@@ -45,7 +66,9 @@ describe('acessórios: bateria', () => {
   it('aceita bateria interna, externa ou sem bateria, mas só uma', () => {
     const id = '0190f5c2-0000-7000-8000-000000000000';
     const base = { equipmentId: id, generalCondition: 'bom', items: [] };
-    expect(schemas['inspections.create'].safeParse({ ...base, accessories: [{ key: 'bateria_interna' }, { key: 'carregador' }] }).success).toBe(true);
+    expect(
+      schemas['inspections.create'].safeParse({ ...base, accessories: [{ key: 'bateria_interna' }, { key: 'carregador' }] }).success,
+    ).toBe(true);
     expect(schemas['inspections.create'].safeParse({ ...base, accessories: [{ key: 'sem_bateria' }] }).success).toBe(true);
     const r = schemas['inspections.create'].safeParse({ ...base, accessories: [{ key: 'bateria_interna' }, { key: 'bateria_externa' }] });
     expect(r.success).toBe(false);

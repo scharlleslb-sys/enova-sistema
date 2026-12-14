@@ -73,9 +73,15 @@ export function CustomerPicker({
 }) {
   const [search, setSearch] = useState('');
   const q = useDebounced(search, 250);
-  const list = useQuery({ queryKey: ['customers', 'picker', q], queryFn: () => call('customers.list', { query: q, limit: 20, offset: 0 }) });
+  const list = useQuery({
+    queryKey: ['customers', 'picker', q],
+    queryFn: () => call('customers.list', { query: q, limit: 20, offset: 0 }),
+  });
   const data = useMemo(() => {
-    const items = (list.data?.items ?? []).map((c) => ({ value: c.id, label: c.document ? `${c.name} · ${formatDocument(c.document)}` : c.name }));
+    const items = (list.data?.items ?? []).map((c) => ({
+      value: c.id,
+      label: c.document ? `${c.name} · ${formatDocument(c.document)}` : c.name,
+    }));
     if (value && initialLabel && !items.some((i) => i.value === value)) items.unshift({ value, label: initialLabel });
     return items;
   }, [list.data, value, initialLabel]);
@@ -135,7 +141,9 @@ export function EquipmentFormModal({
         form.setErrors(errs);
         throw new Error('validation');
       }
-      return equipment ? call('equipment.update', { id: equipment.id, version: equipment.version, data: parsed.data }) : call('equipment.create', parsed.data);
+      return equipment
+        ? call('equipment.update', { id: equipment.id, version: equipment.version, data: parsed.data })
+        : call('equipment.create', parsed.data);
     },
     onSuccess: (e) => {
       void qc.invalidateQueries({ queryKey: ['equipment'] });

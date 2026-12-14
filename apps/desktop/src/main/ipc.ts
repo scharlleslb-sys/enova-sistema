@@ -3,14 +3,7 @@ import { cp, readdir, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
-import {
-  schemas,
-  type ErrorPayload,
-  type OperationName,
-  type OperationOutput,
-  type ParsedInput,
-  type Result,
-} from '@enova/contracts';
+import { schemas, type ErrorPayload, type OperationName, type OperationOutput, type ParsedInput, type Result } from '@enova/contracts';
 import { AppError, errors, newId, recordAudit, requirePermission, type ActorContext } from '@enova/core';
 import { listBackups, recordBackup } from '@enova/data';
 import { applyRestore, createBackup, inspectBackup } from '@enova/backup';
@@ -47,7 +40,12 @@ function buildRegistry(): Registry {
     'system.status': {
       access: 'public',
       handle: async (_i, { rt }) =>
-        rt.auth.status({ appVersion: rt.appVersion, schemaVersion: rt.schemaVersion, dataDir: rt.dataDir, branding: await rt.company.branding() }),
+        rt.auth.status({
+          appVersion: rt.appVersion,
+          schemaVersion: rt.schemaVersion,
+          dataDir: rt.dataDir,
+          branding: await rt.company.branding(),
+        }),
     },
     'system.setupAdmin': {
       access: 'public',
@@ -108,12 +106,16 @@ function buildRegistry(): Registry {
     'users.get': { access: 'session', handle: (input, { rt, ctx }) => rt.users.get(ctx, input.id) },
     'users.create': { access: 'session', handle: (input, { rt, ctx }) => rt.users.create(ctx, input) },
     'users.update': { access: 'session', handle: (input, { rt, ctx }) => rt.users.update(ctx, input) },
-    'users.setPermissions': { access: 'session', handle: (input, { rt, ctx }) => rt.users.setPermissions(ctx, input.id, input.permissions) },
+    'users.setPermissions': {
+      access: 'session',
+      handle: (input, { rt, ctx }) => rt.users.setPermissions(ctx, input.id, input.permissions),
+    },
     'users.setBlocked': { access: 'session', handle: (input, { rt, ctx }) => rt.users.setBlocked(ctx, input) },
     'users.resetPassword': { access: 'session', handle: (input, { rt, ctx }) => rt.users.resetPassword(ctx, input.id, input.newPassword) },
     'audit.list': {
       access: 'session',
-      handle: (input, { rt, ctx }) => rt.audit.list(ctx, { limit: input?.limit ?? 100, offset: input?.offset ?? 0, userId: input?.userId, action: input?.action }),
+      handle: (input, { rt, ctx }) =>
+        rt.audit.list(ctx, { limit: input?.limit ?? 100, offset: input?.offset ?? 0, userId: input?.userId, action: input?.action }),
     },
     'settings.getSecurity': { access: 'session', handle: (_i, { rt, ctx }) => rt.settings.getSecurity(ctx) },
     'settings.updateSecurity': { access: 'session', handle: (input, { rt, ctx }) => rt.settings.updateSecurity(ctx, input) },
@@ -280,7 +282,17 @@ async function runBackup(rt: Runtime, ctx: ActorContext, kind: 'manual' | 'pre_r
   const id = newId();
   const createdAt = new Date(b.manifest.createdAt);
   await rt.uow.run(async (repos) => {
-    recordBackup(rt.opened.db, { id, filePath: b.filePath, createdAt, createdBy: ctx.userId, kind, sizeBytes: b.sizeBytes, verified: b.inspect.valid, note, manifest: b.manifest });
+    recordBackup(rt.opened.db, {
+      id,
+      filePath: b.filePath,
+      createdAt,
+      createdBy: ctx.userId,
+      kind,
+      sizeBytes: b.sizeBytes,
+      verified: b.inspect.valid,
+      note,
+      manifest: b.manifest,
+    });
     await recordAudit(repos, ctx, createdAt, {
       action: 'backup.criar',
       entity: 'backups_history',
@@ -295,7 +307,11 @@ async function runBackup(rt: Runtime, ctx: ActorContext, kind: 'manual' | 'pre_r
 function toError(e: unknown): ErrorPayload {
   if (e instanceof AppError) return e.toPayload();
   if (e instanceof z.ZodError) {
-    return { code: 'VALIDATION', message: e.issues[0]?.message ?? 'Dados inválidos.', details: e.issues.map((i) => ({ path: i.path.join('.'), message: i.message })) };
+    return {
+      code: 'VALIDATION',
+      message: e.issues[0]?.message ?? 'Dados inválidos.',
+      details: e.issues.map((i) => ({ path: i.path.join('.'), message: i.message })),
+    };
   }
   log.error('Erro inesperado', e);
   return { code: 'INTERNAL', message: 'Ocorreu um erro inesperado. Os detalhes foram registrados no log.' };
@@ -335,7 +351,10 @@ export function registerIpc(getRuntime: () => Runtime, store: SessionStore, getW
       const rt = getRuntime();
       switch (name) {
         case 'chooseFolder': {
-          const r = await dialog.showOpenDialog(win!, { properties: ['openDirectory', 'createDirectory'], title: String(arg ?? 'Escolher pasta') });
+          const r = await dialog.showOpenDialog(win!, {
+            properties: ['openDirectory', 'createDirectory'],
+            title: String(arg ?? 'Escolher pasta'),
+          });
           return { ok: true, data: r.canceled ? null : (r.filePaths[0] ?? null) };
         }
         case 'chooseBackupFile': {
@@ -396,7 +415,10 @@ export function registerIpc(getRuntime: () => Runtime, store: SessionStore, getW
               writeConfig({ dataDir: finalDir });
             } catch (e) {
               log.error('Falha ao copiar a pasta de dados', e);
-              dialog.showErrorBox('ENOVA', `Não foi possível copiar os dados para a nova pasta. Nada foi alterado.\n\n${(e as Error).message}`);
+              dialog.showErrorBox(
+                'ENOVA',
+                `Não foi possível copiar os dados para a nova pasta. Nada foi alterado.\n\n${(e as Error).message}`,
+              );
             }
             app.relaunch();
             app.exit(0);

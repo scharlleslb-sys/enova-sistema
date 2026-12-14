@@ -26,7 +26,14 @@ export class MemoryFiles implements FileStorage {
     const bytes = new TextEncoder().encode(`imagem:${sourcePath}`);
     const relativePath = `${folder}/${baseName}.png`;
     this.files.set(relativePath, bytes);
-    return { relativePath, mimeType: 'image/png', width: 400, height: 120, sizeBytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') };
+    return {
+      relativePath,
+      mimeType: 'image/png',
+      width: 400,
+      height: 120,
+      sizeBytes: bytes.length,
+      sha256: createHash('sha256').update(bytes).digest('hex'),
+    };
   }
   async importPhoto(sourcePath: string, folder: string, baseName: string) {
     if (sourcePath.endsWith('.txt')) throw new Error('não é imagem');
@@ -35,7 +42,15 @@ export class MemoryFiles implements FileStorage {
     const thumbPath = `${folder}/${baseName}_mini.jpg`;
     this.files.set(relativePath, bytes);
     this.files.set(thumbPath, new TextEncoder().encode(`mini:${sourcePath}`));
-    return { relativePath, thumbPath, mimeType: 'image/jpeg', width: 1600, height: 1200, sizeBytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') };
+    return {
+      relativePath,
+      thumbPath,
+      mimeType: 'image/jpeg',
+      width: 1600,
+      height: 1200,
+      sizeBytes: bytes.length,
+      sha256: createHash('sha256').update(bytes).digest('hex'),
+    };
   }
   async readDataUrl(relativePath: string, mimeType: string) {
     const b = this.files.get(relativePath);
@@ -102,7 +117,12 @@ export function setup(file = ':memory:') {
 export type Env = ReturnType<typeof setup>;
 
 export async function withAdmin(env: Env) {
-  const issued = await env.auth.setupAdmin({ name: 'Administrador', username: 'admin', email: 'admin@enova.com.br', password: 'Senha1234' });
+  const issued = await env.auth.setupAdmin({
+    name: 'Administrador',
+    username: 'admin',
+    email: 'admin@enova.com.br',
+    password: 'Senha1234',
+  });
   const { ctx } = await env.auth.resolve(issued.token);
   return { token: issued.token, ctx };
 }

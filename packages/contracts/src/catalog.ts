@@ -14,13 +14,23 @@ const optText = (max: number) =>
     .optional()
     .transform((v) => (v ? v : null));
 const id = z.string().uuid();
-const cents = (msg = 'Valor inválido.') => z.number({ message: msg }).int(msg).min(0, 'O valor não pode ser negativo.').max(1_000_000_000, 'Valor muito alto.');
-const optInt = (max: number) => z.number().int().min(0).max(max).nullable().optional().transform((v) => v ?? null);
+const cents = (msg = 'Valor inválido.') =>
+  z.number({ message: msg }).int(msg).min(0, 'O valor não pode ser negativo.').max(1_000_000_000, 'Valor muito alto.');
+const optInt = (max: number) =>
+  z
+    .number()
+    .int()
+    .min(0)
+    .max(max)
+    .nullable()
+    .optional()
+    .transform((v) => v ?? null);
 
 // ---------- Dinheiro ----------
 
 const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
-export const formatMoney = (centsValue: number | null | undefined) => (centsValue == null ? '—' : brl.format(centsValue / 100).replace(/\u00a0/g, ' '));
+export const formatMoney = (centsValue: number | null | undefined) =>
+  centsValue == null ? '—' : brl.format(centsValue / 100).replace(/\u00a0/g, ' ');
 export const toCents = (reais: number) => Math.round(reais * 100);
 export const fromCents = (c: number) => c / 100;
 export const formatPercent = (bp: number) => `${(bp / 100).toLocaleString('pt-BR', { maximumFractionDigits: 2 })}%`;
@@ -79,7 +89,10 @@ export const productInputSchema = z.object({
     .nullable()
     .optional()
     .transform((v) => (v ? v.replace(/\s/g, '') : null)),
-  costCents: cents('Informe o custo.').nullable().optional().transform((v) => v ?? null),
+  costCents: cents('Informe o custo.')
+    .nullable()
+    .optional()
+    .transform((v) => v ?? null),
   priceCents: cents('Informe o preço de venda.'),
   stockQty: z.number().int('Use números inteiros.').min(0, 'O estoque não pode ser negativo.').max(1_000_000).default(0),
   minStock: z.number().int('Use números inteiros.').min(0).max(1_000_000).default(0),
@@ -117,11 +130,16 @@ const itemValues = z
     /** Centavos (valor) ou centésimos de ponto percentual (percentual). */
     discountValue: z.number().int().min(0).default(0),
     notes: optText(1000),
-    usage: z.enum(['instalacao', 'substituicao', 'adicao']).nullable().optional().transform((v) => v ?? null),
+    usage: z
+      .enum(['instalacao', 'substituicao', 'adicao'])
+      .nullable()
+      .optional()
+      .transform((v) => v ?? null),
     serialNumber: optText(80),
   })
   .superRefine((v, ctx) => {
-    if (v.discountType === 'percentual' && v.discountValue > 10_000) ctx.addIssue({ code: 'custom', path: ['discountValue'], message: 'O desconto não pode passar de 100%.' });
+    if (v.discountType === 'percentual' && v.discountValue > 10_000)
+      ctx.addIssue({ code: 'custom', path: ['discountValue'], message: 'O desconto não pode passar de 100%.' });
     if (v.discountType === 'valor' && v.discountValue > v.quantity * v.unitPriceCents)
       ctx.addIssue({ code: 'custom', path: ['discountValue'], message: 'O desconto não pode ser maior que o valor do item.' });
   });
@@ -158,7 +176,8 @@ export interface OsTotalsDTO {
 }
 
 export function computeTotals(items: Pick<OsItemDTO, 'kind' | 'grossCents' | 'discountCents' | 'totalCents'>[]): OsTotalsDTO {
-  const sum = (k: ItemKind, f: 'grossCents' | 'discountCents' | 'totalCents') => items.filter((i) => i.kind === k).reduce((n, i) => n + i[f], 0);
+  const sum = (k: ItemKind, f: 'grossCents' | 'discountCents' | 'totalCents') =>
+    items.filter((i) => i.kind === k).reduce((n, i) => n + i[f], 0);
   const t = {
     servicesGrossCents: sum('servico', 'grossCents'),
     servicesDiscountCents: sum('servico', 'discountCents'),

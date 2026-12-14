@@ -16,7 +16,11 @@ class SqliteOrderRepository implements OrderRepository {
     // Executa dentro da transação da abertura (BEGIN IMMEDIATE): nenhum outro processo grava ao mesmo tempo.
     const cur = this.db.select().from(sequences).where(eq(sequences.name, 'os')).get();
     // Se a sequência for apagada por algum motivo, continua do maior número existente.
-    const max = this.db.select({ m: sql<number>`coalesce(max(${serviceOrders.number}), 0)` }).from(serviceOrders).get()?.m ?? 0;
+    const max =
+      this.db
+        .select({ m: sql<number>`coalesce(max(${serviceOrders.number}), 0)` })
+        .from(serviceOrders)
+        .get()?.m ?? 0;
     const next = Math.max(cur?.lastValue ?? 0, Number(max)) + 1;
     if (cur) this.db.update(sequences).set({ lastValue: next }).where(eq(sequences.name, 'os')).run();
     else this.db.insert(sequences).values({ name: 'os', lastValue: next }).run();
@@ -121,12 +125,21 @@ class SqliteOrderRepository implements OrderRepository {
     return r ? this.mapRow(r) : null;
   }
 
-  async search(q: { query?: string; statuses?: OsStatusKey[]; customerId?: string; equipmentId?: string; staleBefore?: Date; limit: number; offset: number }) {
+  async search(q: {
+    query?: string;
+    statuses?: OsStatusKey[];
+    customerId?: string;
+    equipmentId?: string;
+    staleBefore?: Date;
+    limit: number;
+    offset: number;
+  }) {
     const conds: (SQL | undefined)[] = [sql`${serviceOrders.deletedAt} is null`];
     if (q.statuses?.length) conds.push(inArray(serviceOrders.status, q.statuses));
     if (q.customerId) conds.push(eq(serviceOrders.customerId, q.customerId));
     if (q.equipmentId) conds.push(eq(serviceOrders.equipmentId, q.equipmentId));
-    if (q.staleBefore) conds.push(inArray(serviceOrders.status, OPEN_STATUSES), lt(serviceOrders.statusChangedAt, q.staleBefore.toISOString()));
+    if (q.staleBefore)
+      conds.push(inArray(serviceOrders.status, OPEN_STATUSES), lt(serviceOrders.statusChangedAt, q.staleBefore.toISOString()));
     const text = normalizeSearch(q.query);
     if (text) {
       const d = onlyDigits(q.query);
@@ -134,11 +147,18 @@ class SqliteOrderRepository implements OrderRepository {
       // "123", "#123", "OS 123", "nº 123" → número da OS
       const num = /^(?:os)?\s*(?:n[ºo°.]*)?\s*#?\s*(\d{1,9})$/i.exec((q.query ?? '').trim());
       if (num) alts.push(eq(serviceOrders.number, Number(num[1])));
-      if (d.length >= 4) alts.push(like(customers.phone, likeAny(d)), like(customers.whatsapp, likeAny(d)), like(customers.document, likeAny(d)));
+      if (d.length >= 4)
+        alts.push(like(customers.phone, likeAny(d)), like(customers.whatsapp, likeAny(d)), like(customers.document, likeAny(d)));
       conds.push(or(...alts));
     }
     const where = and(...conds);
-    const items = this.rows().where(where).orderBy(desc(serviceOrders.number)).limit(q.limit).offset(q.offset).all().map((r) => this.mapRow(r));
+    const items = this.rows()
+      .where(where)
+      .orderBy(desc(serviceOrders.number))
+      .limit(q.limit)
+      .offset(q.offset)
+      .all()
+      .map((r) => this.mapRow(r));
     const total =
       this.db
         .select({ n: count() })
@@ -194,7 +214,15 @@ class SqliteOrderRepository implements OrderRepository {
         deviceId: e.deviceId,
       })
       .run();
-    writeChange(this.db, 'service_order_events', e.id, 'insert', 1, { ...e, at: e.at.toISOString() }, { actorId: e.userId, deviceId: e.deviceId, at: e.at });
+    writeChange(
+      this.db,
+      'service_order_events',
+      e.id,
+      'insert',
+      1,
+      { ...e, at: e.at.toISOString() },
+      { actorId: e.userId, deviceId: e.deviceId, at: e.at },
+    );
   }
 
   async listEvents(orderId: string): Promise<OrderEventRecord[]> {

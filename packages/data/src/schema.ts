@@ -44,7 +44,9 @@ export const users = sqliteTable(
   },
   (t) => [
     uniqueIndex('users_username_uq').on(t.username),
-    uniqueIndex('users_email_uq').on(t.email).where(sql`${t.email} is not null`),
+    uniqueIndex('users_email_uq')
+      .on(t.email)
+      .where(sql`${t.email} is not null`),
   ],
 );
 
@@ -117,7 +119,11 @@ export const changeLog = sqliteTable(
     payloadJson: text('payload_json').notNull(),
     syncedAt: text('synced_at'),
   },
-  (t) => [uniqueIndex('change_log_id_uq').on(t.id), index('change_log_entity_idx').on(t.entity, t.entityId), index('change_log_pending_idx').on(t.syncedAt)],
+  (t) => [
+    uniqueIndex('change_log_id_uq').on(t.id),
+    index('change_log_entity_idx').on(t.entity, t.entityId),
+    index('change_log_pending_idx').on(t.syncedAt),
+  ],
 );
 
 export const settings = sqliteTable('settings', {
@@ -295,7 +301,9 @@ export const photos = sqliteTable(
     ...common(),
     equipmentId: text('equipment_id').references(() => equipment.id),
     serviceOrderId: text('service_order_id'),
-    category: text('category', { enum: ['completo', 'tampa_carcaca', 'tela', 'teclado', 'base', 'conectores', 'avarias', 'outros'] }).notNull(),
+    category: text('category', {
+      enum: ['completo', 'tampa_carcaca', 'tela', 'teclado', 'base', 'conectores', 'avarias', 'outros'],
+    }).notNull(),
     description: text('description'),
     relativePath: text('relative_path').notNull(),
     thumbPath: text('thumb_path').notNull(),
@@ -435,8 +443,12 @@ export const products = sqliteTable(
     searchText: text('search_text').notNull(),
   },
   (t) => [
-    uniqueIndex('products_internal_code_uq').on(t.internalCode).where(sql`${t.internalCode} is not null and ${t.deletedAt} is null`),
-    uniqueIndex('products_barcode_uq').on(t.barcode).where(sql`${t.barcode} is not null and ${t.deletedAt} is null`),
+    uniqueIndex('products_internal_code_uq')
+      .on(t.internalCode)
+      .where(sql`${t.internalCode} is not null and ${t.deletedAt} is null`),
+    uniqueIndex('products_barcode_uq')
+      .on(t.barcode)
+      .where(sql`${t.barcode} is not null and ${t.deletedAt} is null`),
     index('products_search_idx').on(t.searchText),
     index('products_category_idx').on(t.category),
   ],

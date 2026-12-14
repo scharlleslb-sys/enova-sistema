@@ -40,9 +40,7 @@ export function expectedSchemaVersion(migrationsFolder: string): string {
 
 /** Quantas migrations já foram aplicadas no banco. */
 export function appliedMigrationCount(sqlite: Database.Database): number {
-  const exists = sqlite
-    .prepare("select 1 from sqlite_master where type='table' and name='__drizzle_migrations'")
-    .get();
+  const exists = sqlite.prepare("select 1 from sqlite_master where type='table' and name='__drizzle_migrations'").get();
   if (!exists) return 0;
   return (sqlite.prepare('select count(*) as n from __drizzle_migrations').get() as { n: number }).n;
 }

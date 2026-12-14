@@ -60,7 +60,11 @@ class SqliteCustomerRepository implements CustomerRepository {
   }
 
   async findById(id: string) {
-    const r = this.db.select().from(customers).where(and(eq(customers.id, id), isNull(customers.deletedAt))).get();
+    const r = this.db
+      .select()
+      .from(customers)
+      .where(and(eq(customers.id, id), isNull(customers.deletedAt)))
+      .get();
     return r ? this.map(r) : null;
   }
 
@@ -70,7 +74,8 @@ class SqliteCustomerRepository implements CustomerRepository {
     if (text) {
       const d = onlyDigits(q.query);
       const alts: SQL[] = [like(customers.nameSearch, likeAny(text)), like(customers.email, likeAny(text))];
-      if (d.length >= 3) alts.push(like(customers.document, likeAny(d)), like(customers.phone, likeAny(d)), like(customers.whatsapp, likeAny(d)));
+      if (d.length >= 3)
+        alts.push(like(customers.document, likeAny(d)), like(customers.phone, likeAny(d)), like(customers.whatsapp, likeAny(d)));
       conds.push(or(...alts));
     }
     const where = and(...conds);
@@ -208,12 +213,8 @@ class SqliteEquipmentRepository implements EquipmentRepository {
       .offset(q.offset)
       .all();
     const total =
-      this.db
-        .select({ n: count() })
-        .from(equipment)
-        .innerJoin(customers, eq(customers.id, equipment.customerId))
-        .where(where)
-        .get()?.n ?? 0;
+      this.db.select({ n: count() }).from(equipment).innerJoin(customers, eq(customers.id, equipment.customerId)).where(where).get()?.n ??
+      0;
     return { total, items: rows.map((r) => this.map(r.e, r.customerName, r.photoCount)) };
   }
 
