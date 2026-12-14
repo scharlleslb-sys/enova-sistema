@@ -1,5 +1,9 @@
 import {
   ACCESSORIES,
+  computeTotals,
+  formatMoney,
+  formatPercent,
+  PRODUCT_USAGES,
   EQUIPMENT_CONFIG_FIELDS,
   EQUIPMENT_CONFIG_LABELS,
   formatDocument,
@@ -30,6 +34,7 @@ import { recordAudit } from './audit';
 import { equipmentLabel, toCustomerDTO, toEquipmentDTO, toInspectionDTO, type EquipmentService } from './customers';
 import type { DocumentService } from './documents';
 import { STALE_DAYS } from './dashboard';
+import { toItemDTO } from './catalog';
 
 const DAY = 86_400_000;
 const meta = (ctx: ActorContext, at: Date): AuditMeta => ({ actorId: ctx.userId, deviceId: ctx.deviceId, at });
@@ -170,6 +175,7 @@ export class OrderService {
       before: e.before,
       after: e.after,
     }));
+    const items = (await repos.orderItems.listByOrder(id)).map(toItemDTO);
     return {
       order: this.dto(r, this.clock.now()),
       customer: toCustomerDTO(customer, await repos.customers.countEquipment(customer.id)),
@@ -178,6 +184,8 @@ export class OrderService {
       photos,
       events,
       nextStatuses: this.nextStatuses(ctx, r.status),
+      items,
+      totals: computeTotals(items),
     };
   }
 
@@ -355,7 +363,40 @@ export class OrderService {
          }.</p>
          ${ins.notes ? `<p><strong>Observações da avaliação:</strong> ${escapeHtml(ins.notes)}</p>` : ''}`
       : '';
+    const t = d.totals;
+    const money = (c: number) => escapeHtml(formatMoney(c));
+    const itemTable = (kind: 'servico' | 'produto', title: string) => {
+      const list = d.items.filter((i) => i.kind === kind);
+      if (!list.length) return '';
+      const rows = list
+        .map((i) => {
+          const extra = [i.detail, i.usage ? PRODUCT_USAGES[i.usage] : null, i.serialNumber ? `Série ${i.serialNumber}` : null, i.notes].filter(Boolean).join(' · ');
+          const disc = i.discountCents ? `${money(i.discountCents)}${i.discountType === 'percentual' ? ` (${escapeHtml(formatPercent(i.discountValue))})` : ''}` : '—';
+          return `<tr><td>${escapeHtml(i.name)}${extra ? `<div class="sub">${escapeHtml(extra)}</div>` : ''}</td><td class="n">${i.quantity}</td><td class="n">${money(i.unitPriceCents)}</td><td class="n">${disc}</td><td class="n">${money(i.totalCents)}</td></tr>`;
+        })
+        .join('');
+      return `<h3>${title}</h3><table class="items"><thead><tr><th>Descrição</th><th class="n">Qtd.</th><th class="n">Unitário</th><th class="n">Desconto</th><th class="n">Total</th></tr></thead><tbody>${rows}</tbody></table>`;
+    };
+    const itemsHtml = d.items.length
+      ? `<div class="box">${itemTable('servico', 'Serviços')}${itemTable('produto', 'Produtos e peças')}
+         <table class="totals">
+           ${t.servicesGrossCents ? `<tr><th>Subtotal de serviços</th><td>${money(t.servicesGrossCents)}</td></tr>` : ''}
+           ${t.servicesDiscountCents ? `<tr><th>Desconto nos serviços</th><td>− ${money(t.servicesDiscountCents)}</td></tr>` : ''}
+           ${t.productsGrossCents ? `<tr><th>Subtotal de produtos</th><td>${money(t.productsGrossCents)}</td></tr>` : ''}
+           ${t.productsDiscountCents ? `<tr><th>Desconto nos produtos</th><td>− ${money(t.productsDiscountCents)}</td></tr>` : ''}
+           <tr class="grand"><th>Total</th><td>${money(t.totalCents)}</td></tr>
+         </table></div>`
+      : '';
     const bodyHtml = `<style>
+        table.items{border-collapse:collapse;width:100%;font-size:11px}
+        table.items th,table.items td{border-bottom:1px solid #e5e5e5;padding:4px 6px;text-align:left;vertical-align:top}
+        table.items th{color:#555;font-weight:600;background:#f6f6f6}
+        table.items .n{text-align:right;white-space:nowrap}
+        table.items .sub{color:#666;font-size:10px}
+        table.totals{margin:8px 0 0 auto;border-collapse:collapse;font-size:12px}
+        table.totals th{text-align:right;font-weight:400;color:#555;padding:2px 10px}
+        table.totals td{text-align:right;padding:2px 6px;white-space:nowrap}
+        table.totals tr.grand th,table.totals tr.grand td{font-weight:700;font-size:14px;color:#111;border-top:1px solid #ccc;padding-top:4px}
         table.kv{border-collapse:collapse;width:100%}
         table.kv th{text-align:left;width:130px;color:#555;font-weight:600;padding:2px 6px;vertical-align:top}
         table.kv td{padding:2px 6px}
@@ -377,6 +418,7 @@ export class OrderService {
       <div class="box"><h3>Defeito relatado pelo cliente</h3><p>${escapeHtml(o.reportedDefect).replace(/\n/g, '<br/>')}</p></div>
       ${o.diagnosis ? `<div class="box"><h3>Diagnóstico técnico</h3><p>${escapeHtml(o.diagnosis).replace(/\n/g, '<br/>')}</p></div>` : ''}
       ${inspectionHtml ? `<div class="box">${inspectionHtml}</div>` : ''}
+      ${itemsHtml}
       ${d.photos.length ? `<p>${d.photos.length} fotografia(s) registrada(s) na entrada.</p>` : ''}
       ${o.notes ? `<p><strong>Observações:</strong> ${escapeHtml(o.notes)}</p>` : ''}`;
 

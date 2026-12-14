@@ -161,3 +161,31 @@ Igual à Etapa 1 (`pnpm dev`). A migration `0001_dados_empresa` é aplicada auto
 ### Pendente
 - Orçamento, aprovação, serviços e peças da OS, e pagamentos: próximas etapas.
 
+## Etapa 5 — Serviços e produtos (concluída em 2026-12-14)
+
+### O que foi desenvolvido
+- **Serviços**: nome, categoria, descrição, preço padrão, tempo estimado, garantia, observações, ativo/inativo;
+  pesquisa sem acento e filtro ativos/inativos.
+- **Produtos**: nome, categoria, marca, modelo, especificações, código interno e de barras (sem repetição), custo,
+  preço de venda (com margem calculada), estoque atual e mínimo, fornecedor, garantia, foto e ativo/inativo.
+- **Na OS**: aba "Serviços e produtos" para adicionar, alterar e remover itens com quantidade, valor unitário
+  (preenchido do cadastro e ajustável só na OS), desconto em R$ ou %, total, observações; nos produtos, tipo de uso
+  (instalação, substituição, adição de componente) e número de série. Totais separados de serviços e produtos.
+- PDF da OS com as tabelas de serviços e produtos, descontos e total.
+- Alerta no Início de produtos no estoque mínimo, levando à lista filtrada.
+
+### Arquivos principais
+- `packages/contracts/src/catalog.ts`, `packages/core/src/catalog.ts`
+- `packages/data/src/repositories-catalog.ts`, `migrations/0004_servicos_produtos.sql`
+- `apps/desktop/src/renderer/src/pages/catalog/*`, `pages/orders/ItemsPanel.tsx`, `components/MoneyInput.tsx`
+
+### Testes realizados
+- 71 testes de regras (Node e Electron): cálculo de descontos, totais, cadastro, códigos únicos, foto, estoque
+  mínimo, inativação, preço da OS independente do cadastro, histórico, OS encerrada, permissões, PDF.
+- Ponta a ponta no aplicativo real: cadastro de serviço e de produto com foto; alerta de estoque; OS com serviço a
+  preço ajustado e produto com 10% de desconto; alteração de quantidade; remoção; histórico; PDF.
+- Não regressão: testes das Etapas 1 a 4 continuam passando (5 de 5 testes de tela).
+
+### Pendente
+- Baixa de estoque e movimentações: Etapa 8. Orçamento com desconto geral, aprovação e pagamentos: Etapa 6.
+

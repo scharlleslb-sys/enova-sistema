@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { customerSchemas, type CustomerOutputs } from './customers';
 import { orderSchemas, type OrderOutputs } from './orders';
+import { catalogSchemas, type CatalogOutputs } from './catalog';
 import { ALL_PERMISSIONS, type Permission, type Role } from './permissions';
 import type { OsStatusKey } from './os-status';
 import { isHexColor, isValidCnpj, isValidCpf, onlyDigits, UFS } from './validators';
@@ -188,6 +189,7 @@ export const schemas = {
   'backup.restore': z.object({ filePath: z.string().min(1), confirm: z.literal(true) }),
   ...customerSchemas,
   ...orderSchemas,
+  ...catalogSchemas,
 } as const;
 
 export type OperationName = keyof typeof schemas;
@@ -335,7 +337,7 @@ export interface DashboardSummaryDTO {
   } | null;
 }
 
-export interface OperationOutputs extends CustomerOutputs, OrderOutputs {
+export interface OperationOutputs extends CustomerOutputs, OrderOutputs, CatalogOutputs {
   'company.get': CompanyDTO;
   'company.update': CompanyDTO;
   'company.setAsset': CompanyDTO;

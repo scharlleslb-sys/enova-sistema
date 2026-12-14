@@ -115,6 +115,17 @@ export class DashboardService {
         });
     }
 
+    if (can(ctx, 'produtos.visualizar')) {
+      const low = await this.uow.read.products.countLowStock();
+      if (low)
+        alerts.push({
+          level: 'warning',
+          title: `${low} produto(s) no estoque mínimo ou abaixo`,
+          message: 'Confira e providencie a reposição.',
+          to: '/produtos?baixo=1',
+        });
+    }
+
     return { generatedAt: now.toISOString(), alerts, sections: DASHBOARD_SECTIONS.map((s) => ({ ...s })), os };
   }
 }

@@ -23,6 +23,7 @@ import {
 import type { Db, OpenedDatabase } from './database';
 import { createCustomerRepositories } from './repositories-customers';
 import { createOrderRepositories } from './repositories-orders';
+import { createCatalogRepositories } from './repositories-catalog';
 import { auditLog, changeLog, companyAssets, companyProfile, documentIssues, sessions, settings, userPermissions, users } from './schema';
 
 const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
@@ -488,6 +489,7 @@ function createRepositories(db: Db): Repositories {
     documents: new SqliteDocumentIssueRepository(db),
     ...createCustomerRepositories(db),
     ...createOrderRepositories(db),
+    ...createCatalogRepositories(db),
   };
 }
 

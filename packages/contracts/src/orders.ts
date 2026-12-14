@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { OsItemDTO, OsTotalsDTO } from './catalog';
 import { checkInspection, inspectionFieldsSchema, type CustomerDTO, type EquipmentDTO, type InspectionDTO, type PhotoDTO } from './customers';
 import { OS_STATUSES, type OsStatusKey } from './os-status';
 
@@ -78,6 +79,7 @@ export const OS_EVENT_KINDS = {
   entrega: 'Entrega do equipamento',
   cancelamento: 'Cancelamento',
   documento: 'Documento emitido',
+  item: 'Serviços e produtos',
 } as const;
 export type OsEventKind = keyof typeof OS_EVENT_KINDS;
 
@@ -132,6 +134,8 @@ export interface OsDetailDTO {
   events: OsEventDTO[];
   /** Próximos status permitidos para esta OS. */
   nextStatuses: OsStatusKey[];
+  items: OsItemDTO[];
+  totals: OsTotalsDTO;
 }
 
 export interface OsCountsDTO {

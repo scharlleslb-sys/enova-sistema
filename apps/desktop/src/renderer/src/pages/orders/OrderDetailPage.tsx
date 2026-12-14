@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Alert, Anchor, Button, Card, Group, List, Loader, Modal, SimpleGrid, Spoiler, Stack, Tabs, Text, Textarea, TextInput, Timeline, Title } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { IconArrowLeft, IconClipboardCheck, IconFileTypePdf, IconHistory, IconPhoto, IconTool } from '@tabler/icons-react';
+import { IconArrowLeft, IconClipboardCheck, IconFileTypePdf, IconHistory, IconPhoto, IconReceipt, IconTool } from '@tabler/icons-react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   ACCESSORIES,
@@ -24,6 +24,7 @@ import { notify } from '../../lib/notify';
 import { useSession } from '../../lib/session';
 import { OsStatusBadge } from '../../components/OsStatusBadge';
 import { PhotosPanel } from '../equipment/PhotosPanel';
+import { ItemsPanel } from './ItemsPanel';
 
 function Field({ label, value }: { label: string; value: string | null | undefined }) {
   return (
@@ -154,6 +155,9 @@ export function OrderDetailPage() {
           <Tabs.Tab value="atendimento" leftSection={<IconTool size={16} />}>
             Defeito e diagnóstico
           </Tabs.Tab>
+          <Tabs.Tab value="itens" leftSection={<IconReceipt size={16} />}>
+            Serviços e produtos ({d.items.length})
+          </Tabs.Tab>
           <Tabs.Tab value="avaliacao" leftSection={<IconClipboardCheck size={16} />}>
             Avaliação de entrada
           </Tabs.Tab>
@@ -166,6 +170,9 @@ export function OrderDetailPage() {
         </Tabs.List>
         <Tabs.Panel value="atendimento">
           <TextsCard detail={d} final={final} onSaved={refresh} />
+        </Tabs.Panel>
+        <Tabs.Panel value="itens">
+          <ItemsPanel orderId={o.id} items={d.items} totals={d.totals} editable={!final && session.can('os.editar')} onChange={refresh} />
         </Tabs.Panel>
         <Tabs.Panel value="avaliacao">
           <InspectionCard detail={d} />

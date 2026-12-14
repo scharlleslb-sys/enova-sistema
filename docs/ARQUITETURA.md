@@ -89,6 +89,9 @@ reinicia usando o novo local e mantém a pasta antiga.
 | sequences | numeradores (ex.: `os`); o próximo número é tirado dentro da mesma transação que grava a OS |
 | service_orders | ordens de serviço: número sequencial único, status, datas de entrada/mudança/conclusão/entrega/cancelamento, defeito relatado, diagnóstico, observações, quem retirou, motivo do cancelamento |
 | service_order_events | histórico da OS (abertura, avaliação, status, textos com antes/depois, fotos, impressão, entrega, cancelamento); **imutável**: gatilhos do SQLite recusam UPDATE e DELETE |
+| services | serviços cadastrados (preço padrão, tempo estimado, garantia, ativo/inativo); `search_text` para pesquisa |
+| products | produtos e componentes (códigos interno e de barras únicos, custo, preço, estoque atual e mínimo, fornecedor, garantia, foto em `Fotografias/Produtos/<id>/`) |
+| service_order_items | serviços e produtos lançados na OS: cópia do nome, detalhe, garantia e preço do cadastro no momento; quantidade, valor unitário, desconto (R$ ou %), totais em centavos, uso da peça e nº de série; remover = exclusão lógica + evento no histórico |
 | document_issues | cada documento emitido, com a cópia congelada (snapshot) dos dados e das imagens da empresa no momento da emissão |
 
 Modelo completo planejado (próximas etapas): ver seção "Modelagem inicial do banco" do planejamento aprovado.
@@ -137,6 +140,19 @@ Modelo completo planejado (próximas etapas): ver seção "Modelagem inicial do 
 - Início: cartões por status (cores oficiais, clicáveis), OS recebidas hoje, concluídas e entregues no mês, tempo
   médio até concluir e alertas de OS paradas há 7 dias ou mais, orçamentos aguardando e equipamentos prontos.
   Datas do painel e dos documentos usam o horário de Brasília.
+
+## 6.4 Serviços e produtos
+
+- Cadastros independentes. Usado em OS não pode ser excluído, só inativado; inativo some da escolha mas continua
+  nas OS antigas (o item guarda nome, detalhe, garantia e preço do cadastro no momento da inclusão).
+- O valor cobrado é do item da OS; alterar o cadastro nunca muda OS já lançadas.
+- Cálculo único em `computeItem`/`computeTotals` (`contracts/catalog.ts`), usado pela tela e pelo serviço.
+  Desconto em reais ou percentual, nunca maior que o item. Valores em centavos.
+- OS entregue ou cancelada não aceita mudança de itens. Toda inclusão, alteração e remoção vai para o histórico
+  da OS (com antes/depois) e para a auditoria.
+- Estoque: nesta etapa o estoque atual é editado no cadastro (com auditoria). Lançar produto na OS **não** baixa
+  estoque; a baixa e as movimentações entram no módulo de estoque (Etapa 8).
+- Alerta no Início para produtos ativos no estoque mínimo ou abaixo.
 
 ## 7. Segurança
 

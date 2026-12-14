@@ -388,3 +388,93 @@ export const serviceOrderEvents = sqliteTable(
   },
   (t) => [index('os_events_order_idx').on(t.orderId, t.at)],
 );
+
+// ---------------- Etapa 5: Serviços, produtos e itens da OS ----------------
+
+/** Serviços cadastrados pela assistência. Nunca são apagados se já usados em OS (inativar). */
+export const services = sqliteTable(
+  'services',
+  {
+    ...common(),
+    name: text('name').notNull(),
+    category: text('category'),
+    description: text('description'),
+    priceCents: integer('price_cents').notNull(),
+    estimatedMinutes: integer('estimated_minutes'),
+    warrantyDays: integer('warranty_days'),
+    notes: text('notes'),
+    active: integer('active', { mode: 'boolean' }).notNull().default(true),
+    /** Nome, categoria e descrição sem acento e em minúsculas, para pesquisa. */
+    searchText: text('search_text').notNull(),
+  },
+  (t) => [index('services_search_idx').on(t.searchText), index('services_category_idx').on(t.category)],
+);
+
+/** Produtos e componentes. O estoque atual passa a ser movimentado pelo módulo de estoque (Etapa 8). */
+export const products = sqliteTable(
+  'products',
+  {
+    ...common(),
+    name: text('name').notNull(),
+    category: text('category'),
+    brand: text('brand'),
+    model: text('model'),
+    specs: text('specs'),
+    internalCode: text('internal_code'),
+    barcode: text('barcode'),
+    costCents: integer('cost_cents'),
+    priceCents: integer('price_cents').notNull(),
+    stockQty: integer('stock_qty').notNull().default(0),
+    minStock: integer('min_stock').notNull().default(0),
+    supplier: text('supplier'),
+    warrantyDays: integer('warranty_days'),
+    active: integer('active', { mode: 'boolean' }).notNull().default(true),
+    photoPath: text('photo_path'),
+    photoThumbPath: text('photo_thumb_path'),
+    photoMime: text('photo_mime'),
+    searchText: text('search_text').notNull(),
+  },
+  (t) => [
+    uniqueIndex('products_internal_code_uq').on(t.internalCode).where(sql`${t.internalCode} is not null and ${t.deletedAt} is null`),
+    uniqueIndex('products_barcode_uq').on(t.barcode).where(sql`${t.barcode} is not null and ${t.deletedAt} is null`),
+    index('products_search_idx').on(t.searchText),
+    index('products_category_idx').on(t.category),
+  ],
+);
+
+/**
+ * Serviços e produtos lançados na OS. Nome, preço do cadastro e garantia são copiados na inclusão:
+ * mudar ou inativar o cadastro não altera OS existentes. Remover = exclusão lógica com evento no histórico.
+ */
+export const serviceOrderItems = sqliteTable(
+  'service_order_items',
+  {
+    ...common(),
+    orderId: text('order_id')
+      .notNull()
+      .references(() => serviceOrders.id),
+    kind: text('kind', { enum: ['servico', 'produto'] }).notNull(),
+    serviceId: text('service_id').references(() => services.id),
+    productId: text('product_id').references(() => products.id),
+    name: text('name').notNull(),
+    category: text('category'),
+    detail: text('detail'),
+    warrantyDays: integer('warranty_days'),
+    catalogPriceCents: integer('catalog_price_cents').notNull(),
+    quantity: integer('quantity').notNull(),
+    unitPriceCents: integer('unit_price_cents').notNull(),
+    discountType: text('discount_type', { enum: ['valor', 'percentual'] }).notNull(),
+    discountValue: integer('discount_value').notNull(),
+    grossCents: integer('gross_cents').notNull(),
+    discountCents: integer('discount_cents').notNull(),
+    totalCents: integer('total_cents').notNull(),
+    notes: text('notes'),
+    usage: text('usage', { enum: ['instalacao', 'substituicao', 'adicao'] }),
+    serialNumber: text('serial_number'),
+  },
+  (t) => [
+    index('os_items_order_idx').on(t.orderId),
+    index('os_items_service_idx').on(t.serviceId),
+    index('os_items_product_idx').on(t.productId),
+  ],
+);

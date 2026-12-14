@@ -1,4 +1,4 @@
-import type { AssetKind, CompanyInput, CustomerInput, EquipmentInput, EquipmentType, InspectionInput, OsEventKind, OsStatusKey, Permission, PhotoCategory, Role } from '@enova/contracts';
+import type { AssetKind, CompanyInput, CustomerInput, EquipmentInput, EquipmentType, InspectionInput, ItemKind, OsEventKind, OsItemValues, OsStatusKey, Permission, PhotoCategory, ProductInput, Role, ServiceInput } from '@enova/contracts';
 
 /*
  * Interfaces de acesso a dados. As regras de negócio dependem só delas;
@@ -326,6 +326,92 @@ export interface Repositories {
   inspections: InspectionRepository;
   photos: PhotoRepository;
   orders: OrderRepository;
+  services: ServiceRepository;
+  products: ProductRepository;
+  orderItems: OrderItemRepository;
+}
+
+// ---------- Etapa 5: serviços, produtos e itens da OS ----------
+
+export interface CatalogQuery {
+  query?: string;
+  category?: string;
+  status: 'ativos' | 'inativos' | 'todos';
+  lowStockOnly?: boolean;
+  limit: number;
+  offset: number;
+}
+
+export interface ServiceRecord extends ServiceInput {
+  id: string;
+  version: number;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface ServiceRepository {
+  insert(r: Omit<ServiceRecord, 'version' | 'createdAt' | 'updatedAt'>, meta: AuditMeta): Promise<ServiceRecord>;
+  findById(id: string): Promise<ServiceRecord | null>;
+  search(q: CatalogQuery): Promise<{ items: ServiceRecord[]; total: number }>;
+  update(id: string, expectedVersion: number, data: ServiceInput, meta: AuditMeta): Promise<ServiceRecord | null>;
+  softDelete(id: string, meta: AuditMeta): Promise<void>;
+  categories(): Promise<string[]>;
+}
+
+export interface ProductPhoto {
+  photoPath: string | null;
+  photoThumbPath: string | null;
+  photoMime: string | null;
+}
+
+export interface ProductRecord extends ProductInput, ProductPhoto {
+  id: string;
+  version: number;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface ProductRepository {
+  insert(r: Omit<ProductRecord, 'version' | 'createdAt' | 'updatedAt'>, meta: AuditMeta): Promise<ProductRecord>;
+  findById(id: string): Promise<ProductRecord | null>;
+  /** Outro produto (não excluído) com o mesmo código interno ou código de barras. */
+  findByCode(field: 'internalCode' | 'barcode', value: string, excludeId?: string): Promise<ProductRecord | null>;
+  search(q: CatalogQuery): Promise<{ items: ProductRecord[]; total: number }>;
+  update(id: string, expectedVersion: number, patch: Partial<ProductInput & ProductPhoto>, meta: AuditMeta): Promise<ProductRecord | null>;
+  softDelete(id: string, meta: AuditMeta): Promise<void>;
+  categories(): Promise<string[]>;
+  countLowStock(): Promise<number>;
+}
+
+export interface OrderItemRecord extends OsItemValues {
+  id: string;
+  orderId: string;
+  kind: ItemKind;
+  catalogId: string;
+  name: string;
+  category: string | null;
+  detail: string | null;
+  warrantyDays: number | null;
+  catalogPriceCents: number;
+  grossCents: number;
+  discountCents: number;
+  totalCents: number;
+  version: number;
+  createdAt: Date;
+  createdBy: string | null;
+  createdByName: string | null;
+}
+
+export type OrderItemPatch = OsItemValues & Pick<OrderItemRecord, 'grossCents' | 'discountCents' | 'totalCents'>;
+
+export interface OrderItemRepository {
+  insert(r: Omit<OrderItemRecord, 'version' | 'createdAt' | 'createdBy' | 'createdByName'>, meta: AuditMeta): Promise<OrderItemRecord>;
+  findById(id: string): Promise<OrderItemRecord | null>;
+  listByOrder(orderId: string): Promise<OrderItemRecord[]>;
+  update(id: string, expectedVersion: number, patch: OrderItemPatch, meta: AuditMeta): Promise<OrderItemRecord | null>;
+  softDelete(id: string, meta: AuditMeta): Promise<void>;
+  /** Quantos itens (não removidos) usam cada cadastro. */
+  usageCounts(kind: ItemKind, catalogIds: string[]): Promise<Record<string, number>>;
 }
 
 // ---------- Serviços externos (implementados fora do core) ----------
