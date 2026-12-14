@@ -204,6 +204,7 @@ function buildRegistry(): Registry {
     },
     'paymentMethods.create': { access: 'session', handle: (input, { rt, ctx }) => rt.payments.createMethod(ctx, input.name) },
     'paymentMethods.setActive': { access: 'session', handle: (input, { rt, ctx }) => rt.payments.setMethodActive(ctx, input) },
+    'paymentMethods.setFees': { access: 'session', handle: (input, { rt, ctx }) => rt.payments.setMethodFees(ctx, input) },
     'payments.register': { access: 'session', handle: (input, { rt, ctx }) => rt.payments.register(ctx, input) },
     'payments.reverse': { access: 'session', handle: (input, { rt, ctx }) => rt.payments.reverse(ctx, input) },
     'payments.receipt': {
@@ -223,6 +224,26 @@ function buildRegistry(): Registry {
     'suppliers.list': { access: 'session', handle: (input, { rt, ctx }) => rt.stock.listSuppliers(ctx, input) },
     'suppliers.create': { access: 'session', handle: (input, { rt, ctx }) => rt.stock.createSupplier(ctx, input) },
     'suppliers.update': { access: 'session', handle: (input, { rt, ctx }) => rt.stock.updateSupplier(ctx, input) },
+    'finance.overview': { access: 'session', handle: (input, { rt, ctx }) => rt.finance.overview(ctx, input) },
+    'finance.ledger': { access: 'session', handle: (input, { rt, ctx }) => rt.finance.ledger(ctx, input) },
+    'finance.reportPdf': {
+      access: 'session',
+      handle: async (input, { rt, ctx }) => {
+        const issued = await rt.finance.reportPdf(ctx, input);
+        const filePath = rt.files.absolute(issued.relativePath);
+        await shell.openPath(filePath);
+        return { filePath };
+      },
+    },
+    'bills.list': { access: 'session', handle: (input, { rt, ctx }) => rt.finance.listBills(ctx, input) },
+    'bills.create': { access: 'session', handle: (input, { rt, ctx }) => rt.finance.createBill(ctx, input) },
+    'bills.update': { access: 'session', handle: (input, { rt, ctx }) => rt.finance.updateBill(ctx, input) },
+    'bills.pay': { access: 'session', handle: (input, { rt, ctx }) => rt.finance.payBill(ctx, input) },
+    'bills.cancel': { access: 'session', handle: (input, { rt, ctx }) => rt.finance.cancelBill(ctx, input) },
+    'purchases.list': { access: 'session', handle: (input, { rt, ctx }) => rt.finance.listPurchases(ctx, input) },
+    'purchases.get': { access: 'session', handle: (input, { rt, ctx }) => rt.finance.getPurchase(ctx, input.id) },
+    'purchases.create': { access: 'session', handle: (input, { rt, ctx }) => rt.finance.createPurchase(ctx, input) },
+    'purchases.cancel': { access: 'session', handle: (input, { rt, ctx }) => rt.finance.cancelPurchase(ctx, input) },
     'cash.current': { access: 'session', handle: (_i, { rt, ctx }) => rt.cash.current(ctx) },
     'cash.status': { access: 'session', handle: (_i, { rt, ctx }) => rt.cash.status(ctx) },
     'cash.list': { access: 'session', handle: (input, { rt, ctx }) => rt.cash.list(ctx, input) },

@@ -5,6 +5,7 @@ import {
   IconChevronDown,
   IconClipboardList,
   IconCashRegister,
+  IconReportMoney,
   IconBuildingWarehouse,
   IconPackage,
   IconTool,
@@ -41,6 +42,7 @@ import { NewOrderPage } from './pages/orders/NewOrderPage';
 import { OrderDetailPage } from './pages/orders/OrderDetailPage';
 import { CashPage, CashSessionPage } from './pages/cash/CashPage';
 import { StockPage } from './pages/stock/StockPage';
+import { FinancePage } from './pages/finance/FinancePage';
 
 interface MenuItem {
   to: string;
@@ -62,6 +64,7 @@ const MENU: MenuItem[] = [
   { to: '/servicos', label: 'Serviços', icon: IconTool, anyOf: ['servicos.visualizar'] },
   { to: '/produtos', label: 'Produtos', icon: IconPackage, anyOf: ['produtos.visualizar'] },
   { to: '/estoque', label: 'Estoque', icon: IconBuildingWarehouse, anyOf: ['estoque.visualizar'] },
+  { to: '/financeiro', label: 'Financeiro', icon: IconReportMoney, anyOf: ['financeiro.visualizar'] },
   { to: '/caixa', label: 'Caixa', icon: IconCashRegister, anyOf: ['caixa.visualizar'] },
   { to: '/usuarios', label: 'Usuários', icon: IconUsers, anyOf: ['usuarios.visualizar'] },
   {
@@ -181,6 +184,7 @@ export function Shell() {
           {can('servicos.visualizar') && <Route path="/servicos" element={<ServicesPage />} />}
           {can('produtos.visualizar') && <Route path="/produtos" element={<ProductsPage />} />}
           {can('estoque.visualizar') && <Route path="/estoque" element={<StockPage />} />}
+          {can('financeiro.visualizar') && <Route path="/financeiro" element={<FinancePage />} />}
           {can('caixa.visualizar') && <Route path="/caixa" element={<CashPage />} />}
           {can('caixa.visualizar') && <Route path="/caixa/:id" element={<CashSessionPage />} />}
           {can('usuarios.visualizar') && <Route path="/usuarios" element={<UsersPage />} />}

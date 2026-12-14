@@ -57,6 +57,13 @@
       "when": 1797279064740,
       "tag": "0007_estoque",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1797279973007,
+      "tag": "0008_financeiro",
+      "breakpoints": true
     }
   ]
 }

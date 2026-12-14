@@ -6,6 +6,7 @@ import {
   IconCircleCheck,
   IconClipboardList,
   IconCashRegister,
+  IconReportMoney,
   IconPlus,
   IconDatabase,
   IconInfoCircle,
@@ -129,6 +130,61 @@ function CashOverview({ cash }: { cash: NonNullable<DashboardSummaryDTO['cash']>
   );
 }
 
+function FinanceOverview({ f }: { f: NonNullable<DashboardSummaryDTO['finance']> }) {
+  const navigate = useNavigate();
+  const items = [
+    { label: 'Recebido hoje', value: formatMoney(f.receivedTodayCents) },
+    {
+      label: 'Recebido no mês',
+      value: formatMoney(f.receivedMonthCents),
+      hint: `Líquido das taxas: ${formatMoney(f.receivedNetMonthCents)}`,
+    },
+    {
+      label: 'Faturamento do mês',
+      value: formatMoney(f.billingMonthCents),
+      hint: `${f.ordersMonth} OS · serviços ${formatMoney(f.servicesMonthCents)} · produtos ${formatMoney(f.productsMonthCents)}`,
+    },
+    { label: 'Despesas do mês', value: formatMoney(f.expensesMonthCents), hint: `Resultado: ${formatMoney(f.resultMonthCents)}` },
+    { label: 'A receber', value: formatMoney(f.receivableCents), hint: `Cartões a cair: ${formatMoney(f.toSettleNetCents)}` },
+    {
+      label: 'A pagar',
+      value: formatMoney(f.payableCents),
+      hint: f.overduePayableCount ? `${f.overduePayableCount} vencida(s)` : undefined,
+      color: f.overduePayableCount ? 'red.7' : undefined,
+    },
+  ];
+  return (
+    <Card mb="lg">
+      <Group justify="space-between" mb="sm">
+        <Group gap="xs">
+          <IconReportMoney size={20} />
+          <Title order={5}>Financeiro</Title>
+        </Group>
+        <Button variant="subtle" size="xs" rightSection={<IconChevronRight size={14} />} onClick={() => navigate('/financeiro')}>
+          Ver financeiro
+        </Button>
+      </Group>
+      <SimpleGrid cols={{ base: 2, md: 6 }} spacing="sm">
+        {items.map((i) => (
+          <Card key={i.label} withBorder padding="sm" aria-label={i.label}>
+            <Text size="xs" c="dimmed">
+              {i.label}
+            </Text>
+            <Text fw={700} fz={20} c={i.color}>
+              {i.value}
+            </Text>
+            {i.hint && (
+              <Text size="xs" c="dimmed">
+                {i.hint}
+              </Text>
+            )}
+          </Card>
+        ))}
+      </SimpleGrid>
+    </Card>
+  );
+}
+
 /*
  * Painel inicial. Mostra só informações reais.
  * Cartões de financeiro entram quando o módulo for entregue (o backend informa isso em summary.sections).
@@ -199,6 +255,7 @@ export function HomePage() {
 
       {summary.data?.os && <OrdersOverview os={summary.data.os} />}
       {summary.data?.cash && <CashOverview cash={summary.data.cash} />}
+      {summary.data?.finance && <FinanceOverview f={summary.data.finance} />}
 
       <SimpleGrid cols={{ base: 1, md: 3 }}>
         <Card>

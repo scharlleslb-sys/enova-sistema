@@ -7,6 +7,8 @@ import {
   formatDocument,
   formatMoney,
   formatPercent,
+  addDays,
+  localDay,
   OS_STATUS_BY_KEY,
   PRODUCT_USAGES,
   type OsItemDTO,
@@ -95,6 +97,8 @@ export function toPaymentDTO(p: PaymentRecord): PaymentDTO {
     reversedByName: p.reversedByName,
     reverseReason: p.reverseReason,
     cashSessionId: p.cashSessionId,
+    feeCents: p.feeCents,
+    availableOn: p.availableOn,
   };
 }
 
@@ -339,6 +343,24 @@ export class PaymentService {
     });
   }
 
+  async setMethodFees(ctx: ActorContext, input: ParsedInput<'paymentMethods.setFees'>) {
+    requirePermission(ctx, 'configuracoes.editar');
+    const at = this.clock.now();
+    return this.uow.run(async (repos) => {
+      const m = await repos.paymentMethods.findById(input.id);
+      if (!m) throw errors.notFound('Forma de pagamento');
+      const saved = await repos.paymentMethods.setFees(m.id, input.version, input.feeBp, input.settleDays, meta(ctx, at));
+      if (!saved) throw errors.conflict('Esta forma de pagamento foi alterada por outra pessoa. Tente de novo.');
+      await recordAudit(repos, ctx, at, {
+        action: 'pagamentos.forma_taxa',
+        entity: 'payment_methods',
+        entityId: m.id,
+        summary: `"${m.name}": taxa ${formatPercent(input.feeBp)} e ${input.settleDays} dia(s) para cair na conta (antes ${formatPercent(m.feeBp)} e ${m.settleDays} dia(s)). Vale para os próximos recebimentos.`,
+      });
+      return toMethodDTO(saved);
+    });
+  }
+
   // ---------------- Pagamentos ----------------
 
   async register(ctx: ActorContext, input: ParsedInput<'payments.register'>): Promise<PaymentDTO> {
@@ -385,6 +407,9 @@ export class PaymentService {
           methodKind: method.kind,
           notes: input.notes,
           receivedByName: ctx.userName,
+          // Taxa e prazo da forma de pagamento valem como estavam neste momento.
+          feeCents: Math.round((input.amountCents * method.feeBp) / 10_000),
+          availableOn: addDays(localDay(paidAt), method.settleDays),
         },
         meta(ctx, at),
       );

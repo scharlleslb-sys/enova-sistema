@@ -547,6 +547,9 @@ export const paymentMethods = sqliteTable(
     }).notNull(),
     active: integer('active', { mode: 'boolean' }).notNull().default(true),
     builtIn: integer('built_in', { mode: 'boolean' }).notNull().default(false),
+    /** Etapa 8: taxa da maquininha em centésimos de por cento (2,99% = 299) e dias até o dinheiro cair na conta. */
+    feeBp: integer('fee_bp').notNull().default(0),
+    settleDays: integer('settle_days').notNull().default(0),
   },
   (t) => [
     uniqueIndex('payment_methods_name_uq')
@@ -583,6 +586,9 @@ export const payments = sqliteTable(
       enum: ['dinheiro', 'pix', 'cartao_credito', 'cartao_debito', 'transferencia', 'boleto', 'outro'],
     }).notNull(),
     notes: text('notes'),
+    /** Etapa 8: taxa da forma de pagamento no momento do recebimento e dia em que o valor fica disponível na conta. */
+    feeCents: integer('fee_cents').notNull().default(0),
+    availableOn: text('available_on'),
     receivedByName: text('received_by_name'),
     status: text('status', { enum: ['valido', 'estornado'] })
       .notNull()
@@ -668,6 +674,8 @@ export const cashMovements = sqliteTable(
     occurredAt: text('occurred_at').notNull(),
     userName: text('user_name'),
     carriedOver: integer('carried_over', { mode: 'boolean' }).notNull().default(false),
+    /** Etapa 8: conta a pagar/receber quitada por este lançamento. */
+    billId: text('bill_id'),
     status: text('status', { enum: ['valido', 'cancelado'] })
       .notNull()
       .default('valido'),
@@ -744,4 +752,99 @@ export const stockMovements = sqliteTable(
       .on(t.requestId)
       .where(sql`${t.requestId} is not null`),
   ],
+);
+
+// ---------------- Etapa 8: financeiro (contas e compras) ----------------
+
+/**
+ * Contas a pagar e a receber. Nunca apagadas: cancelamento com justificativa.
+ * Quitada pelo caixa, o lançamento do caixa (cash_movements.bill_id) é o registro do dinheiro; quitada fora do caixa
+ * (conta bancária), a própria conta é o registro. Assim nada é contado duas vezes.
+ */
+export const financeBills = sqliteTable(
+  'finance_bills',
+  {
+    ...common(),
+    number: integer('number').notNull(),
+    kind: text('kind', { enum: ['pagar', 'receber'] }).notNull(),
+    description: text('description').notNull(),
+    category: text('category').notNull(),
+    supplierId: text('supplier_id').references(() => suppliers.id),
+    customerId: text('customer_id').references(() => customers.id),
+    purchaseId: text('purchase_id'),
+    amountCents: integer('amount_cents').notNull(),
+    dueDate: text('due_date').notNull(),
+    status: text('status', { enum: ['aberto', 'pago', 'cancelado'] })
+      .notNull()
+      .default('aberto'),
+    paidAt: text('paid_at'),
+    paidVia: text('paid_via', { enum: ['caixa', 'conta'] }),
+    paidMethodId: text('paid_method_id').references(() => paymentMethods.id),
+    paidMethodKind: text('paid_method_kind', {
+      enum: ['dinheiro', 'pix', 'cartao_credito', 'cartao_debito', 'transferencia', 'boleto', 'outro'],
+    }),
+    paidMethodName: text('paid_method_name'),
+    paidByName: text('paid_by_name'),
+    cashMovementId: text('cash_movement_id'),
+    cancelledAt: text('cancelled_at'),
+    cancelledByName: text('cancelled_by_name'),
+    cancelReason: text('cancel_reason'),
+    notes: text('notes'),
+    requestId: text('request_id'),
+  },
+  (t) => [
+    uniqueIndex('finance_bills_number_uq').on(t.number),
+    index('finance_bills_status_idx').on(t.status, t.dueDate),
+    uniqueIndex('finance_bills_request_uq')
+      .on(t.requestId)
+      .where(sql`${t.requestId} is not null`),
+  ],
+);
+
+/** Compras de mercadoria/peças: dão entrada no estoque e geram a conta a pagar. */
+export const purchases = sqliteTable(
+  'purchases',
+  {
+    ...common(),
+    number: integer('number').notNull(),
+    supplierId: text('supplier_id').references(() => suppliers.id),
+    supplierName: text('supplier_name'),
+    invoiceNumber: text('invoice_number'),
+    purchasedOn: text('purchased_on').notNull(),
+    totalCents: integer('total_cents').notNull(),
+    billId: text('bill_id'),
+    status: text('status', { enum: ['registrada', 'cancelada'] })
+      .notNull()
+      .default('registrada'),
+    notes: text('notes'),
+    userName: text('user_name'),
+    cancelledAt: text('cancelled_at'),
+    cancelledByName: text('cancelled_by_name'),
+    cancelReason: text('cancel_reason'),
+    requestId: text('request_id'),
+  },
+  (t) => [
+    uniqueIndex('purchases_number_uq').on(t.number),
+    uniqueIndex('purchases_request_uq')
+      .on(t.requestId)
+      .where(sql`${t.requestId} is not null`),
+  ],
+);
+
+export const purchaseItems = sqliteTable(
+  'purchase_items',
+  {
+    ...common(),
+    purchaseId: text('purchase_id')
+      .notNull()
+      .references(() => purchases.id),
+    productId: text('product_id')
+      .notNull()
+      .references(() => products.id),
+    productName: text('product_name').notNull(),
+    quantity: integer('quantity').notNull(),
+    unitCostCents: integer('unit_cost_cents').notNull(),
+    totalCents: integer('total_cents').notNull(),
+  },
+  (t) => [index('purchase_items_purchase_idx').on(t.purchaseId)],
 );

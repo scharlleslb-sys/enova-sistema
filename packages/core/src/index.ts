@@ -17,3 +17,4 @@ export * from './catalog';
 export * from './payments';
 export * from './cash';
 export * from './stock';
+export * from './finance';

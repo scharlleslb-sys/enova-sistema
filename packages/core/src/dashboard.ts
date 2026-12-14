@@ -1,9 +1,10 @@
-import { cashSummary, formatMoney, OS_STATUS_KEYS, type DashboardAlertDTO, type DashboardSummaryDTO } from '@enova/contracts';
+import { cashSummary, formatMoney, localDay, OS_STATUS_KEYS, type DashboardAlertDTO, type DashboardSummaryDTO } from '@enova/contracts';
 import type { ActorContext } from './context';
 import type { Clock } from './ids';
 import type { UnitOfWork } from './ports';
 import { can } from './authorization';
 import { cashForecast } from './cash';
+import { financeOverview } from './finance';
 
 export interface DashboardSources {
   /** Data do último backup verificado, se houver. */
@@ -16,7 +17,7 @@ export interface DashboardSources {
  */
 export const DASHBOARD_SECTIONS = [
   { key: 'os_status', available: true },
-  { key: 'financeiro', available: false },
+  { key: 'financeiro', available: true },
   { key: 'operacional', available: true },
   { key: 'alertas', available: true },
 ] as const;
@@ -197,6 +198,43 @@ export class DashboardService {
         });
     }
 
-    return { generatedAt: now.toISOString(), alerts, sections: DASHBOARD_SECTIONS.map((s) => ({ ...s })), os, cash };
+    let finance: DashboardSummaryDTO['finance'] = null;
+    if (can(ctx, 'financeiro.visualizar')) {
+      const day = localDay(now);
+      const month = await financeOverview(this.uow.read, `${day.slice(0, 7)}-01`, day, now);
+      const today = await financeOverview(this.uow.read, day, day, now);
+      const p = month.pending;
+      finance = {
+        receivedTodayCents: today.receivedCents,
+        receivedMonthCents: month.receivedCents,
+        receivedNetMonthCents: month.receivedNetCents,
+        expensesMonthCents: month.expensesCents,
+        resultMonthCents: month.resultCents,
+        billingMonthCents: month.billing.totalCents,
+        servicesMonthCents: month.billing.servicesCents,
+        productsMonthCents: month.billing.productsCents,
+        ordersMonth: month.billing.orders,
+        receivableCents: p.ordersCents + p.receivableCents,
+        payableCents: p.payableCents,
+        overduePayableCount: p.overduePayableCount,
+        toSettleNetCents: month.toSettle.totalNetCents,
+      };
+      if (p.overduePayableCount)
+        alerts.push({
+          level: 'critical',
+          title: `${p.overduePayableCount} conta(s) a pagar vencida(s)`,
+          message: `${formatMoney(p.overduePayableCents)} em atraso. Confira e registre o pagamento.`,
+          to: '/financeiro?aba=contas',
+        });
+      if (p.overdueReceivableCount)
+        alerts.push({
+          level: 'warning',
+          title: `${p.overdueReceivableCount} conta(s) a receber vencida(s)`,
+          message: `${formatMoney(p.overdueReceivableCents)} ainda não recebidos. Cobre os clientes.`,
+          to: '/financeiro?aba=contas',
+        });
+    }
+
+    return { generatedAt: now.toISOString(), alerts, sections: DASHBOARD_SECTIONS.map((s) => ({ ...s })), os, cash, finance };
   }
 }

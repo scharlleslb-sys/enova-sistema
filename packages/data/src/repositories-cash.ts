@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNotNull, lt, sql } from 'drizzle-orm';
 import type {
   AuditMeta,
   CashMovementRecord,
@@ -165,6 +165,7 @@ class SqliteCashMovementRepository implements CashMovementRepository {
       cancelledAt: toDate(r.cancelledAt),
       cancelledByName: r.cancelledByName,
       cancelReason: r.cancelReason,
+      billId: r.billId,
     };
   }
 
@@ -202,6 +203,16 @@ class SqliteCashMovementRepository implements CashMovementRepository {
       .select()
       .from(cashMovements)
       .where(eq(cashMovements.sessionId, sessionId))
+      .orderBy(cashMovements.occurredAt, cashMovements.createdAt)
+      .all()
+      .map((r) => this.map(r));
+  }
+
+  async listBetween(from: Date, to: Date) {
+    return this.db
+      .select()
+      .from(cashMovements)
+      .where(and(gte(cashMovements.occurredAt, from.toISOString()), lt(cashMovements.occurredAt, to.toISOString())))
       .orderBy(cashMovements.occurredAt, cashMovements.createdAt)
       .all()
       .map((r) => this.map(r));

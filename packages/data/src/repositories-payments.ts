@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, gte, isNull, lt, sql } from 'drizzle-orm';
 import type { AuditMeta, PaymentMethodRecord, PaymentMethodRepository, PaymentRecord, PaymentRepository } from '@enova/core';
 import type { Db } from './database';
 import { writeChange } from './repositories';
@@ -29,6 +29,8 @@ class SqlitePaymentMethodRepository implements PaymentMethodRepository {
       kind: r.kind,
       active: r.active,
       builtIn: r.builtIn,
+      feeBp: r.feeBp,
+      settleDays: r.settleDays,
       version: r.version,
     };
   }
@@ -57,7 +59,19 @@ class SqlitePaymentMethodRepository implements PaymentMethodRepository {
     return r ? this.map(r) : null;
   }
 
-  async insert(r: Omit<PaymentMethodRecord, 'version'>, meta: AuditMeta) {
+  async setFees(id: string, expectedVersion: number, feeBp: number, settleDays: number, meta: AuditMeta) {
+    const res = this.db
+      .update(paymentMethods)
+      .set({ feeBp, settleDays, updatedAt: meta.at.toISOString(), updatedBy: meta.actorId, version: expectedVersion + 1 })
+      .where(and(eq(paymentMethods.id, id), eq(paymentMethods.version, expectedVersion)))
+      .run();
+    if (res.changes === 0) return null;
+    const saved = (await this.findById(id))!;
+    writeChange(this.db, 'payment_methods', id, 'update', saved.version, saved, meta);
+    return saved;
+  }
+
+  async insert(r: Omit<PaymentMethodRecord, 'version' | 'feeBp' | 'settleDays'>, meta: AuditMeta) {
     this.db
       .insert(paymentMethods)
       .values({ ...r, ...stamp(meta) })
@@ -109,6 +123,8 @@ class SqlitePaymentRepository implements PaymentRepository {
       reversedByName: r.reversedByName,
       reverseReason: r.reverseReason,
       cashSessionId: r.cashSessionId,
+      feeCents: r.feeCents,
+      availableOn: r.availableOn,
       createdAt: new Date(r.createdAt),
       version: r.version,
     };
@@ -203,6 +219,26 @@ class SqlitePaymentRepository implements PaymentRepository {
       .from(payments)
       .where(and(isNull(payments.cashSessionId), eq(payments.status, 'valido')))
       .orderBy(asc(payments.paidAt), asc(payments.receiptNumber))
+      .all()
+      .map((r) => this.map(r));
+  }
+
+  async listPaidBetween(from: Date, to: Date) {
+    return this.db
+      .select()
+      .from(payments)
+      .where(and(gte(payments.paidAt, from.toISOString()), lt(payments.paidAt, to.toISOString())))
+      .orderBy(asc(payments.paidAt))
+      .all()
+      .map((r) => this.map(r));
+  }
+
+  async listAvailableAfter(day: string) {
+    return this.db
+      .select()
+      .from(payments)
+      .where(and(eq(payments.status, 'valido'), gt(payments.availableOn, day)))
+      .orderBy(asc(payments.availableOn))
       .all()
       .map((r) => this.map(r));
   }

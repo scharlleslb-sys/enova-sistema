@@ -22,6 +22,7 @@ import type {
   AuditMeta,
   CashMovementRecord,
   CashSessionRecord,
+  PaymentMethodRecord,
   PaymentRecord,
   Repositories,
   SettingsRepository,
@@ -222,6 +223,64 @@ export async function cashOnReversal(repos: Repositories, ctx: ActorContext, at:
   if (open) await postReversal(repos, ctx, at, open, p);
 }
 
+/**
+ * Lança uma movimentação manual no caixa aberto (entrada avulsa, saída, sangria, suprimento).
+ * Usado pela tela do caixa e pela quitação de contas pelo caixa (Etapa 8). Não deixa o dinheiro da gaveta ficar negativo.
+ */
+export async function postManualCash(
+  repos: Repositories,
+  ctx: ActorContext,
+  at: Date,
+  m: {
+    kind: 'entrada_manual' | 'saida' | 'sangria' | 'suprimento';
+    category: CashMovementRecord['category'];
+    amountCents: number;
+    method: PaymentMethodRecord | null;
+    description: string | null;
+    requestId: string | null;
+    billId?: string | null;
+  },
+) {
+  const open = await repos.cashSessions.findOpen();
+  if (!open) throw errors.invalidState('Não há caixa aberto. Abra o caixa para lançar movimentações.');
+  const methodKind: CashMovementRecord['methodKind'] = m.method?.kind ?? 'dinheiro';
+  const methodName = m.method?.name ?? PAYMENT_KINDS.dinheiro;
+  const direction = m.kind === 'entrada_manual' || m.kind === 'suprimento' ? 'entrada' : 'saida';
+  if (direction === 'saida' && methodKind === 'dinheiro') {
+    const sum = cashSummary(open.openingCashCents, await repos.cashMovements.listBySession(open.id));
+    if (m.amountCents > sum.expectedCashCents)
+      throw errors.invalidState(
+        `Só há ${formatMoney(sum.expectedCashCents)} em dinheiro no caixa. Não é possível tirar ${formatMoney(m.amountCents)}.`,
+      );
+  }
+  const saved = await repos.cashMovements.insert(
+    {
+      id: newId(),
+      sessionId: open.id,
+      requestId: m.requestId,
+      kind: m.kind,
+      direction,
+      category: m.category,
+      amountCents: m.amountCents,
+      methodId: m.method?.id ?? null,
+      methodKind,
+      methodName,
+      paymentId: null,
+      receiptNumber: null,
+      orderId: null,
+      orderNumber: null,
+      customerName: null,
+      description: m.description,
+      occurredAt: at,
+      userName: ctx.userName,
+      carriedOver: false,
+      billId: m.billId ?? null,
+    },
+    meta(ctx, at),
+  );
+  return { open, saved };
+}
+
 export class CashService {
   constructor(
     private readonly uow: UnitOfWork,
@@ -316,50 +375,19 @@ export class CashService {
     return this.uow.run(async (repos) => {
       const same = await repos.cashMovements.findByRequestId(input.requestId);
       if (same) return toCashMovementDTO(same);
-      const open = await repos.cashSessions.findOpen();
-      if (!open) throw errors.invalidState('Não há caixa aberto. Abra o caixa para lançar movimentações.');
-      let methodId: string | null = null;
-      let methodKind: CashMovementRecord['methodKind'] = 'dinheiro';
-      let methodName: string = PAYMENT_KINDS.dinheiro;
-      if (input.kind === 'entrada_manual' || input.kind === 'saida') {
-        const m = await repos.paymentMethods.findById(input.methodId!);
-        if (!m || !m.active) throw errors.invalidState('Forma de pagamento inativa ou inexistente.');
-        methodId = m.id;
-        methodKind = m.kind;
-        methodName = m.name;
-      }
-      const direction = input.kind === 'entrada_manual' || input.kind === 'suprimento' ? 'entrada' : 'saida';
-      if (direction === 'saida' && methodKind === 'dinheiro') {
-        const sum = (await this.detail(repos, open)).summary;
-        if (input.amountCents > sum.expectedCashCents)
-          throw errors.invalidState(
-            `Só há ${formatMoney(sum.expectedCashCents)} em dinheiro no caixa. Não é possível tirar ${formatMoney(input.amountCents)}.`,
-          );
-      }
-      const saved = await repos.cashMovements.insert(
-        {
-          id: newId(),
-          sessionId: open.id,
-          requestId: input.requestId,
-          kind: input.kind,
-          direction,
-          category: input.kind === 'saida' ? (input.category ?? 'outro') : null,
-          amountCents: input.amountCents,
-          methodId,
-          methodKind,
-          methodName,
-          paymentId: null,
-          receiptNumber: null,
-          orderId: null,
-          orderNumber: null,
-          customerName: null,
-          description: input.description,
-          occurredAt: at,
-          userName: ctx.userName,
-          carriedOver: false,
-        },
-        meta(ctx, at),
-      );
+      const method =
+        input.kind === 'entrada_manual' || input.kind === 'saida' ? await repos.paymentMethods.findById(input.methodId!) : null;
+      if ((input.kind === 'entrada_manual' || input.kind === 'saida') && (!method || !method.active))
+        throw errors.invalidState('Forma de pagamento inativa ou inexistente.');
+      const { open, saved } = await postManualCash(repos, ctx, at, {
+        kind: input.kind,
+        category: input.kind === 'saida' ? (input.category ?? 'outro') : null,
+        amountCents: input.amountCents,
+        method,
+        description: input.description,
+        requestId: input.requestId,
+      });
+      const methodName = saved.methodName;
       const label = input.kind === 'saida' ? CASH_OUT_CATEGORIES[saved.category!] : CASH_MOVEMENT_KINDS[input.kind];
       await recordAudit(repos, ctx, at, {
         action: `caixa.${input.kind}`,
@@ -392,6 +420,8 @@ export class CashService {
       }
       const saved = await repos.cashMovements.cancel(m.id, input.reason, ctx.userName, meta(ctx, at));
       if (!saved) throw errors.conflict('Esta movimentação foi alterada por outra pessoa. Abra o caixa de novo.');
+      // Lançamento que quitou uma conta: a conta volta a ficar em aberto.
+      if (m.billId) await repos.bills.reopen(m.billId, meta(ctx, at));
       await recordAudit(repos, ctx, at, {
         action: 'caixa.cancelar_movimentacao',
         entity: 'cash_sessions',

@@ -223,6 +223,20 @@ class SqliteOrderRepository implements OrderRepository {
       .map((r) => this.mapRow(r));
   }
 
+  async listConcludedBetween(from: Date, to: Date) {
+    return this.rows()
+      .where(
+        and(
+          isNull(serviceOrders.deletedAt),
+          ne(serviceOrders.status, 'cancelada'),
+          gte(serviceOrders.concludedAt, from.toISOString()),
+          lt(serviceOrders.concludedAt, to.toISOString()),
+        ),
+      )
+      .all()
+      .map((r) => this.mapRow(r));
+  }
+
   async countByStatus() {
     const rows = this.db
       .select({ status: serviceOrders.status, n: count() })

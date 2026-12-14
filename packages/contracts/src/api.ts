@@ -5,6 +5,7 @@ import { catalogSchemas, type CatalogOutputs } from './catalog';
 import { paymentSchemas, type PaymentOutputs } from './payments';
 import { cashSchemas, type CashOutputs } from './cash';
 import { stockSchemas, type StockOutputs } from './stock';
+import { financeSchemas, type FinanceOutputs } from './finance';
 import { ALL_PERMISSIONS, type Permission, type Role } from './permissions';
 import type { OsStatusKey } from './os-status';
 import { isHexColor, isValidCnpj, isValidCpf, onlyDigits, UFS } from './validators';
@@ -244,6 +245,7 @@ export const schemas = {
   ...paymentSchemas,
   ...cashSchemas,
   ...stockSchemas,
+  ...financeSchemas,
 } as const;
 
 export type OperationName = keyof typeof schemas;
@@ -405,9 +407,28 @@ export interface DashboardSummaryDTO {
     pendingCount: number;
     pendingTotalCents: number;
   } | null;
+  /** Indicadores financeiros (null sem permissão de ver o financeiro). */
+  finance: {
+    receivedTodayCents: number;
+    receivedMonthCents: number;
+    receivedNetMonthCents: number;
+    expensesMonthCents: number;
+    resultMonthCents: number;
+    /** Faturamento do mês (OS concluídas), separado em serviços e produtos. */
+    billingMonthCents: number;
+    servicesMonthCents: number;
+    productsMonthCents: number;
+    ordersMonth: number;
+    /** A receber: saldo das OS aprovadas + contas a receber em aberto. */
+    receivableCents: number;
+    payableCents: number;
+    overduePayableCount: number;
+    toSettleNetCents: number;
+  } | null;
 }
 
-export interface OperationOutputs extends CustomerOutputs, OrderOutputs, CatalogOutputs, PaymentOutputs, CashOutputs, StockOutputs {
+export interface OperationOutputs
+  extends CustomerOutputs, OrderOutputs, CatalogOutputs, PaymentOutputs, CashOutputs, StockOutputs, FinanceOutputs {
   'company.get': CompanyDTO;
   'company.update': CompanyDTO;
   'company.setAsset': CompanyDTO;

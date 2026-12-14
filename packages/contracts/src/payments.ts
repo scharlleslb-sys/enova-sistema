@@ -116,6 +116,10 @@ export interface PaymentMethodDTO {
   active: boolean;
   /** Formas padrão do sistema não podem ser renomeadas. */
   builtIn: boolean;
+  /** Taxa da maquininha em centésimos de por cento (2,99% = 299). */
+  feeBp: number;
+  /** Dias até o valor cair na conta (0 = no mesmo dia). */
+  settleDays: number;
   version: number;
 }
 
@@ -157,6 +161,10 @@ export interface PaymentDTO {
   reverseReason: string | null;
   /** Caixa em que o pagamento entrou. Nulo = recebido com o caixa fechado, entra na próxima abertura. */
   cashSessionId: string | null;
+  /** Taxa da forma de pagamento na hora do recebimento. */
+  feeCents: number;
+  /** Dia (AAAA-MM-DD) em que o valor fica disponível na conta. */
+  availableOn: string | null;
 }
 
 export interface FinancialSummaryDTO {
@@ -220,6 +228,12 @@ export const paymentSchemas = {
     version: z.number().int(),
     active: z.boolean(),
   }),
+  'paymentMethods.setFees': z.object({
+    id,
+    version: z.number().int(),
+    feeBp: z.number().int().min(0).max(10_000, 'A taxa não pode passar de 100%.'),
+    settleDays: z.number().int().min(0).max(365),
+  }),
   'payments.register': z.object({
     orderId: id,
     /** Identificador gerado pela tela ao abrir o formulário: repetir o envio não duplica o pagamento. */
@@ -245,6 +259,7 @@ export interface PaymentOutputs {
   'paymentMethods.list': PaymentMethodDTO[];
   'paymentMethods.create': PaymentMethodDTO;
   'paymentMethods.setActive': PaymentMethodDTO;
+  'paymentMethods.setFees': PaymentMethodDTO;
   'payments.register': PaymentDTO;
   'payments.reverse': PaymentDTO;
   'payments.receipt': { filePath: string };

@@ -21,6 +21,9 @@ import type {
   CashMovementKind,
   CashOutCategory,
   StockMovementKind,
+  BillKind,
+  BillStatus,
+  BillPaidVia,
   SupplierInput,
 } from '@enova/contracts';
 
@@ -386,6 +389,8 @@ export interface OrderRepository {
   countByStatus(): Promise<Partial<Record<OsStatusKey, number>>>;
   /** OS com orçamento aprovado e não canceladas (para a previsão de entrada). */
   listQuoteApproved(): Promise<OrderRow[]>;
+  /** OS concluídas (data de conclusão) no intervalo [from, to), exceto canceladas. */
+  listConcludedBetween(from: Date, to: Date): Promise<OrderRow[]>;
   /** Marca quando as peças saíram do estoque (controle interno; não muda a versão da OS). */
   setStockConsumedAt(id: string, at: Date | null, meta: AuditMeta): Promise<void>;
   insertEvent(e: OrderEventRecord): Promise<void>;
@@ -422,6 +427,8 @@ export interface Repositories {
   cashMovements: CashMovementRepository;
   suppliers: SupplierRepository;
   stockMovements: StockMovementRepository;
+  bills: BillRepository;
+  purchases: PurchaseRepository;
 }
 
 // ---------- Etapa 6: formas de pagamento e pagamentos ----------
@@ -432,6 +439,8 @@ export interface PaymentMethodRecord {
   kind: PaymentKind;
   active: boolean;
   builtIn: boolean;
+  feeBp: number;
+  settleDays: number;
   version: number;
 }
 
@@ -439,7 +448,8 @@ export interface PaymentMethodRepository {
   list(includeInactive: boolean): Promise<PaymentMethodRecord[]>;
   findById(id: string): Promise<PaymentMethodRecord | null>;
   findByName(name: string): Promise<PaymentMethodRecord | null>;
-  insert(r: Omit<PaymentMethodRecord, 'version'>, meta: AuditMeta): Promise<PaymentMethodRecord>;
+  insert(r: Omit<PaymentMethodRecord, 'version' | 'feeBp' | 'settleDays'>, meta: AuditMeta): Promise<PaymentMethodRecord>;
+  setFees(id: string, expectedVersion: number, feeBp: number, settleDays: number, meta: AuditMeta): Promise<PaymentMethodRecord | null>;
   setActive(id: string, expectedVersion: number, active: boolean, meta: AuditMeta): Promise<PaymentMethodRecord | null>;
 }
 
@@ -463,6 +473,8 @@ export interface PaymentRecord {
   reversedByName: string | null;
   reverseReason: string | null;
   cashSessionId: string | null;
+  feeCents: number;
+  availableOn: string | null;
   createdAt: Date;
   version: number;
 }
@@ -485,6 +497,10 @@ export interface PaymentRepository {
   attachToCash(id: string, sessionId: string, meta: AuditMeta): Promise<void>;
   /** Pagamentos válidos recebidos com o caixa fechado (ainda sem caixa). */
   listWithoutCash(): Promise<PaymentRecord[]>;
+  /** Pagamentos (válidos e estornados) com data de pagamento em [from, to). */
+  listPaidBetween(from: Date, to: Date): Promise<PaymentRecord[]>;
+  /** Pagamentos válidos que ficam disponíveis na conta depois do dia informado (AAAA-MM-DD). */
+  listAvailableAfter(day: string): Promise<PaymentRecord[]>;
 }
 
 // ---------- Etapa 7: caixa ----------
@@ -578,11 +594,12 @@ export interface CashMovementRecord {
   cancelledAt: Date | null;
   cancelledByName: string | null;
   cancelReason: string | null;
+  billId: string | null;
 }
 
 export interface CashMovementRepository {
   insert(
-    r: Omit<CashMovementRecord, 'status' | 'cancelledAt' | 'cancelledByName' | 'cancelReason'>,
+    r: Omit<CashMovementRecord, 'status' | 'cancelledAt' | 'cancelledByName' | 'cancelReason' | 'billId'> & { billId?: string | null },
     meta: AuditMeta,
   ): Promise<CashMovementRecord>;
   findById(id: string): Promise<CashMovementRecord | null>;
@@ -591,6 +608,8 @@ export interface CashMovementRepository {
   listBySession(sessionId: string): Promise<CashMovementRecord[]>;
   /** Pagamentos estornados cuja entrada está em algum caixa, mas cujo estorno ainda não saiu de nenhum caixa. */
   listPendingReversalIds(): Promise<string[]>;
+  /** Movimentações (válidas e canceladas) com data em [from, to). */
+  listBetween(from: Date, to: Date): Promise<CashMovementRecord[]>;
   cancel(id: string, reason: string, byName: string | null, meta: AuditMeta): Promise<CashMovementRecord | null>;
 }
 
@@ -771,4 +790,136 @@ export interface UnitOfWork {
   run<T>(fn: (repos: Repositories) => Promise<T>): Promise<T>;
   /** Acesso somente leitura fora de transação. */
   readonly read: Repositories;
+}
+
+// ---------- Etapa 8: financeiro ----------
+
+export interface BillRecord {
+  id: string;
+  number: number;
+  kind: BillKind;
+  description: string;
+  category: string;
+  supplierId: string | null;
+  supplierName: string | null;
+  customerId: string | null;
+  customerName: string | null;
+  purchaseId: string | null;
+  purchaseNumber: number | null;
+  amountCents: number;
+  dueDate: string;
+  status: BillStatus;
+  paidAt: Date | null;
+  paidVia: BillPaidVia | null;
+  paidMethodId: string | null;
+  paidMethodKind: PaymentKind | null;
+  paidMethodName: string | null;
+  paidByName: string | null;
+  cashMovementId: string | null;
+  cancelledAt: Date | null;
+  cancelledByName: string | null;
+  cancelReason: string | null;
+  notes: string | null;
+  requestId: string | null;
+  createdAt: Date;
+  version: number;
+}
+
+export interface BillData {
+  kind: BillKind;
+  description: string;
+  category: string;
+  supplierId: string | null;
+  customerId: string | null;
+  amountCents: number;
+  dueDate: string;
+  notes: string | null;
+}
+
+export interface BillRepository {
+  nextNumber(): Promise<number>;
+  insert(
+    r: BillData & { id: string; number: number; purchaseId: string | null; requestId: string | null },
+    meta: AuditMeta,
+  ): Promise<BillRecord>;
+  findById(id: string): Promise<BillRecord | null>;
+  findByRequestId(requestId: string): Promise<BillRecord | null>;
+  list(q: {
+    kind?: BillKind;
+    status: 'aberto' | 'vencido' | 'pago' | 'cancelado' | 'todos';
+    today: string;
+    query?: string;
+    limit: number;
+    offset: number;
+  }): Promise<{ items: BillRecord[]; total: number; totalCents: number }>;
+  update(id: string, expectedVersion: number, data: BillData, meta: AuditMeta): Promise<BillRecord | null>;
+  markPaid(
+    id: string,
+    expectedVersion: number,
+    p: {
+      paidAt: Date;
+      via: BillPaidVia;
+      methodId: string;
+      methodKind: PaymentKind;
+      methodName: string;
+      byName: string | null;
+      cashMovementId: string | null;
+    },
+    meta: AuditMeta,
+  ): Promise<BillRecord | null>;
+  /** Volta a conta para "em aberto" (o lançamento do caixa que a quitou foi cancelado). */
+  reopen(id: string, meta: AuditMeta): Promise<void>;
+  cancel(id: string, expectedVersion: number, reason: string, byName: string | null, meta: AuditMeta): Promise<BillRecord | null>;
+  /** Contas quitadas fora do caixa com data de pagamento em [from, to). */
+  listPaidOutsideCashBetween(from: Date, to: Date): Promise<BillRecord[]>;
+  findByIds(ids: string[]): Promise<BillRecord[]>;
+}
+
+export interface PurchaseItemRecord {
+  id: string;
+  productId: string;
+  productName: string;
+  quantity: number;
+  unitCostCents: number;
+  totalCents: number;
+}
+
+export interface PurchaseRecord {
+  id: string;
+  number: number;
+  supplierId: string | null;
+  supplierName: string | null;
+  invoiceNumber: string | null;
+  purchasedOn: string;
+  totalCents: number;
+  billId: string | null;
+  status: 'registrada' | 'cancelada';
+  notes: string | null;
+  userName: string | null;
+  cancelledAt: Date | null;
+  cancelledByName: string | null;
+  cancelReason: string | null;
+  requestId: string | null;
+  createdAt: Date;
+  version: number;
+}
+
+export interface PurchaseRepository {
+  nextNumber(): Promise<number>;
+  insert(
+    r: Omit<PurchaseRecord, 'status' | 'cancelledAt' | 'cancelledByName' | 'cancelReason' | 'createdAt' | 'version'>,
+    items: PurchaseItemRecord[],
+    meta: AuditMeta,
+  ): Promise<PurchaseRecord>;
+  findById(id: string): Promise<PurchaseRecord | null>;
+  findByRequestId(requestId: string): Promise<PurchaseRecord | null>;
+  listItems(purchaseId: string): Promise<PurchaseItemRecord[]>;
+  list(q: {
+    query?: string;
+    status: 'registrada' | 'cancelada' | 'todas';
+    limit: number;
+    offset: number;
+  }): Promise<{ items: PurchaseRecord[]; total: number }>;
+  setBill(id: string, billId: string, meta: AuditMeta): Promise<void>;
+  cancel(id: string, expectedVersion: number, reason: string, byName: string | null, meta: AuditMeta): Promise<PurchaseRecord | null>;
 }
