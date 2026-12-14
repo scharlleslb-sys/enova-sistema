@@ -1,5 +1,5 @@
 import { app } from 'electron';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 /** Subpastas da pasta de dados do ENOVA. */
@@ -25,8 +25,39 @@ interface LocalConfig {
 /** Arquivo pequeno em %APPDATA%\ENOVA que guarda só o caminho da pasta de dados. */
 const configPath = () => join(app.getPath('userData'), 'config.json');
 
+/**
+ * Padrão pedido pela Enova: tudo no disco do Windows, em C:\ENOVA.
+ *   C:\ENOVA\Programa  → o programa (o instalador apaga e recria a cada atualização)
+ *   C:\ENOVA\Dados     → banco, fotos, backups, documentos (nunca apagado pelo instalador)
+ */
 export function defaultDataDir(): string {
+  if (process.platform === 'win32') return join(`${process.env.SystemDrive || 'C:'}\\`, 'ENOVA', 'Dados');
   return join(app.getPath('documents'), 'ENOVA');
+}
+
+/** Local usado pelas versões até a Etapa 2. */
+const legacyDataDir = () => join(app.getPath('documents'), 'ENOVA');
+
+/**
+ * Primeira execução desta versão: escolhe o padrão C:\ENOVA\Dados.
+ * Se já existir banco no local antigo (Documentos\ENOVA), copia tudo para o novo local
+ * (a cópia antiga fica intacta, como segurança). Se não conseguir criar a pasta no C:, usa Documentos.
+ */
+function firstRunDataDir(): string {
+  const target = defaultDataDir();
+  const legacy = legacyDataDir();
+  if (target === legacy) return target;
+  try {
+    const legacyDb = join(legacy, 'Database', 'enova.db');
+    if (existsSync(legacyDb) && !existsSync(join(target, 'Database', 'enova.db'))) {
+      cpSync(legacy, target, { recursive: true, errorOnExist: false, force: false });
+    }
+    mkdirSync(target, { recursive: true });
+    writeConfig({ dataDir: target });
+    return target;
+  } catch {
+    return existsSync(legacy) ? legacy : target;
+  }
 }
 
 export function readConfig(): LocalConfig {
@@ -38,7 +69,7 @@ export function readConfig(): LocalConfig {
   } catch {
     /* primeira execução */
   }
-  return { dataDir: defaultDataDir() };
+  return { dataDir: firstRunDataDir() };
 }
 
 export function writeConfig(config: LocalConfig): void {

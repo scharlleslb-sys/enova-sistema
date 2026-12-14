@@ -1,10 +1,10 @@
-; Instala o ENOVA em C:\ENOVA (pedido da Enova Informática).
-; A tela do instalador ainda permite escolher outra pasta.
-; Os DADOS não ficam aqui: ficam em Documentos\ENOVA (ou na pasta escolhida no programa),
-; porque a pasta do programa é apagada e recriada a cada atualização.
+; Tudo do ENOVA fica em C:\ENOVA (pedido da Enova Informática):
+;   C:\ENOVA\Programa  -> instalado aqui (apagado e recriado a cada atualização)
+;   C:\ENOVA\Dados     -> banco, fotos, backups; criado pelo programa e NUNCA apagado pelo instalador
+; A tela do instalador ainda permite escolher outra pasta para o programa.
 !macro preInit
   SetRegView 64
-  WriteRegExpandStr HKCU "${INSTALL_REGISTRY_KEY}" InstallLocation "C:\ENOVA"
+  WriteRegExpandStr HKCU "${INSTALL_REGISTRY_KEY}" InstallLocation "C:\ENOVA\Programa"
   SetRegView 32
-  WriteRegExpandStr HKCU "${INSTALL_REGISTRY_KEY}" InstallLocation "C:\ENOVA"
+  WriteRegExpandStr HKCU "${INSTALL_REGISTRY_KEY}" InstallLocation "C:\ENOVA\Programa"
 !macroend

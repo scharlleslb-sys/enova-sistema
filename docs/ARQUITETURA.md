@@ -52,7 +52,10 @@ pacote data ganha uma implementação PostgreSQL das mesmas interfaces de `packa
 12. Mudanças no banco: alterar `schema.ts` → `pnpm db:generate` → migration versionada. O programa faz
     backup automático antes de aplicar migrations em uma base existente.
 
-## 4. Pasta de dados (padrão `Documentos\ENOVA`, configurável)
+## 4. Pasta de dados (padrão `C:\ENOVA\Dados`, configurável)
+
+Programa em `C:\ENOVA\Programa` (instalador) e dados em `C:\ENOVA\Dados`, a pedido da Enova. Instalações antigas
+(`Documentos\ENOVA`) são copiadas automaticamente na primeira abertura, mantendo a cópia antiga.
 
 ```
 ENOVA/

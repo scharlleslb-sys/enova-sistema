@@ -16,8 +16,10 @@ sem internet, com a arquitetura preparada para PostgreSQL, API online e aplicati
    "O Windows protegeu o computador": clique em **Mais informações › Executar assim mesmo**.
 3. No primeiro uso, cadastre o administrador.
 
-O programa é instalado em `C:\ENOVA` (o instalador permite trocar). Os dados ficam em `Documentos\ENOVA` (configurável).
-Atualizar ou desinstalar o programa **não apaga** a pasta de dados.
+Tudo fica em `C:\ENOVA`: o programa em `C:\ENOVA\Programa` e os dados (banco, fotos, backups, documentos) em
+`C:\ENOVA\Dados` (configurável). Atualizar ou desinstalar o programa **não apaga** a pasta de dados.
+Quem tinha dados em `Documentos\ENOVA` (versões até a Etapa 2) tem tudo copiado automaticamente para `C:\ENOVA\Dados`
+na primeira abertura; a cópia antiga fica como segurança.
 
 ## Desenvolvimento
 
