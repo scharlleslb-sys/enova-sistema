@@ -26,6 +26,7 @@ import { recordAudit } from './audit';
 import { toItemDTO } from './catalog';
 import { equipmentLabel } from './customers';
 import type { DocumentService } from './documents';
+import { assertCashAllowsPayment, cashOnPayment, cashOnReversal } from './cash';
 
 /*
  * Etapa 6: orçamento (descontos por grupo e geral, aprovação) e pagamentos da OS.
@@ -92,6 +93,7 @@ export function toPaymentDTO(p: PaymentRecord): PaymentDTO {
     reversedAt: p.reversedAt?.toISOString() ?? null,
     reversedByName: p.reversedByName,
     reverseReason: p.reverseReason,
+    cashSessionId: p.cashSessionId,
   };
 }
 
@@ -351,6 +353,7 @@ export class PaymentService {
       }
       const o = await this.order(repos, input.orderId);
       if (o.status === 'cancelada') throw errors.invalidState(`A OS nº ${o.number} está cancelada e não recebe pagamentos.`);
+      await assertCashAllowsPayment(repos);
       const method = await repos.paymentMethods.findById(input.methodId);
       if (!method || !method.active) throw errors.invalidState('Forma de pagamento inativa ou inexistente.');
       const quote = await this.quoteOf(repos, o);
@@ -398,7 +401,9 @@ export class PaymentService {
         entityId: o.id,
         summary: `OS nº ${o.number}: recebeu ${text}.`,
       });
-      return toPaymentDTO(saved);
+      // Entra sozinho no caixa aberto; sem caixa aberto fica pendente para a próxima abertura.
+      await cashOnPayment(repos, ctx, at, saved);
+      return toPaymentDTO((await repos.payments.findById(saved.id))!);
     });
   }
 
@@ -421,6 +426,7 @@ export class PaymentService {
         summary: `OS nº ${o.number}: estornou ${text}.`,
         details: { justificativa: input.reason },
       });
+      await cashOnReversal(repos, ctx, at, saved);
       return toPaymentDTO(saved);
     });
   }

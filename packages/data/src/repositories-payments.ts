@@ -108,6 +108,7 @@ class SqlitePaymentRepository implements PaymentRepository {
       reversedAt: r.reversedAt ? new Date(r.reversedAt) : null,
       reversedByName: r.reversedByName,
       reverseReason: r.reverseReason,
+      cashSessionId: r.cashSessionId,
       createdAt: new Date(r.createdAt),
       version: r.version,
     };
@@ -127,7 +128,7 @@ class SqlitePaymentRepository implements PaymentRepository {
   }
 
   async insert(
-    r: Omit<PaymentRecord, 'status' | 'reversedAt' | 'reversedByName' | 'reverseReason' | 'createdAt' | 'version' | 'receivedBy'>,
+    r: Omit<PaymentRecord, 'status' | 'reversedAt' | 'reversedByName' | 'reverseReason' | 'createdAt' | 'version' | 'receivedBy' | 'cashSessionId'>,
     meta: AuditMeta,
   ) {
     this.db
@@ -179,6 +180,28 @@ class SqlitePaymentRepository implements PaymentRepository {
     const saved = (await this.findById(id))!;
     writeChange(this.db, 'payments', id, 'update', saved.version, saved, meta);
     return saved;
+  }
+
+  async attachToCash(id: string, sessionId: string, meta: AuditMeta) {
+    const at = meta.at.toISOString();
+    const res = this.db
+      .update(payments)
+      .set({ cashSessionId: sessionId, updatedAt: at, updatedBy: meta.actorId, version: sql`${payments.version} + 1` })
+      .where(and(eq(payments.id, id), isNull(payments.cashSessionId)))
+      .run();
+    if (res.changes === 0) return;
+    const saved = (await this.findById(id))!;
+    writeChange(this.db, 'payments', id, 'update', saved.version, saved, meta);
+  }
+
+  async listWithoutCash() {
+    return this.db
+      .select()
+      .from(payments)
+      .where(and(isNull(payments.cashSessionId), eq(payments.status, 'valido')))
+      .orderBy(asc(payments.paidAt), asc(payments.receiptNumber))
+      .all()
+      .map((r) => this.map(r));
   }
 }
 

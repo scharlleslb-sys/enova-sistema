@@ -18,6 +18,8 @@ import type {
   QuoteStatus,
   ApprovalChannel,
   PaymentKind,
+  CashMovementKind,
+  CashOutCategory,
 } from '@enova/contracts';
 
 /*
@@ -408,6 +410,8 @@ export interface Repositories {
   orderItems: OrderItemRepository;
   paymentMethods: PaymentMethodRepository;
   payments: PaymentRepository;
+  cashSessions: CashSessionRepository;
+  cashMovements: CashMovementRepository;
 }
 
 // ---------- Etapa 6: formas de pagamento e pagamentos ----------
@@ -448,6 +452,7 @@ export interface PaymentRecord {
   reversedAt: Date | null;
   reversedByName: string | null;
   reverseReason: string | null;
+  cashSessionId: string | null;
   createdAt: Date;
   version: number;
 }
@@ -456,13 +461,127 @@ export interface PaymentRepository {
   /** Próximo número de comprovante (dentro da transação). */
   nextReceiptNumber(): Promise<number>;
   insert(
-    r: Omit<PaymentRecord, 'status' | 'reversedAt' | 'reversedByName' | 'reverseReason' | 'createdAt' | 'version' | 'receivedBy'>,
+    r: Omit<
+      PaymentRecord,
+      'status' | 'reversedAt' | 'reversedByName' | 'reverseReason' | 'createdAt' | 'version' | 'receivedBy' | 'cashSessionId'
+    >,
     meta: AuditMeta,
   ): Promise<PaymentRecord>;
   findById(id: string): Promise<PaymentRecord | null>;
   findByRequestId(requestId: string): Promise<PaymentRecord | null>;
   listByOrder(orderId: string): Promise<PaymentRecord[]>;
   reverse(id: string, reason: string, byName: string | null, meta: AuditMeta): Promise<PaymentRecord | null>;
+  /** Liga o pagamento ao caixa em que entrou (só uma vez). */
+  attachToCash(id: string, sessionId: string, meta: AuditMeta): Promise<void>;
+  /** Pagamentos válidos recebidos com o caixa fechado (ainda sem caixa). */
+  listWithoutCash(): Promise<PaymentRecord[]>;
+}
+
+// ---------- Etapa 7: caixa ----------
+
+export interface CashSessionRecord {
+  id: string;
+  number: number;
+  status: 'aberto' | 'fechado';
+  openedAt: Date;
+  openedBy: string | null;
+  openedByName: string | null;
+  openingCashCents: number;
+  openingNote: string | null;
+  closedAt: Date | null;
+  closedByName: string | null;
+  expectedCashCents: number | null;
+  countedCashCents: number | null;
+  differenceCents: number | null;
+  closingNote: string | null;
+  reopenCount: number;
+  lastReopenedAt: Date | null;
+  lastReopenedByName: string | null;
+  lastReopenReason: string | null;
+  version: number;
+}
+
+export type CashSessionPatch = Partial<
+  Pick<
+    CashSessionRecord,
+    | 'status'
+    | 'closedAt'
+    | 'closedByName'
+    | 'expectedCashCents'
+    | 'countedCashCents'
+    | 'differenceCents'
+    | 'closingNote'
+    | 'reopenCount'
+    | 'lastReopenedAt'
+    | 'lastReopenedByName'
+    | 'lastReopenReason'
+  >
+>;
+
+export interface CashSessionRepository {
+  nextNumber(): Promise<number>;
+  insert(
+    r: Omit<
+      CashSessionRecord,
+      | 'version'
+      | 'status'
+      | 'closedAt'
+      | 'closedByName'
+      | 'expectedCashCents'
+      | 'countedCashCents'
+      | 'differenceCents'
+      | 'closingNote'
+      | 'reopenCount'
+      | 'lastReopenedAt'
+      | 'lastReopenedByName'
+      | 'lastReopenReason'
+    >,
+    meta: AuditMeta,
+  ): Promise<CashSessionRecord>;
+  findById(id: string): Promise<CashSessionRecord | null>;
+  findOpen(): Promise<CashSessionRecord | null>;
+  list(limit: number, offset: number): Promise<{ items: (CashSessionRecord & { inCents: number; outCents: number })[]; total: number }>;
+  update(id: string, expectedVersion: number, patch: CashSessionPatch, meta: AuditMeta): Promise<CashSessionRecord | null>;
+}
+
+export interface CashMovementRecord {
+  id: string;
+  sessionId: string;
+  requestId: string | null;
+  kind: CashMovementKind;
+  direction: 'entrada' | 'saida';
+  category: CashOutCategory | null;
+  amountCents: number;
+  methodId: string | null;
+  methodKind: PaymentKind;
+  methodName: string;
+  paymentId: string | null;
+  receiptNumber: number | null;
+  orderId: string | null;
+  orderNumber: number | null;
+  customerName: string | null;
+  description: string | null;
+  occurredAt: Date;
+  userName: string | null;
+  carriedOver: boolean;
+  status: 'valido' | 'cancelado';
+  cancelledAt: Date | null;
+  cancelledByName: string | null;
+  cancelReason: string | null;
+}
+
+export interface CashMovementRepository {
+  insert(
+    r: Omit<CashMovementRecord, 'status' | 'cancelledAt' | 'cancelledByName' | 'cancelReason'>,
+    meta: AuditMeta,
+  ): Promise<CashMovementRecord>;
+  findById(id: string): Promise<CashMovementRecord | null>;
+  findByRequestId(requestId: string): Promise<CashMovementRecord | null>;
+  findByPayment(paymentId: string, kind: 'entrada_os' | 'estorno_os'): Promise<CashMovementRecord | null>;
+  listBySession(sessionId: string): Promise<CashMovementRecord[]>;
+  /** Pagamentos estornados cuja entrada está em algum caixa, mas cujo estorno ainda não saiu de nenhum caixa. */
+  listPendingReversalIds(): Promise<string[]>;
+  cancel(id: string, reason: string, byName: string | null, meta: AuditMeta): Promise<CashMovementRecord | null>;
 }
 
 // ---------- Etapa 5: serviços, produtos e itens da OS ----------

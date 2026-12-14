@@ -215,6 +215,24 @@ function buildRegistry(): Registry {
         return { filePath };
       },
     },
+    'cash.current': { access: 'session', handle: (_i, { rt, ctx }) => rt.cash.current(ctx) },
+    'cash.list': { access: 'session', handle: (input, { rt, ctx }) => rt.cash.list(ctx, input) },
+    'cash.get': { access: 'session', handle: (input, { rt, ctx }) => rt.cash.get(ctx, input.id) },
+    'cash.open': { access: 'session', handle: (input, { rt, ctx }) => rt.cash.open(ctx, input) },
+    'cash.addMovement': { access: 'session', handle: (input, { rt, ctx }) => rt.cash.addMovement(ctx, input) },
+    'cash.cancelMovement': { access: 'session', handle: (input, { rt, ctx }) => rt.cash.cancelMovement(ctx, input) },
+    'cash.close': { access: 'session', handle: (input, { rt, ctx }) => rt.cash.close(ctx, input) },
+    'cash.reopen': { access: 'session', handle: (input, { rt, ctx }) => rt.cash.reopen(ctx, input) },
+    'cash.setRule': { access: 'session', handle: (input, { rt, ctx }) => rt.cash.setRule(ctx, input.rule) },
+    'cash.report': {
+      access: 'session',
+      handle: async (input, { rt, ctx }) => {
+        const issued = await rt.cash.report(ctx, input.id);
+        const filePath = rt.files.absolute(issued.relativePath);
+        await shell.openPath(filePath);
+        return { filePath };
+      },
+    },
     'orders.counts': { access: 'session', handle: (_i, { rt, ctx }) => rt.orders.counts(ctx) },
     'orders.openForEquipment': { access: 'session', handle: (input, { rt, ctx }) => rt.orders.openForEquipment(ctx, input.equipmentId) },
     'orders.print': {

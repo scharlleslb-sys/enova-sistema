@@ -16,6 +16,8 @@ export interface DocumentContent {
   /** Nome do técnico responsável, quando houver assinatura do técnico. */
   technicianName?: string | null;
   customerName?: string | null;
+  /** Documento interno (ex.: relatório do caixa): sem linha de assinatura do cliente. */
+  internal?: boolean;
 }
 
 export interface DocumentImages {
@@ -88,7 +90,7 @@ export function renderDocumentHtml(snapshot: CompanySnapshot, images: DocumentIm
       ${prefs.useSignatureImage && images.assinatura ? `<img class="sig-img" src="${images.assinatura}"/>` : '<div class="sig-space"></div>'}
       <div class="sig-line">${escapeHtml(content.technicianName ?? 'Técnico responsável')}</div></div>`);
   }
-  if (prefs.customerSignature) {
+  if (prefs.customerSignature && !content.internal) {
     signatures.push(
       `<div class="sig"><div class="sig-space"></div><div class="sig-line">${escapeHtml(content.customerName ?? 'Cliente')}</div></div>`,
     );

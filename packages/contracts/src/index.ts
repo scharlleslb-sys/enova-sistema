@@ -8,3 +8,4 @@ export * from './orders';
 export * from './catalog';
 export * from './richtext';
 export * from './payments';
+export * from './cash';

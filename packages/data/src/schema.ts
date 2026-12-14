@@ -597,3 +597,89 @@ export const payments = sqliteTable(
     index('payments_paid_idx').on(t.paidAt),
   ],
 );
+
+// ---------------- Etapa 7: caixa ----------------
+
+/** Caixas abertos e fechados. Só pode haver um caixa aberto por vez. */
+export const cashSessions = sqliteTable(
+  'cash_sessions',
+  {
+    ...common(),
+    number: integer('number').notNull(),
+    status: text('status', { enum: ['aberto', 'fechado'] })
+      .notNull()
+      .default('aberto'),
+    openedAt: text('opened_at').notNull(),
+    openedByName: text('opened_by_name'),
+    openingCashCents: integer('opening_cash_cents').notNull(),
+    openingNote: text('opening_note'),
+    closedAt: text('closed_at'),
+    closedBy: text('closed_by'),
+    closedByName: text('closed_by_name'),
+    expectedCashCents: integer('expected_cash_cents'),
+    countedCashCents: integer('counted_cash_cents'),
+    differenceCents: integer('difference_cents'),
+    closingNote: text('closing_note'),
+    reopenCount: integer('reopen_count').notNull().default(0),
+    lastReopenedAt: text('last_reopened_at'),
+    lastReopenedByName: text('last_reopened_by_name'),
+    lastReopenReason: text('last_reopen_reason'),
+  },
+  (t) => [
+    uniqueIndex('cash_sessions_number_uq').on(t.number),
+    uniqueIndex('cash_sessions_one_open_uq')
+      .on(t.status)
+      .where(sql`${t.status} = 'aberto'`),
+    index('cash_sessions_opened_idx').on(t.openedAt),
+  ],
+);
+
+/**
+ * Movimentações do caixa. Nunca são apagadas nem têm o valor alterado (gatilhos no banco);
+ * lançamento manual errado é cancelado com justificativa.
+ * Um pagamento de OS gera no máximo uma entrada e um estorno (índice único).
+ */
+export const cashMovements = sqliteTable(
+  'cash_movements',
+  {
+    ...common(),
+    sessionId: text('session_id')
+      .notNull()
+      .references(() => cashSessions.id),
+    requestId: text('request_id'),
+    kind: text('kind', { enum: ['entrada_os', 'estorno_os', 'entrada_manual', 'saida', 'sangria', 'suprimento'] }).notNull(),
+    direction: text('direction', { enum: ['entrada', 'saida'] }).notNull(),
+    category: text('category', { enum: ['despesa', 'compra', 'fornecedor', 'retirada', 'outro'] }),
+    amountCents: integer('amount_cents').notNull(),
+    methodId: text('method_id').references(() => paymentMethods.id),
+    methodKind: text('method_kind', {
+      enum: ['dinheiro', 'pix', 'cartao_credito', 'cartao_debito', 'transferencia', 'boleto', 'outro'],
+    }).notNull(),
+    methodName: text('method_name').notNull(),
+    paymentId: text('payment_id').references(() => payments.id),
+    receiptNumber: integer('receipt_number'),
+    orderId: text('order_id').references(() => serviceOrders.id),
+    orderNumber: integer('order_number'),
+    customerName: text('customer_name'),
+    description: text('description'),
+    occurredAt: text('occurred_at').notNull(),
+    userName: text('user_name'),
+    carriedOver: integer('carried_over', { mode: 'boolean' }).notNull().default(false),
+    status: text('status', { enum: ['valido', 'cancelado'] })
+      .notNull()
+      .default('valido'),
+    cancelledAt: text('cancelled_at'),
+    cancelledBy: text('cancelled_by'),
+    cancelledByName: text('cancelled_by_name'),
+    cancelReason: text('cancel_reason'),
+  },
+  (t) => [
+    index('cash_movements_session_idx').on(t.sessionId),
+    uniqueIndex('cash_movements_request_uq')
+      .on(t.requestId)
+      .where(sql`${t.requestId} is not null`),
+    uniqueIndex('cash_movements_payment_uq')
+      .on(t.paymentId, t.kind)
+      .where(sql`${t.paymentId} is not null`),
+  ],
+);

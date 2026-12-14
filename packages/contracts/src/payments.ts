@@ -155,6 +155,8 @@ export interface PaymentDTO {
   reversedAt: string | null;
   reversedByName: string | null;
   reverseReason: string | null;
+  /** Caixa em que o pagamento entrou. Nulo = recebido com o caixa fechado, entra na próxima abertura. */
+  cashSessionId: string | null;
 }
 
 export interface FinancialSummaryDTO {
