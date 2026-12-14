@@ -1,0 +1,33 @@
+appId: br.com.enovainformatica.sistema
+productName: ENOVA
+executableName: ENOVA
+copyright: Enova Informática
+directories:
+  output: release/${version}
+  buildResources: build
+files:
+  - out/**
+  - package.json
+  - '!**/*.{ts,map}'
+extraResources:
+  - from: ../../packages/data/migrations
+    to: migrations
+asarUnpack:
+  - '**/*.node'
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  artifactName: ENOVA-Setup-${version}.${ext}
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  shortcutName: ENOVA
+  # Os dados ficam em Documentos\ENOVA e NUNCA são apagados na desinstalação.
+  deleteAppDataOnUninstall: false
+  uninstallDisplayName: ENOVA - Sistema de Gestão
+# better-sqlite3 13 e @node-rs/argon2 usam N-API com binários prontos: não precisam ser recompilados.
+npmRebuild: false

@@ -1,0 +1,311 @@
+import { app, dialog, ipcMain, shell, type BrowserWindow } from 'electron';
+import { cp, readdir, stat } from 'node:fs/promises';
+import { join } from 'node:path';
+import { z } from 'zod';
+import {
+  schemas,
+  type ErrorPayload,
+  type OperationName,
+  type OperationOutput,
+  type ParsedInput,
+  type Result,
+} from '@enova/contracts';
+import { AppError, errors, newId, recordAudit, requirePermission, type ActorContext } from '@enova/core';
+import { listBackups, recordBackup } from '@enova/data';
+import { applyRestore, createBackup, inspectBackup } from '@enova/backup';
+import type { Runtime } from './runtime';
+import type { SessionStore } from './session-store';
+import { writeConfig } from './config';
+import { log } from './log';
+
+type Access = 'public' | 'session';
+
+interface HandlerEnv {
+  rt: Runtime;
+  store: SessionStore;
+  ctx: ActorContext;
+}
+
+type Handler<N extends OperationName> = (input: ParsedInput<N>, env: HandlerEnv) => Promise<OperationOutput<N>>;
+
+interface Def<N extends OperationName> {
+  access: Access;
+  /** Permitido mesmo com a tela bloqueada ou com troca de senha pendente. */
+  always?: boolean;
+  handle: Handler<N>;
+}
+
+type Registry = { [N in OperationName]: Def<N> };
+
+/** Executa algo depois que a resposta voltou para a tela (fechar banco, reiniciar). */
+const afterReply = (fn: () => Promise<void>) => setTimeout(() => void fn(), 300);
+
+function buildRegistry(): Registry {
+  return {
+    'system.status': {
+      access: 'public',
+      handle: async (_i, { rt }) =>
+        rt.auth.status({ appVersion: rt.appVersion, schemaVersion: rt.schemaVersion, dataDir: rt.dataDir }),
+    },
+    'system.setupAdmin': {
+      access: 'public',
+      handle: async (input, { rt, store }) => {
+        const issued = await rt.auth.setupAdmin(input);
+        store.set(issued.token, false);
+        return issued.session;
+      },
+    },
+    'auth.login': {
+      access: 'public',
+      handle: async (input, { rt, store }) => {
+        const issued = await rt.auth.login(input);
+        store.set(issued.token, input.keepConnected);
+        return issued.session;
+      },
+    },
+    'auth.me': { access: 'public', handle: async (_i, { rt, store }) => rt.auth.me(store.get()) },
+    'auth.logout': {
+      access: 'public',
+      handle: async (_i, { rt, store }) => {
+        await rt.auth.logout(store.get());
+        store.clear();
+        return { ok: true };
+      },
+    },
+    'auth.lock': {
+      access: 'session',
+      always: true,
+      handle: async (_i, { rt, store }) => {
+        const t = store.get();
+        if (t) await rt.auth.lock(t);
+        return { ok: true };
+      },
+    },
+    'auth.unlock': {
+      access: 'public',
+      handle: async (input, { rt, store }) => {
+        const t = store.get();
+        if (!t) throw errors.unauthenticated();
+        try {
+          return await rt.auth.unlock(t, input.password);
+        } catch (e) {
+          if (e instanceof AppError && e.code === 'UNAUTHENTICATED') store.clear();
+          throw e;
+        }
+      },
+    },
+    'auth.changePassword': {
+      access: 'session',
+      always: true,
+      handle: async (input, { rt, ctx }) => {
+        await rt.auth.changePassword(ctx, input);
+        return { ok: true };
+      },
+    },
+    'users.list': { access: 'session', handle: (input, { rt, ctx }) => rt.users.list(ctx, input) },
+    'users.get': { access: 'session', handle: (input, { rt, ctx }) => rt.users.get(ctx, input.id) },
+    'users.create': { access: 'session', handle: (input, { rt, ctx }) => rt.users.create(ctx, input) },
+    'users.update': { access: 'session', handle: (input, { rt, ctx }) => rt.users.update(ctx, input) },
+    'users.setPermissions': { access: 'session', handle: (input, { rt, ctx }) => rt.users.setPermissions(ctx, input.id, input.permissions) },
+    'users.setBlocked': { access: 'session', handle: (input, { rt, ctx }) => rt.users.setBlocked(ctx, input) },
+    'users.resetPassword': { access: 'session', handle: (input, { rt, ctx }) => rt.users.resetPassword(ctx, input.id, input.newPassword) },
+    'audit.list': {
+      access: 'session',
+      handle: (input, { rt, ctx }) => rt.audit.list(ctx, { limit: input?.limit ?? 100, offset: input?.offset ?? 0, userId: input?.userId, action: input?.action }),
+    },
+    'settings.getSecurity': { access: 'session', handle: (_i, { rt, ctx }) => rt.settings.getSecurity(ctx) },
+    'settings.updateSecurity': { access: 'session', handle: (input, { rt, ctx }) => rt.settings.updateSecurity(ctx, input) },
+    'backup.list': {
+      access: 'session',
+      handle: async (_i, { rt, ctx }) => {
+        requirePermission(ctx, 'backup.executar');
+        return listBackups(rt.opened.db);
+      },
+    },
+    'backup.create': {
+      access: 'session',
+      handle: async (input, { rt, ctx }) => {
+        requirePermission(ctx, 'backup.executar');
+        const destinationDir = input?.destinationDir ?? join(rt.dataDir, 'Backups');
+        return runBackup(rt, ctx, 'manual', destinationDir, input?.note ?? null);
+      },
+    },
+    'backup.inspect': {
+      access: 'session',
+      handle: async (input, { ctx }) => {
+        requirePermission(ctx, 'backup.restaurar');
+        return inspectBackup(input.filePath);
+      },
+    },
+    'backup.restore': {
+      access: 'session',
+      handle: async (input, { rt, ctx, store }) => {
+        requirePermission(ctx, 'backup.restaurar');
+        const check = await inspectBackup(input.filePath);
+        if (!check.valid || !check.manifest) {
+          throw errors.validation(`Este backup não pode ser restaurado: ${check.problems.join('; ')}`);
+        }
+        if (check.manifest.schemaVersion > rt.schemaVersion && check.manifest.schemaVersion !== 'anterior') {
+          throw errors.invalidState('Este backup foi feito por uma versão mais nova do ENOVA. Atualize o programa antes de restaurar.');
+        }
+        // Proteção dos dados atuais: backup completo antes de substituir.
+        await runBackup(rt, ctx, 'pre_restauracao', join(rt.dataDir, 'Backups'), `Antes de restaurar ${input.filePath}`);
+        await rt.uow.run((repos) =>
+          recordAudit(repos, ctx, new Date(), {
+            action: 'backup.restaurar',
+            summary: `Restaurou o backup de ${new Date(check.manifest!.createdAt).toLocaleString('pt-BR')}.`,
+            details: { arquivo: input.filePath },
+          }),
+        );
+        afterReply(async () => {
+          rt.close();
+          try {
+            await applyRestore(input.filePath, rt.dataDir);
+            store.clear();
+          } catch (e) {
+            log.error('Falha ao restaurar backup', e);
+            dialog.showErrorBox('ENOVA', `A restauração falhou e os dados anteriores foram mantidos.\n\n${(e as Error).message}`);
+          }
+          app.relaunch();
+          app.exit(0);
+        });
+        return { ok: true, restartRequired: true };
+      },
+    },
+  };
+}
+
+async function runBackup(rt: Runtime, ctx: ActorContext, kind: 'manual' | 'pre_restauracao', destinationDir: string, note: string | null) {
+  const b = await createBackup({
+    sqlite: rt.opened.sqlite,
+    dataDir: rt.dataDir,
+    destinationDir,
+    kind,
+    appVersion: rt.appVersion,
+    schemaVersion: rt.schemaVersion,
+    deviceId: rt.deviceId,
+    createdBy: ctx.userId,
+    note,
+  });
+  const id = newId();
+  const createdAt = new Date(b.manifest.createdAt);
+  await rt.uow.run(async (repos) => {
+    recordBackup(rt.opened.db, { id, filePath: b.filePath, createdAt, createdBy: ctx.userId, kind, sizeBytes: b.sizeBytes, verified: b.inspect.valid, note, manifest: b.manifest });
+    await recordAudit(repos, ctx, createdAt, {
+      action: 'backup.criar',
+      entity: 'backups_history',
+      entityId: id,
+      summary: `Gerou backup ${kind === 'manual' ? 'manual' : 'de segurança'} (${(b.sizeBytes / 1024 / 1024).toFixed(1)} MB).`,
+      details: { arquivo: b.filePath },
+    });
+  });
+  return { id, filePath: b.filePath, createdAt: createdAt.toISOString(), sizeBytes: b.sizeBytes, kind, verified: b.inspect.valid, note };
+}
+
+function toError(e: unknown): ErrorPayload {
+  if (e instanceof AppError) return e.toPayload();
+  if (e instanceof z.ZodError) {
+    return { code: 'VALIDATION', message: e.issues[0]?.message ?? 'Dados inválidos.', details: e.issues.map((i) => ({ path: i.path.join('.'), message: i.message })) };
+  }
+  log.error('Erro inesperado', e);
+  return { code: 'INTERNAL', message: 'Ocorreu um erro inesperado. Os detalhes foram registrados no log.' };
+}
+
+export function registerIpc(getRuntime: () => Runtime, store: SessionStore, getWindow: () => BrowserWindow | null): void {
+  const registry = buildRegistry();
+
+  ipcMain.handle('enova:call', async (event, name: string, rawInput: unknown): Promise<Result<unknown>> => {
+    try {
+      if (event.senderFrame?.url && !isTrustedUrl(event.senderFrame.url)) throw errors.forbidden('Origem não autorizada.');
+      if (!Object.hasOwn(registry, name)) throw errors.validation(`Operação desconhecida: ${name}`);
+      const op = name as OperationName;
+      const def = registry[op] as Def<OperationName>;
+      const input = schemas[op].parse(rawInput) as ParsedInput<OperationName>;
+      const rt = getRuntime();
+      let ctx = null as unknown as ActorContext;
+      if (def.access === 'session') {
+        const resolved = await rt.auth.resolve(store.get());
+        if (resolved.locked && !def.always) throw errors.locked('Tela bloqueada por inatividade. Digite sua senha para continuar.');
+        if (resolved.session.user.mustChangePassword && !def.always) throw errors.forbidden('Troque sua senha antes de continuar.');
+        ctx = resolved.ctx;
+      }
+      const data = await def.handle(input, { rt, store, ctx });
+      return { ok: true, data };
+    } catch (e) {
+      if (e instanceof AppError && e.code === 'UNAUTHENTICATED') store.clear();
+      return { ok: false, error: toError(e) };
+    }
+  });
+
+  // Operações que só existem no aplicativo Windows (janelas do sistema).
+  ipcMain.handle('enova:desktop', async (event, name: string, arg?: unknown): Promise<Result<unknown>> => {
+    try {
+      if (event.senderFrame?.url && !isTrustedUrl(event.senderFrame.url)) throw errors.forbidden('Origem não autorizada.');
+      const win = getWindow();
+      const rt = getRuntime();
+      switch (name) {
+        case 'chooseFolder': {
+          const r = await dialog.showOpenDialog(win!, { properties: ['openDirectory', 'createDirectory'], title: String(arg ?? 'Escolher pasta') });
+          return { ok: true, data: r.canceled ? null : (r.filePaths[0] ?? null) };
+        }
+        case 'chooseBackupFile': {
+          const r = await dialog.showOpenDialog(win!, {
+            properties: ['openFile'],
+            title: 'Escolher backup do ENOVA',
+            defaultPath: join(rt.dataDir, 'Backups'),
+            filters: [{ name: 'Backup do ENOVA', extensions: ['enova'] }],
+          });
+          return { ok: true, data: r.canceled ? null : (r.filePaths[0] ?? null) };
+        }
+        case 'openPath': {
+          const target = typeof arg === 'string' && arg ? arg : rt.dataDir;
+          if (!target.startsWith(rt.dataDir) && !target.toLowerCase().endsWith('.enova')) throw errors.forbidden();
+          await shell.openPath(target);
+          return { ok: true, data: true };
+        }
+        case 'changeDataDir': {
+          const resolved = await rt.auth.resolve(store.get());
+          requirePermission(resolved.ctx, 'configuracoes.editar');
+          const target = z.string().min(3).parse(arg);
+          const finalDir = target.toLowerCase().endsWith('enova') ? target : join(target, 'ENOVA');
+          const existing = await readdir(finalDir).catch(() => [] as string[]);
+          if (existing.length > 0) throw errors.conflict('A pasta escolhida não está vazia. Escolha uma pasta vazia.');
+          await rt.uow.run((repos) =>
+            recordAudit(repos, resolved.ctx, new Date(), {
+              action: 'configuracoes.pasta_dados',
+              summary: `Moveu a pasta de dados para ${finalDir}.`,
+              details: { de: rt.dataDir, para: finalDir },
+            }),
+          );
+          afterReply(async () => {
+            rt.close();
+            try {
+              await cp(rt.dataDir, finalDir, { recursive: true, errorOnExist: true, force: false });
+              await stat(join(finalDir, 'Database', 'enova.db'));
+              writeConfig({ dataDir: finalDir });
+            } catch (e) {
+              log.error('Falha ao copiar a pasta de dados', e);
+              dialog.showErrorBox('ENOVA', `Não foi possível copiar os dados para a nova pasta. Nada foi alterado.\n\n${(e as Error).message}`);
+            }
+            app.relaunch();
+            app.exit(0);
+          });
+          return { ok: true, data: { newDataDir: finalDir, restartRequired: true } };
+        }
+        default:
+          throw errors.validation(`Operação desconhecida: ${name}`);
+      }
+    } catch (e) {
+      return { ok: false, error: toError(e) };
+    }
+  });
+}
+
+let devServerUrl: string | null = null;
+export function setDevServerUrl(url: string | null) {
+  devServerUrl = url;
+}
+function isTrustedUrl(url: string): boolean {
+  if (url.startsWith('file://')) return true;
+  return !!devServerUrl && url.startsWith(devServerUrl);
+}

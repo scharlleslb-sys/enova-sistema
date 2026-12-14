@@ -1,0 +1,52 @@
+{
+  "name": "@enova/desktop",
+  "productName": "ENOVA",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ENOVA — Sistema de Gestão de Assistência Técnica",
+  "author": "Enova Informática",
+  "main": "./out/main/index.js",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "start": "electron-vite preview",
+    "typecheck": "tsc -p tsconfig.node.json && tsc -p tsconfig.web.json",
+    "dist:win": "electron-vite build && electron-builder --win --publish never"
+  },
+  "dependencies": {
+    "@node-rs/argon2": "^2.2.2",
+    "better-sqlite3": "^13.2.0",
+    "drizzle-orm": "^0.45.4",
+    "uuid": "^14.0.3",
+    "yauzl": "^3.4.0",
+    "yazl": "^3.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@enova/backup": "workspace:*",
+    "@enova/contracts": "workspace:*",
+    "@enova/core": "workspace:*",
+    "@enova/data": "workspace:*",
+    "@mantine/core": "^9.9.1",
+    "@mantine/form": "^9.9.1",
+    "@mantine/hooks": "^9.9.1",
+    "@mantine/modals": "^9.9.1",
+    "@mantine/notifications": "^9.9.1",
+    "@tabler/icons-react": "^3.58.0",
+    "@tanstack/react-query": "^5.108.7",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "electron": "45.7.0",
+    "electron-builder": "^26.18.0",
+    "electron-vite": "^6.0.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.7",
+    "vite": "^8.4.2"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/scharlleslb-sys/enova-sistema.git"
+  }
+}

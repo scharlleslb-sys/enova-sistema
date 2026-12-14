@@ -1,0 +1,115 @@
+# ENOVA — Documento central de arquitetura e requisitos
+
+Última atualização: Etapa 1 (2026-12-14). Este documento é atualizado ao fim de cada etapa e toda etapa
+seguinte deve respeitar as decisões registradas aqui.
+
+## 1. Requisitos
+
+- Prompt mestre oficial: [requisitos/prompt-mestre.md](requisitos/prompt-mestre.md)
+- Módulo adicional Dados da Empresa: [requisitos/modulo-dados-empresa.md](requisitos/modulo-dados-empresa.md)
+- Planejamento aprovado: documento "ENOVA — Planejamento técnico" (aprovado em 2026-12-14).
+
+Versão 1: programa Windows 100% local (Electron + React + TypeScript + SQLite). Sem servidor, hospedagem
+ou Android nesta versão, mas com a arquitetura preparada para PostgreSQL, API online e sincronização.
+
+## 2. Camadas
+
+| Camada | Pacote | Pode depender de | Não pode |
+| --- | --- | --- | --- |
+| Interface | `apps/desktop/src/renderer` | contracts | acessar banco, Node ou arquivos; conter regra de negócio |
+| Ponte segura | `apps/desktop/src/preload` | — | expor algo além de `enova.call` e `enova.desktop` |
+| Transporte | `apps/desktop/src/main/ipc.ts` | todos | conter regra de negócio (só valida, resolve a sessão e chama o serviço) |
+| Contratos | `packages/contracts` | zod | depender de Electron, Node ou banco |
+| Regras de negócio | `packages/core` | contracts | importar Electron, SQL ou drizzle |
+| Dados | `packages/data` | core, contracts | ser importado pela interface |
+| Backup | `packages/backup` | data, contracts | — |
+
+Fluxo de toda operação: interface → `enova.call(nome, dados)` → validação zod → sessão e permissão →
+serviço do core dentro de transação → repositórios → auditoria + change_log → resposta `{ok, data}` ou `{ok:false, error}`.
+
+Na fase online, o transporte IPC é trocado por HTTP (as operações já são nomeadas e validadas) e o
+pacote data ganha uma implementação PostgreSQL das mesmas interfaces de `packages/core/src/ports.ts`.
+
+## 3. Regras obrigatórias para todas as etapas
+
+1. **Identificadores**: UUID v7 em texto (`newId()`). Números legíveis (OS, laudo, garantia) são colunas
+   separadas, sequenciais, únicas e geradas dentro de transação.
+2. **Colunas comuns**: `id, created_at, updated_at, created_by, updated_by, version, deleted_at, deleted_by,
+   origin_device_id, legacy_id` em toda tabela de negócio (ver `common()` em `schema.ts`).
+3. **Datas** em ISO 8601 UTC (texto). **Dinheiro** em centavos (inteiro). Nunca ponto flutuante para valores.
+4. **Nada é apagado** de verdade: exclusão lógica. Pagamentos, movimentos de caixa e de estoque só recebem
+   inserções; correção = estorno/ajuste com justificativa.
+5. **Permissões** são conferidas no serviço (`requirePermission`), nunca só na interface. Novas operações
+   entram em `PERMISSION_CATALOG` (packages/contracts/src/permissions.ts).
+6. **Transações**: toda escrita passa por `uow.run(...)`. Operações financeiras sempre em uma única transação.
+7. **Auditoria**: toda alteração relevante grava `audit_log` (quem, quando, o quê, antes/depois) e o
+   repositório grava `change_log` (futura fila de sincronização).
+8. **Arquivos** (fotos, PDFs, anexos) ficam na pasta de dados, nomeados por UUID; o banco guarda caminho
+   relativo, tamanho e hash. Nunca blobs grandes no SQLite.
+9. **Documentos emitidos** guardam cópia congelada dos dados da empresa no momento da emissão.
+10. **Cores e nomes de status** de OS só em `packages/contracts/src/os-status.ts`.
+11. **Sem dados fictícios, botões sem função ou telas demonstrativas.** O menu mostra apenas módulos prontos.
+12. Mudanças no banco: alterar `schema.ts` → `pnpm db:generate` → migration versionada. O programa faz
+    backup automático antes de aplicar migrations em uma base existente.
+
+## 4. Pasta de dados (padrão `Documentos\ENOVA`, configurável)
+
+```
+ENOVA/
+  Database/        enova.db (SQLite WAL)
+  Backups/         arquivos .enova
+  Fotografias/ Documentos/ Clientes/ Equipamentos/ OrdensServico/
+  Laudos/ Garantias/ Relatorios/ Empresa/
+  Logs/            enova-AAAA-MM.log
+```
+
+`%APPDATA%\ENOVA\config.json` guarda só o caminho dessa pasta. "Mover para outra pasta" copia tudo,
+reinicia usando o novo local e mantém a pasta antiga.
+
+## 5. Banco de dados (estado atual)
+
+| Tabela | Uso |
+| --- | --- |
+| app_meta | identificador do computador (device_id) |
+| users, user_permissions | usuários, perfil (admin/funcionário), permissões por módulo e operação |
+| sessions | sessões (hash do token, expiração, bloqueio por inatividade) |
+| audit_log | histórico de atividades (somente inserção) |
+| change_log | registro de alterações por registro, futura fila de sincronização |
+| settings | configurações (ex.: `security`) |
+| backups_history | backups gerados e verificados |
+
+Modelo completo planejado (próximas etapas): ver seção "Modelagem inicial do banco" do planejamento aprovado.
+
+## 6. Backup e restauração
+
+- Arquivo `.enova` (zip) com `manifest.json`, `database/enova.db` (cópia consistente pela API de backup do
+  SQLite) e `files/...` (fotos e documentos). O manifesto tem versão, contagem por tabela e SHA-256 de cada arquivo.
+- Todo backup é verificado após gerado (hashes, `integrity_check`, chaves estrangeiras, contagens).
+- Backup automático antes de migrations e antes de restaurações.
+- Restauração: confere o arquivo, faz backup de segurança, substitui o banco (o anterior é guardado como
+  `enova.db.antes-da-restauracao-<data>`), copia os arquivos sem apagar os atuais e reinicia.
+- Backup agendado, segundo destino e retenção: Etapa 12 (o manual já permite escolher qualquer pasta).
+
+## 7. Segurança
+
+- Janela com `contextIsolation`, `sandbox`, sem `nodeIntegration`, CSP restritiva e bloqueio de navegação externa.
+- Senhas com Argon2id. Bloqueio temporário após tentativas erradas. Bloqueio de tela por inatividade.
+- Ver [decisoes/0002-sessoes-e-bloqueio.md](decisoes/0002-sessoes-e-bloqueio.md).
+
+## 8. Preparação para online e Android
+
+| Futuro | Já preparado |
+| --- | --- |
+| PostgreSQL | regras só conhecem interfaces assíncronas; tipos portáveis (UUID texto, centavos, ISO) |
+| API HTTP | operações nomeadas com contratos zod; transporte isolado em `ipc.ts` |
+| Sincronização | UUID, versão, autor, dispositivo, exclusão lógica e `change_log` por alteração |
+| Fotos no servidor | arquivos por UUID com hash, fora do banco |
+| Nº da OS com vários dispositivos | servidor emitirá o número; offline usará número provisório |
+
+Não há sincronização simulada: nenhuma tela de sincronização existe até ela ser implementada de fato.
+
+## 9. Pendências conhecidas
+
+- Logo e código do verde original da Enova: o verde atual é provisório (`theme.ts`). Entram com Dados da Empresa (Etapa 2).
+- Ícone do instalador: depende da logo (Etapa 2).
+- Instalador sem assinatura digital (certificado é opcional e pago).

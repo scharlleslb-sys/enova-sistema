@@ -4,7 +4,9 @@
   "type": "module",
   "description": "ENOVA — Sistema de Gestão de Assistência Técnica",
   "packageManager": "pnpm@10.28.0",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "pnpm --filter @enova/desktop dev",
     "build": "pnpm --filter @enova/desktop build",
@@ -12,13 +14,15 @@
     "typecheck": "pnpm -r typecheck",
     "test": "vitest run",
     "test:electron": "cross-env ELECTRON_RUN_AS_NODE=1 electron node_modules/vitest/vitest.mjs run",
-    "db:generate": "drizzle-kit generate --config packages/data/drizzle.config.ts"
+    "db:generate": "drizzle-kit generate --config packages/data/drizzle.config.ts",
+    "test:e2e": "pnpm build && playwright test"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
     "cross-env": "^10.0.0",
     "drizzle-kit": "^0.31.11",
     "typescript": "^7.0.2",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "@playwright/test": "^1.63.0"
   }
 }

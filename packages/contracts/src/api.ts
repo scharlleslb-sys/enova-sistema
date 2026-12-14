@@ -122,6 +122,8 @@ export interface SessionDTO {
   locked: boolean;
   /** Permissões efetivas (administrador = todas). */
   permissions: Permission[];
+  /** Minutos sem uso até bloquear a tela (0 = desativado). */
+  idleLockMinutes: number;
 }
 
 export interface SystemStatusDTO {

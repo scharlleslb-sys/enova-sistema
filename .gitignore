@@ -9,3 +9,5 @@ coverage/
 *.db-wal
 *.db-shm
 .env
+test-results/
+playwright-report/

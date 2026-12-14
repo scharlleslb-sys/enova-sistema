@@ -214,13 +214,22 @@ export async function applyRestore(filePath: string, dataDir: string, now = new 
     const dbDir = join(dataDir, 'Database');
     await mkdir(dbDir, { recursive: true });
     const current = join(dbDir, 'enova.db');
+    const previous = join(dbDir, `enova.db.antes-da-restauracao-${stamp(now)}`);
+    let moved = false;
     try {
-      await rename(current, join(dbDir, `enova.db.antes-da-restauracao-${stamp(now)}`));
+      await rename(current, previous);
+      moved = true;
     } catch {
       /* não havia banco */
     }
-    for (const suffix of ['-wal', '-shm']) await unlink(current + suffix).catch(() => undefined);
-    await copyFile(join(staging, 'database', 'enova.db'), current);
+    try {
+      for (const suffix of ['-wal', '-shm']) await unlink(current + suffix).catch(() => undefined);
+      await copyFile(join(staging, 'database', 'enova.db'), current);
+    } catch (e) {
+      // Falhou ao colocar o banco do backup: devolve o banco anterior.
+      if (moved) await rename(previous, current).catch(() => undefined);
+      throw e;
+    }
 
     for (const f of result.manifest.files) {
       if (!f.path.startsWith('files/')) continue;

@@ -126,7 +126,8 @@ export class AuthService {
   }
 
   /** Valida o token de uma sessão e devolve o contexto do usuário. */
-  async resolve(token: string | null | undefined): Promise<ResolvedSession> {
+  async resolve(token: string | null | undefined, opts: { touch?: boolean } = {}): Promise<ResolvedSession> {
+    const touch = opts.touch ?? true;
     if (!token) throw errors.unauthenticated('Faça login para continuar.');
     const at = this.clock.now();
     const session = await this.uow.read.sessions.findByTokenHash(hashToken(token));
@@ -142,20 +143,19 @@ export class AuthService {
       const security = await readSecurity(this.uow.read.settings);
       const idleMs = security.idleLockMinutes * 60 * 1000;
       if (idleMs > 0 && at.getTime() - session.lastActivityAt.getTime() > idleMs) locked = true;
-      await this.uow.run((repos) =>
-        repos.sessions.update(session.id, locked ? { locked: true } : { lastActivityAt: at }),
-      );
+      if (locked) await this.uow.run((repos) => repos.sessions.update(session.id, { locked: true }));
+      else if (touch) await this.uow.run((repos) => repos.sessions.update(session.id, { lastActivityAt: at }));
     }
     return {
       ctx: this.contextFor(user, session.id),
-      session: this.sessionDTO(user, session.expiresAt, locked),
+      session: await this.sessionDTO(user, session.expiresAt, locked),
       locked,
     };
   }
 
   async me(token: string | null | undefined): Promise<SessionDTO | null> {
     try {
-      return (await this.resolve(token)).session;
+      return (await this.resolve(token, { touch: false })).session;
     } catch (e) {
       if (e instanceof AppError && e.code === 'UNAUTHENTICATED') return null;
       throw e;
@@ -185,7 +185,7 @@ export class AuthService {
       await repos.users.update(user.id, { failedAttempts: 0 }, { actorId: user.id, deviceId: this.deviceId, at }, false);
       await repos.sessions.update(session.id, { locked: false, lastActivityAt: at });
     });
-    return this.sessionDTO(user, session.expiresAt, false);
+    return await this.sessionDTO(user, session.expiresAt, false);
   }
 
   async logout(token: string | null | undefined): Promise<void> {
@@ -296,7 +296,7 @@ export class AuthService {
       deviceId: this.deviceId,
     };
     await repos.sessions.insert(record);
-    return { token, session: this.sessionDTO(user, record.expiresAt, false) };
+    return { token, session: await this.sessionDTO(user, record.expiresAt, false, repos) };
   }
 
   private contextFor(user: UserRecord, sessionId: string): ActorContext {
@@ -310,8 +310,15 @@ export class AuthService {
     };
   }
 
-  private sessionDTO(user: UserRecord, expiresAt: Date, locked: boolean): SessionDTO {
+  private async sessionDTO(user: UserRecord, expiresAt: Date, locked: boolean, repos?: Repositories): Promise<SessionDTO> {
     const dto = toUserDTO(user);
-    return { user: dto, expiresAt: expiresAt.toISOString(), locked, permissions: dto.permissions };
+    const security = await readSecurity((repos ?? this.uow.read).settings);
+    return {
+      user: dto,
+      expiresAt: expiresAt.toISOString(),
+      locked,
+      permissions: dto.permissions,
+      idleLockMinutes: security.idleLockMinutes,
+    };
   }
 }

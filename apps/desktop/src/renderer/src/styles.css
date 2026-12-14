@@ -1,0 +1,23 @@
+html,
+body,
+#root {
+  height: 100%;
+}
+body {
+  background: #f4f6f8;
+}
+.enova-auth-bg {
+  min-height: 100vh;
+  background: linear-gradient(135deg, #23272e 0%, #2f343c 60%, #1f3b2a 100%);
+}
+.enova-nav-link {
+  border-radius: 8px;
+  color: #c9ced6;
+}
+.enova-nav-link:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+.enova-nav-link[data-active] {
+  background: rgba(39, 171, 76, 0.18);
+  color: #ffffff;
+}
