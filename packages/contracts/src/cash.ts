@@ -179,6 +179,8 @@ const money = (msg: string) => z.number().int().min(1, msg).max(1_000_000_000);
 
 export const cashSchemas = {
   'cash.current': z.object({}).optional(),
+  /** Situação mínima do caixa para quem registra pagamento (não exige permissão do caixa). */
+  'cash.status': z.object({}).optional(),
   'cash.list': z.object({
     limit: z.number().int().min(1).max(200).default(50),
     offset: z.number().int().min(0).default(0),
@@ -227,6 +229,7 @@ export const cashSchemas = {
 
 export interface CashOutputs {
   'cash.current': CashCurrentDTO;
+  'cash.status': { openNumber: number | null; rule: CashNoSessionRule };
   'cash.list': { items: (CashSessionDTO & { inCents: number; outCents: number })[]; total: number };
   'cash.get': CashSessionDetailDTO;
   'cash.open': CashSessionDTO;

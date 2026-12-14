@@ -93,7 +93,9 @@ reinicia usando o novo local e mantém a pasta antiga.
 | products | produtos e componentes (códigos interno e de barras únicos, custo, preço, estoque atual e mínimo, fornecedor, garantia, foto em `Fotografias/Produtos/<id>/`) |
 | service_order_items | serviços e produtos lançados na OS: cópia do nome, detalhe, garantia e preço do cadastro no momento; quantidade, valor unitário, desconto (R$ ou %), totais em centavos, uso da peça e nº de série; remover = exclusão lógica + evento no histórico |
 | payment_methods | formas de pagamento: 6 padrão (dinheiro, PIX, cartões, transferência, boleto) e outras cadastráveis; `kind` separa dinheiro físico do resto para o caixa |
-| payments | pagamentos das OS: valor, data, forma (cópia do nome e do tipo), quem recebeu, nº de comprovante sequencial, `request_id` único contra duplicidade, excedente (crédito do cliente), estorno com justificativa; gatilhos impedem apagar e alterar valores; `cash_session_id` reservado para o caixa |
+| payments | pagamentos das OS: valor, data, forma (cópia do nome e do tipo), quem recebeu, nº de comprovante sequencial, `request_id` único contra duplicidade, excedente (crédito do cliente), estorno com justificativa; gatilhos impedem apagar e alterar valores; `cash_session_id` = caixa em que entrou (gravado uma única vez) |
+| cash_sessions | caixas: número sequencial, abertura (valor inicial em dinheiro, quem, quando), fechamento (esperado, contado, diferença, justificativa), reaberturas; só um caixa aberto por vez (índice único parcial); nunca apagados |
+| cash_movements | movimentações do caixa: entrada de OS, estorno de OS, entrada avulsa, saída (despesa, compra, fornecedor, retirada), sangria, suprimento; forma e tipo de pagamento; OS, cliente e comprovante de origem; um pagamento gera no máximo uma entrada e um estorno (índice único); cancelamento com justificativa; gatilhos impedem apagar e alterar valores |
 | document_issues | cada documento emitido, com a cópia congelada (snapshot) dos dados e das imagens da empresa no momento da emissão |
 
 Modelo completo planejado (próximas etapas): ver seção "Modelagem inicial do banco" do planejamento aprovado.
@@ -171,6 +173,25 @@ Modelo completo planejado (próximas etapas): ver seção "Modelagem inicial do 
 - Laudo técnico (campo `diagnosis`) aceita texto formatado; o HTML é limpo por lista de marcações permitidas
   (`contracts/richtext.ts`) antes de gravar e ao gerar documentos.
 - Código formatado com Prettier (`.prettierrc`, 140 colunas).
+- PDF do laudo técnico (`Laudos/`): identificação, defeito, avaliação visual, laudo formatado e itens lançados, sem valores.
+
+## 6.6 Caixa
+
+- Pagamento registrado na OS entra sozinho no caixa aberto, na mesma transação (`cashOnPayment` em `core/cash.ts`).
+  O índice único (pagamento + tipo) impede lançar duas vezes.
+- Sem caixa aberto vale a regra configurável `cash.noSessionRule` (tela do Caixa): **pendente** (padrão; o pagamento
+  é gravado e entra no próximo caixa aberto, com a data original e marcado "recebido com o caixa fechado") ou
+  **bloquear** (recusa o pagamento até alguém abrir o caixa). A tela de pagamento avisa antes.
+- Estorno de pagamento que já entrou em algum caixa gera uma saída no caixa aberto, ou no próximo a ser aberto.
+  Pagamento que nunca entrou no caixa não mexe no caixa.
+- Dinheiro esperado na gaveta = valor inicial + entradas em dinheiro − saídas em dinheiro (sangria, despesas e
+  estornos em dinheiro). PIX, cartões, transferência e boleto ficam separados ("recebido fora da gaveta"); cartões
+  pelo valor bruto. Conta única em `cashSummary` (`contracts/cash.ts`).
+- Saída em dinheiro maior que o dinheiro da gaveta é recusada. Lançamento manual errado é cancelado com motivo,
+  só com o caixa aberto; os de OS seguem o pagamento (desfaz-se estornando na OS).
+- Fechamento grava esperado, contado, diferença e justificativa (obrigatória se houver diferença) e gera o
+  relatório em PDF (`Caixa/`). Reabrir: somente administrador, com motivo; o fechamento anterior fica na auditoria.
+- Permissões: `caixa.visualizar`, `caixa.abrir_fechar`, `caixa.lancar`, `caixa.reabrir` (+ perfil administrador).
 
 ## 7. Segurança
 

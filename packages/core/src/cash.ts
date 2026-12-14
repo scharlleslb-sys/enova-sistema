@@ -25,7 +25,7 @@ import type {
   SettingsRepository,
   UnitOfWork,
 } from './ports';
-import { requireAdmin, requirePermission } from './authorization';
+import { can, requireAdmin, requirePermission } from './authorization';
 import { recordAudit } from './audit';
 import type { DocumentService } from './documents';
 
@@ -226,6 +226,12 @@ export class CashService {
       pending: { count: pending.length, totalCents: pending.reduce((a, p) => a + p.amountCents, 0) },
       rule: await readCashRule(repos.settings),
     };
+  }
+
+  async status(ctx: ActorContext) {
+    if (!can(ctx, 'caixa.visualizar') && !can(ctx, 'os.registrar_pagamento')) throw errors.forbidden();
+    const open = await this.uow.read.cashSessions.findOpen();
+    return { openNumber: open?.number ?? null, rule: await readCashRule(this.uow.read.settings) };
   }
 
   async list(ctx: ActorContext, input: ParsedInput<'cash.list'>) {

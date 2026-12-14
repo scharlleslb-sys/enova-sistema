@@ -218,6 +218,40 @@ Igual à Etapa 1 (`pnpm dev`). A migration `0001_dados_empresa` é aplicada auto
 - Não regressão: 6 de 6 testes de tela passando.
 
 ### Pendente
-- Entrada automática dos pagamentos no caixa e regra para pagamento sem caixa aberto: Etapa 7.
+- ~~Entrada automática dos pagamentos no caixa e regra para pagamento sem caixa aberto~~: feito na Etapa 7.
 - Uso do crédito do cliente em outra OS: a definir.
+
+## Etapa 7 — Caixa (concluída em 2026-12-14)
+
+### O que foi desenvolvido
+- **Caixa** no menu: abertura com dinheiro inicial; pagamentos das OS entram sozinhos (nº da OS, cliente, valor,
+  data, forma, usuário e comprovante de origem), sem lançar de novo e sem duplicar; entradas avulsas; saídas
+  (despesa, compra, fornecedor, retirada); sangria; suprimento; cancelamento de lançamento com motivo.
+- Dinheiro da gaveta separado de PIX, cartões, transferência, boleto e outras formas; totais por forma.
+- **Fechamento**: saldo inicial, entradas, saídas, totais por forma, dinheiro esperado, contado, diferença,
+  justificativa e saldo final; relatório em PDF. Histórico de caixas. Reabertura só pelo administrador, com motivo
+  e auditoria.
+- Pagamento sem caixa aberto: aviso na tela e regra configurável (fica pendente para a próxima abertura, ou bloqueia).
+- Painel inicial: cartão do caixa (saldo em dinheiro, entradas, saídas, recebido fora da gaveta) e alertas
+  (pagamentos aguardando caixa, caixa aberto desde o dia anterior).
+- Ajustes pedidos pelo Scharlles: botão **Laudo em PDF** na aba Defeito e laudo; ao registrar pagamento, pergunta se
+  quer gerar o recibo daquele valor.
+
+### Arquivos principais
+- `packages/contracts/src/cash.ts`, `packages/core/src/cash.ts`, `packages/data/src/repositories-cash.ts`
+- `packages/data/migrations/0006_caixa.sql`
+- `apps/desktop/src/renderer/src/pages/cash/CashPage.tsx`; ajustes em `PaymentsPanel.tsx`, `OrderDetailPage.tsx`, `HomePage.tsx`
+
+### Testes realizados
+- 89 testes de regras (Node e Electron), incluindo: cálculo do caixa por forma; entrada automática e única;
+  pagamento pendente que entra na abertura; regra "bloquear"; estorno com caixa aberto e fechado; lançamentos,
+  sangria além do saldo, cancelamento, fechamento com diferença e justificativa, gatilhos do banco, reabertura só
+  pelo administrador com auditoria; permissões; painel; laudo em PDF.
+- Ponta a ponta no aplicativo real: pagamento com caixa fechado (aviso), abertura com lançamento automático,
+  pagamento PIX com caixa aberto, suprimento, entrada, saída, sangria, cancelamento, fechamento com diferença,
+  relatório PDF, histórico, reabertura, painel; laudo em PDF; pergunta do recibo.
+- Não regressão: 7 de 7 testes de tela passando.
+
+### Pendente
+- Taxas e prazos de cartão (valor líquido que cai na conta): Etapa 8 (financeiro).
 

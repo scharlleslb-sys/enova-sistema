@@ -86,6 +86,7 @@ export function OrderDetailPage() {
     void qc.invalidateQueries({ queryKey: ['order', id] });
     void qc.invalidateQueries({ queryKey: ['orders'] });
     void qc.invalidateQueries({ queryKey: ['dashboard'] });
+    void qc.invalidateQueries({ queryKey: ['cash'] });
   };
 
   const print = useMutation({

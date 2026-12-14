@@ -387,6 +387,18 @@ export interface DashboardSummaryDTO {
     /** Média, em horas, entre entrada e conclusão das OS concluídas no mês. */
     avgConclusionHours: number | null;
   } | null;
+  /** Caixa atual (null sem permissão de ver o caixa). */
+  cash: {
+    openNumber: number | null;
+    openedAt: string | null;
+    openedByName: string | null;
+    expectedCashCents: number;
+    inCents: number;
+    outCents: number;
+    nonCashNetCents: number;
+    pendingCount: number;
+    pendingTotalCents: number;
+  } | null;
 }
 
 export interface OperationOutputs extends CustomerOutputs, OrderOutputs, CatalogOutputs, PaymentOutputs, CashOutputs {

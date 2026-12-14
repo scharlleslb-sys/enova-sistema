@@ -216,6 +216,7 @@ function buildRegistry(): Registry {
       },
     },
     'cash.current': { access: 'session', handle: (_i, { rt, ctx }) => rt.cash.current(ctx) },
+    'cash.status': { access: 'session', handle: (_i, { rt, ctx }) => rt.cash.status(ctx) },
     'cash.list': { access: 'session', handle: (input, { rt, ctx }) => rt.cash.list(ctx, input) },
     'cash.get': { access: 'session', handle: (input, { rt, ctx }) => rt.cash.get(ctx, input.id) },
     'cash.open': { access: 'session', handle: (input, { rt, ctx }) => rt.cash.open(ctx, input) },

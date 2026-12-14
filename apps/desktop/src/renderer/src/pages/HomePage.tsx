@@ -5,6 +5,7 @@ import {
   IconChevronRight,
   IconCircleCheck,
   IconClipboardList,
+  IconCashRegister,
   IconPlus,
   IconDatabase,
   IconInfoCircle,
@@ -12,7 +13,7 @@ import {
   IconUser,
 } from '@tabler/icons-react';
 import { useNavigate } from 'react-router-dom';
-import { OS_STATUSES, type DashboardAlertDTO, type DashboardSummaryDTO } from '@enova/contracts';
+import { formatMoney, OS_STATUSES, type DashboardAlertDTO, type DashboardSummaryDTO } from '@enova/contracts';
 import { call } from '../lib/api';
 import { formatDateTime } from '../lib/format';
 import { useSession } from '../lib/session';
@@ -75,6 +76,53 @@ function OrdersOverview({ os }: { os: NonNullable<DashboardSummaryDTO['os']> }) 
           </Card>
         ))}
       </SimpleGrid>
+    </Card>
+  );
+}
+
+/** Caixa atual: dinheiro esperado na gaveta e o que entrou por outras formas. */
+function CashOverview({ cash }: { cash: NonNullable<DashboardSummaryDTO['cash']> }) {
+  const navigate = useNavigate();
+  const open = cash.openNumber != null;
+  const items = open
+    ? [
+        { label: 'Saldo do caixa (dinheiro na gaveta)', value: formatMoney(cash.expectedCashCents) },
+        { label: 'Entradas no caixa', value: formatMoney(cash.inCents) },
+        { label: 'Saídas do caixa', value: formatMoney(cash.outCents) },
+        { label: 'Recebido por PIX, cartões e outros', value: formatMoney(cash.nonCashNetCents) },
+      ]
+    : [];
+  return (
+    <Card mb="lg">
+      <Group justify="space-between" mb="sm">
+        <Group gap="xs">
+          <IconCashRegister size={20} />
+          <Title order={5}>Caixa</Title>
+          <Badge color={open ? 'green' : 'gray'}>{open ? `Nº ${cash.openNumber} aberto` : 'Fechado'}</Badge>
+        </Group>
+        <Button variant="subtle" size="xs" rightSection={<IconChevronRight size={14} />} onClick={() => navigate('/caixa')}>
+          Ver caixa
+        </Button>
+      </Group>
+      {open ? (
+        <SimpleGrid cols={{ base: 2, md: 4 }} spacing="sm">
+          {items.map((i) => (
+            <Card key={i.label} withBorder padding="sm">
+              <Text size="xs" c="dimmed">
+                {i.label}
+              </Text>
+              <Text fw={700} fz={20}>
+                {i.value}
+              </Text>
+            </Card>
+          ))}
+        </SimpleGrid>
+      ) : (
+        <Text size="sm" c="dimmed">
+          Nenhum caixa aberto.
+          {cash.pendingCount ? ` ${cash.pendingCount} pagamento(s) (${formatMoney(cash.pendingTotalCents)}) aguardam a abertura.` : ''}
+        </Text>
+      )}
     </Card>
   );
 }
@@ -148,6 +196,7 @@ export function HomePage() {
       </Card>
 
       {summary.data?.os && <OrdersOverview os={summary.data.os} />}
+      {summary.data?.cash && <CashOverview cash={summary.data.cash} />}
 
       <SimpleGrid cols={{ base: 1, md: 3 }}>
         <Card>

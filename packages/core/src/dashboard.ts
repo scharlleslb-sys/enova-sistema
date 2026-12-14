@@ -1,4 +1,4 @@
-import { OS_STATUS_KEYS, type DashboardAlertDTO, type DashboardSummaryDTO } from '@enova/contracts';
+import { cashSummary, formatMoney, OS_STATUS_KEYS, type DashboardAlertDTO, type DashboardSummaryDTO } from '@enova/contracts';
 import type { ActorContext } from './context';
 import type { Clock } from './ids';
 import type { UnitOfWork } from './ports';
@@ -152,6 +152,38 @@ export class DashboardService {
         });
     }
 
-    return { generatedAt: now.toISOString(), alerts, sections: DASHBOARD_SECTIONS.map((s) => ({ ...s })), os };
+    let cash: DashboardSummaryDTO['cash'] = null;
+    if (can(ctx, 'caixa.visualizar')) {
+      const open = await this.uow.read.cashSessions.findOpen();
+      const pending = await this.uow.read.payments.listWithoutCash();
+      const sum = open ? cashSummary(open.openingCashCents, await this.uow.read.cashMovements.listBySession(open.id)) : null;
+      cash = {
+        openNumber: open?.number ?? null,
+        openedAt: open?.openedAt.toISOString() ?? null,
+        openedByName: open?.openedByName ?? null,
+        expectedCashCents: sum?.expectedCashCents ?? 0,
+        inCents: sum?.inCents ?? 0,
+        outCents: sum?.outCents ?? 0,
+        nonCashNetCents: sum?.nonCashNetCents ?? 0,
+        pendingCount: pending.length,
+        pendingTotalCents: pending.reduce((a, p) => a + p.amountCents, 0),
+      };
+      if (pending.length)
+        alerts.push({
+          level: 'warning',
+          title: `${pending.length} pagamento(s) recebido(s) com o caixa fechado`,
+          message: `${formatMoney(cash.pendingTotalCents)} entram no caixa quando ele for aberto.`,
+          to: '/caixa',
+        });
+      if (open && open.openedAt.getTime() < localBounds(now).dayStart.getTime())
+        alerts.push({
+          level: 'warning',
+          title: `Caixa nº ${open.number} aberto desde ${new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeZone: 'America/Sao_Paulo' }).format(open.openedAt)}`,
+          message: 'Confira o dinheiro e feche o caixa do dia anterior.',
+          to: '/caixa',
+        });
+    }
+
+    return { generatedAt: now.toISOString(), alerts, sections: DASHBOARD_SECTIONS.map((s) => ({ ...s })), os, cash };
   }
 }

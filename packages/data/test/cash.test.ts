@@ -109,6 +109,9 @@ describe('caixa integrado às OS', () => {
     const p = await pay(env, ctx, os.id, m.dinheiro, 15000);
     expect(p.cashSessionId).toBeNull();
     expect((await env.cash.current(ctx)).pending).toEqual({ count: 1, totalCents: 15000 });
+    let dash = await env.dashboard.summary(ctx);
+    expect(dash.cash).toMatchObject({ openNumber: null, pendingCount: 1, pendingTotalCents: 15000 });
+    expect(dash.alerts.some((a) => a.title === '1 pagamento(s) recebido(s) com o caixa fechado')).toBe(true);
 
     env.clock.advance(3_600_000);
     const s = await open(env, ctx, 5000);
@@ -117,6 +120,12 @@ describe('caixa integrado às OS', () => {
     expect(d.movements[0]).toMatchObject({ kind: 'entrada_os', carriedOver: true, amountCents: 15000 });
     expect(d.summary.expectedCashCents).toBe(20000);
     expect((await env.cash.current(ctx)).pending.count).toBe(0);
+    dash = await env.dashboard.summary(ctx);
+    expect(dash.cash).toMatchObject({ openNumber: 1, expectedCashCents: 20000, pendingCount: 0 });
+    // No dia seguinte, avisa que o caixa ficou aberto
+    env.clock.advance(24 * 3_600_000);
+    dash = await env.dashboard.summary(ctx);
+    expect(dash.alerts.some((a) => a.title.startsWith('Caixa nº 1 aberto desde'))).toBe(true);
   });
 
   it('com a regra "bloquear", não registra pagamento sem caixa aberto', async () => {

@@ -221,6 +221,7 @@ function RegisterModal({ detail, onClose, onSaved }: { detail: OsDetailDTO; onCl
   const [paidAt, setPaidAt] = useState(localNow);
   const [notes, setNotes] = useState('');
   const [excess, setExcess] = useState<string | null>(null);
+  const cash = useQuery({ queryKey: ['cash', 'status'], queryFn: () => call('cash.status') });
 
   const save = useMutation({
     mutationFn: (confirmExcess: boolean) => {
@@ -249,6 +250,13 @@ function RegisterModal({ detail, onClose, onSaved }: { detail: OsDetailDTO; onCl
   return (
     <Modal opened onClose={onClose} title="Registrar pagamento" centered>
       <Stack>
+        {cash.data && cash.data.openNumber == null && (
+          <Alert color={cash.data.rule === 'bloquear' ? 'red' : 'yellow'} title="Não há caixa aberto">
+            {cash.data.rule === 'bloquear'
+              ? 'Abra o caixa antes de registrar o pagamento.'
+              : 'O pagamento fica registrado normalmente e entra no caixa quando ele for aberto.'}
+          </Alert>
+        )}
         <Text size="sm">
           Saldo restante: <strong>{formatMoney(detail.financial.balanceCents)}</strong> de {formatMoney(detail.financial.totalCents)}
         </Text>
