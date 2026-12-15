@@ -34,7 +34,7 @@ const AFTER_CONCLUSION = ['servico_concluido', 'cliente_avisado', 'pronta_para_r
 
 /** A OS já chegou ao evento que dá baixa nas peças? */
 export function reachedConsumeEvent(o: OrderRecord, event: StockConsumeEvent): boolean {
-  if (o.status === 'cancelada' || o.quoteStatus === 'recusado') return false;
+  if (o.status === 'cancelada' || o.status === 'recusada' || o.quoteStatus === 'recusado') return false;
   if (event === 'orcamento_aprovado') return o.quoteStatus === 'aprovado' || AFTER_CONCLUSION.includes(o.status);
   if (event === 'servico_concluido') return AFTER_CONCLUSION.includes(o.status);
   return o.status === 'entregue';
@@ -125,7 +125,7 @@ export async function syncOrderStock(repos: Repositories, ctx: ActorContext, at:
   const o = await repos.orders.findById(orderId);
   if (!o) return 0;
   const event = await readConsumeOn(repos.settings);
-  const blocked = o.status === 'cancelada' || o.quoteStatus === 'recusado';
+  const blocked = o.status === 'cancelada' || o.status === 'recusada' || o.quoteStatus === 'recusado';
   let consumedAt = o.stockConsumedAt ?? null;
   if (!consumedAt && !blocked && (force || reachedConsumeEvent(o, event))) consumedAt = at;
   const consume = !!consumedAt && !blocked;
@@ -284,7 +284,7 @@ export class StockService {
     return this.uow.run(async (repos) => {
       const o = await repos.orders.findById(orderId);
       if (!o) throw errors.notFound('OS');
-      if (o.status === 'cancelada') throw errors.invalidState('OS cancelada não movimenta estoque.');
+      if (o.status === 'cancelada' || o.status === 'recusada') throw errors.invalidState('OS cancelada ou recusada não movimenta estoque.');
       if (o.quoteStatus === 'recusado') throw errors.invalidState('O orçamento foi recusado. Não há peças para baixar.');
       if (o.stockConsumedAt) throw errors.invalidState('As peças desta OS já saíram do estoque.');
       return { moved: await syncOrderStock(repos, ctx, at, orderId, true) };

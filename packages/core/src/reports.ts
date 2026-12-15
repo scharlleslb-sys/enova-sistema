@@ -290,7 +290,7 @@ export class ReportsService {
         for (const o of await q.orders(r)) {
           const rec = await repos.orders.findById(s(o.id));
           const total = rec ? toQuoteDTO(rec, (await repos.orderItems.listByOrder(rec.id)).map(toItemDTO)).finalCents : 0;
-          const cancelled = o.status === 'cancelada';
+          const cancelled = o.status === 'cancelada' || o.status === 'recusada';
           rows.push({
             number: o.number,
             enteredAt: o.enteredAt,

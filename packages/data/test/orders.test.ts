@@ -53,7 +53,7 @@ async function employee(env: Env, admin: Ctx, permissions: Permission[]) {
 }
 
 describe('configuração dos status', () => {
-  it('tem os 11 status oficiais com as cores oficiais', () => {
+  it('tem os 11 status oficiais e Recusada (pedido do Scharlles) com as cores oficiais', () => {
     expect(OS_STATUSES.map((s) => [s.label, s.color])).toEqual([
       ['Aguardando avaliação', '#64748B'],
       ['Em avaliação', '#2563EB'],
@@ -65,6 +65,7 @@ describe('configuração dos status', () => {
       ['Cliente avisado', '#16A34A'],
       ['Pronta para retirada', '#65A30D'],
       ['Entregue', '#166534'],
+      ['Recusada', '#9F1239'],
       ['Cancelada', '#DC2626'],
     ]);
   });

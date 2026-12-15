@@ -190,7 +190,7 @@ class SqliteStockMovementRepository implements StockMovementRepository {
           isNull(serviceOrderItems.deletedAt),
           inArray(serviceOrderItems.productId, productIds),
           isNull(serviceOrders.stockConsumedAt),
-          notInArray(serviceOrders.status, ['entregue', 'cancelada']),
+          notInArray(serviceOrders.status, ['entregue', 'recusada', 'cancelada']),
           or(isNull(serviceOrders.quoteStatus), ne(serviceOrders.quoteStatus, 'recusado')),
         ),
       )

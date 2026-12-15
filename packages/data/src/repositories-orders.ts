@@ -1,4 +1,4 @@
-import { and, count, desc, eq, inArray, isNotNull, isNull, like, lt, ne, or, sql, gte, type SQL } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, isNotNull, isNull, like, lt, ne, notInArray, or, sql, gte, type SQL } from 'drizzle-orm';
 import { normalizeSearch, onlyDigits, OPEN_STATUSES, type OsStatusKey } from '@enova/contracts';
 import type { AuditMeta, OrderEventRecord, OrderPatch, OrderRecord, OrderRepository, OrderRow } from '@enova/core';
 import type { Db } from './database';
@@ -43,6 +43,7 @@ class SqliteOrderRepository implements OrderRepository {
       deliveredAt: date(r.deliveredAt),
       deliveredTo: r.deliveredTo,
       deliveryOpinion: r.deliveryOpinion,
+      evaluationFeeCents: r.evaluationFeeCents,
       cancelledAt: date(r.cancelledAt),
       cancelReason: r.cancelReason,
       servicesDiscountType: r.servicesDiscountType,
@@ -220,7 +221,13 @@ class SqliteOrderRepository implements OrderRepository {
 
   async listQuoteApproved() {
     return this.rows()
-      .where(and(isNull(serviceOrders.deletedAt), eq(serviceOrders.quoteStatus, 'aprovado'), ne(serviceOrders.status, 'cancelada')))
+      .where(
+        and(
+          isNull(serviceOrders.deletedAt),
+          eq(serviceOrders.quoteStatus, 'aprovado'),
+          notInArray(serviceOrders.status, ['cancelada', 'recusada']),
+        ),
+      )
       .all()
       .map((r) => this.mapRow(r));
   }
@@ -230,10 +237,21 @@ class SqliteOrderRepository implements OrderRepository {
       .where(
         and(
           isNull(serviceOrders.deletedAt),
-          // OS finalizada = entregue ao cliente (pedido do Scharlles): conta na data da entrega.
-          eq(serviceOrders.status, 'entregue'),
-          gte(serviceOrders.deliveredAt, from.toISOString()),
-          lt(serviceOrders.deliveredAt, to.toISOString()),
+          // OS finalizada = entregue ao cliente (pedido do Scharlles), pela data da entrega;
+          // Recusada com taxa de avaliação entra pela data em que foi recusada.
+          or(
+            and(
+              eq(serviceOrders.status, 'entregue'),
+              gte(serviceOrders.deliveredAt, from.toISOString()),
+              lt(serviceOrders.deliveredAt, to.toISOString()),
+            ),
+            and(
+              eq(serviceOrders.status, 'recusada'),
+              sql`coalesce(${serviceOrders.evaluationFeeCents}, 0) > 0`,
+              gte(serviceOrders.cancelledAt, from.toISOString()),
+              lt(serviceOrders.cancelledAt, to.toISOString()),
+            ),
+          ),
         ),
       )
       .all()

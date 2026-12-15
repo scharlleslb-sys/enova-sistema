@@ -375,6 +375,7 @@ export const serviceOrders = sqliteTable(
         'cliente_avisado',
         'pronta_para_retirada',
         'entregue',
+        'recusada',
         'cancelada',
       ],
     }).notNull(),
@@ -390,6 +391,8 @@ export const serviceOrders = sqliteTable(
     deliveryOpinion: text('delivery_opinion'),
     cancelledAt: text('cancelled_at'),
     cancelReason: text('cancel_reason'),
+    /** Taxa de avaliação cobrada quando o orçamento é recusado (OS Recusada). */
+    evaluationFeeCents: integer('evaluation_fee_cents'),
     // Etapa 6: orçamento (descontos por grupo e geral, aprovação)
     servicesDiscountType: text('services_discount_type', {
       enum: ['valor', 'percentual'],

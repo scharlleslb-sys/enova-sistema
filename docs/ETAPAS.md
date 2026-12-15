@@ -331,3 +331,9 @@ Igual à Etapa 1 (`pnpm dev`). A migration `0001_dados_empresa` é aplicada auto
 - Regras aprovadas: números das OS mantidos (próxima = maior + 1); recebimentos com a forma "Não informada (SHOficina)", fora do caixa (caixa começa zerado); OS encerradas quitadas (diferença vira desconto, contas a receber delas viram recebidas); devolvidas sem reparo e condenadas = Entregue sem garantia; OS em aberto aprovadas entram na previsão de entrada; garantia por item até a data do SHOficina, com o termo do SHOficina; peças avulsas guardam o custo no item (`unit_cost_cents`, migration 0012) para o custo das peças no líquido.
 - Código: `packages/data/src/shoficina.ts` (leitura com mdb-reader, prévia, importação, apagar dados de teste), `apps/desktop/src/main/shoficina.ts` (zip, fotos/PDFs, relatório), `pages/settings/ShImportTab.tsx`.
 - Testes: `packages/data/test/shoficina.test.ts` (dados fictícios). Com o backup real (fora do repositório): `SH_DIR=<pasta extraída> npx vitest run test/shoficina-real.test.ts` e `SH_BACKUP=<zip> npx playwright test tests/e2e/importacao-shoficina.spec.ts`.
+
+### Correções 0.3.3 (2026-12-15)
+- Novo status **Recusada** (orçamento recusado, equipamento devolvido sem reparo). Aparece como cartão na tela inicial e no filtro de OS.
+- As OS do SHOficina devolvidas sem reparo ou condenadas e sem pagamento passam de Entregue para Recusada (migration 0014). Não geram valor no caixa nem no faturamento.
+- Ao recusar uma OS, campo **Taxa de avaliação cobrada** (com opção de receber na hora). A taxa vira o valor da OS e conta no faturamento pela data da recusa (migration 0015).
+- A via de abertura da OS traz o aviso da taxa de avaliação (R$ 70,00 a R$ 150,00 por equipamento, só se o orçamento não for aprovado).

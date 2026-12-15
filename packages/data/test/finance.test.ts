@@ -466,3 +466,37 @@ describe('financeiro: custo das peças usadas', () => {
     expect((await env.dashboard.summary(ctx)).finance).toMatchObject({ partsCostMonthCents: 20000, resultMonthCents: 80000 });
   });
 });
+
+describe('OS recusada com taxa de avaliação', () => {
+  it('a taxa vira o valor da OS, pode ser recebida e conta no faturamento; sem taxa não gera valor', async () => {
+    const env = setup();
+    const { ctx } = await withAdmin(env);
+    await env.company.update(ctx, companyInputSchema.parse({ legalName: 'Enova Informática LTDA', documentPreferences: {} }));
+    const m = await methods(env, ctx);
+
+    const a = await orderWithService(env, ctx, 45000, 'Carla Dias');
+    const b = await orderWithService(env, ctx, 30000, 'Davi Lima');
+    for (const id of [a.id, b.id]) {
+      await go(env, ctx, id, 'em_avaliacao');
+      await go(env, ctx, id, 'aguardando_aprovacao');
+    }
+    const ra = await env.orders.changeStatus(
+      ctx,
+      schemas['orders.changeStatus'].parse({ id: a.id, version: await version(env, ctx, a.id), to: 'recusada', evaluationFeeCents: 8000 }),
+    );
+    expect(ra).toMatchObject({ status: 'recusada', evaluationFeeCents: 8000 });
+    await go(env, ctx, b.id, 'recusada');
+
+    const da = await env.orders.get(ctx, a.id);
+    expect(da.financial.balanceCents).toBe(8000);
+    await pay(env, ctx, a.id, m.pix.id, 8000);
+    expect((await env.orders.get(ctx, a.id)).financial.balanceCents).toBe(0);
+    expect((await env.orders.get(ctx, b.id)).financial.balanceCents).toBe(0);
+    expect(await fail(pay(env, ctx, b.id, m.pix.id, 1000))).not.toBe('OK');
+
+    const o = await overview(env, ctx);
+    expect(o.billing).toMatchObject({ totalCents: 8000, servicesCents: 8000, productsCents: 0, orders: 1 });
+    expect(o.receivedCents).toBe(8000);
+    expect(o.pending.ordersCents).toBe(0);
+  });
+});

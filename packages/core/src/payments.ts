@@ -66,8 +66,11 @@ export function discountsOf(o: OrderRecord): QuoteDiscounts {
 
 export function toQuoteDTO(o: OrderRecord, items: Pick<OsItemDTO, 'kind' | 'grossCents' | 'discountCents' | 'totalCents'>[]): QuoteDTO {
   const discounts = discountsOf(o);
+  const computed = computeQuote(computeTotals(items), discounts);
+  // OS Recusada: o cliente paga só a taxa de avaliação (orçamento não executado).
+  if (o.status === 'recusada') computed.finalCents = o.evaluationFeeCents ?? 0;
   return {
-    ...computeQuote(computeTotals(items), discounts),
+    ...computed,
     discounts,
     status: o.quoteStatus ?? 'em_elaboracao',
     decidedAt: o.quoteDecidedAt?.toISOString() ?? null,
@@ -183,7 +186,7 @@ export class PaymentService {
     const at = this.clock.now();
     return this.uow.run(async (repos) => {
       const o = await this.order(repos, input.orderId);
-      if (o.status === 'entregue' || o.status === 'cancelada')
+      if (o.status === 'entregue' || o.status === 'recusada' || o.status === 'cancelada')
         throw errors.invalidState(`A OS nº ${o.number} está encerrada e não pode ter o orçamento alterado.`);
       const before = discountsOf(o);
       const current = await this.quoteOf(repos, o);
@@ -238,7 +241,8 @@ export class PaymentService {
     const at = this.clock.now();
     return this.uow.run(async (repos) => {
       const o = await this.order(repos, input.orderId);
-      if (o.status === 'entregue' || o.status === 'cancelada') throw errors.invalidState(`A OS nº ${o.number} está encerrada.`);
+      if (o.status === 'entregue' || o.status === 'recusada' || o.status === 'cancelada')
+        throw errors.invalidState(`A OS nº ${o.number} está encerrada.`);
       const quote = await this.quoteOf(repos, o);
       if (input.decision === 'aprovado' && !(await repos.orderItems.listByOrder(o.id)).length)
         throw errors.invalidState('Lance os serviços e produtos antes de aprovar o orçamento.');

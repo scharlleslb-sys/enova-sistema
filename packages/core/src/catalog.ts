@@ -32,7 +32,7 @@ const meta = (ctx: ActorContext, at: Date): AuditMeta => ({
   deviceId: ctx.deviceId,
   at,
 });
-const FINAL = ['entregue', 'cancelada'];
+const FINAL = ['entregue', 'recusada', 'cancelada'];
 
 /** Lista o que mudou entre duas versões de um cadastro (para auditoria). */
 function diff<T extends object>(before: T, after: T, keys: (keyof T)[]) {

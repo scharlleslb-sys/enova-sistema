@@ -37,7 +37,16 @@ async function newOrder(env: Env, ctx: Ctx) {
 const stockOf = async (env: Env, ctx: Ctx, id: string) => (await env.catalog.getProduct(ctx, id)).stockQty;
 const version = async (env: Env, ctx: Ctx, id: string) => (await env.orders.get(ctx, id)).order.version;
 const go = async (env: Env, ctx: Ctx, id: string, to: OsStatusKey, extra: Record<string, unknown> = {}) =>
-  env.orders.changeStatus(ctx, schemas['orders.changeStatus'].parse({ id, version: await version(env, ctx, id), to, ...(to === 'entregue' ? { acceptPending: true } : {}), ...extra }));
+  env.orders.changeStatus(
+    ctx,
+    schemas['orders.changeStatus'].parse({
+      id,
+      version: await version(env, ctx, id),
+      to,
+      ...(to === 'entregue' ? { acceptPending: true } : {}),
+      ...extra,
+    }),
+  );
 const addPart = (env: Env, ctx: Ctx, orderId: string, productId: string, quantity: number) =>
   env.catalog.addItem(
     ctx,
@@ -257,7 +266,7 @@ describe('reabrir OS', () => {
     expect(
       d.events.some((e) => e.summary === 'OS reaberta: Entregue → Serviço em andamento. Motivo: Cliente voltou com o mesmo defeito'),
     ).toBe(true);
-    expect(await fail(reopen(a.id, 'em_testes'))).toContain('Só OS entregue ou cancelada');
+    expect(await fail(reopen(a.id, 'em_testes'))).toContain('Só OS entregue, recusada ou cancelada');
 
     // Cancelada (peças devolvidas) → reaberta: baixa recomeça pela regra
     const b = await newOrder(env, ctx);

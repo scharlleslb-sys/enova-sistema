@@ -41,7 +41,7 @@ export function PaymentsPanel({ detail, onChange }: { detail: OsDetailDTO; onCha
     },
     onError: notify.error,
   });
-  const canPay = can('os.registrar_pagamento') && detail.order.status !== 'cancelada';
+  const canPay = can('os.registrar_pagamento') && detail.order.status !== 'cancelada' && detail.order.status !== 'recusada';
 
   const box = (label: string, value: string, color?: string) => (
     <Card withBorder padding="sm">

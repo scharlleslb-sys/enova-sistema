@@ -30,6 +30,7 @@ import {
   type OsStatusKey,
   type ParsedInput,
   type PhotoDTO,
+  EVALUATION_FEE_NOTICE,
 } from '@enova/contracts';
 import { escapeHtml } from '@enova/documents';
 import type { ActorContext } from './context';
@@ -63,7 +64,7 @@ const meta = (ctx: ActorContext, at: Date): AuditMeta => ({
   at,
 });
 const statusLabel = (s: OsStatusKey) => OS_STATUS_BY_KEY[s].label;
-const FINAL: OsStatusKey[] = ['entregue', 'cancelada'];
+const FINAL: OsStatusKey[] = ['entregue', 'recusada', 'cancelada'];
 
 /** Data e hora no horário de Brasília para textos e documentos. */
 const brDateTime = new Intl.DateTimeFormat('pt-BR', {
@@ -128,6 +129,7 @@ export class OrderService {
       deliveredAt: r.deliveredAt?.toISOString() ?? null,
       deliveredTo: r.deliveredTo,
       deliveryOpinion: r.deliveryOpinion,
+      evaluationFeeCents: r.evaluationFeeCents ?? null,
       cancelledAt: r.cancelledAt?.toISOString() ?? null,
       cancelReason: r.cancelReason,
       openedByName: r.openedByName,
@@ -491,24 +493,36 @@ export class OrderService {
             `Ainda faltam ${formatMoney(pendingCents)} a receber nesta OS. Registre o pagamento ou confirme a entrega com valor pendente.`,
           );
       }
-      if (input.to === 'cancelada') {
+      if (input.to === 'cancelada' || input.to === 'recusada') {
         patch.cancelledAt = at;
-        patch.cancelReason = input.note;
+        patch.cancelReason = input.to === 'recusada' ? (input.note ?? 'Orçamento recusado pelo cliente.') : input.note;
       }
+      if (input.to === 'recusada') patch.evaluationFeeCents = input.evaluationFeeCents ?? 0;
       const saved = await repos.orders.update(r.id, input.version, patch, meta(ctx, at));
       if (!saved) throw errors.conflict('Esta OS foi alterada por outra pessoa. Abra de novo e tente outra vez.');
 
-      const kind: OsEventKind = input.to === 'entregue' ? 'entrega' : input.to === 'cancelada' ? 'cancelamento' : 'status';
+      const kind: OsEventKind =
+        input.to === 'entregue' ? 'entrega' : input.to === 'cancelada' || input.to === 'recusada' ? 'cancelamento' : 'status';
       const summary =
         input.to === 'entregue'
           ? `Equipamento entregue a ${patch.deliveredTo}.${pendingCents > 0 ? ` Entregue com ${formatMoney(pendingCents)} a receber.` : ' Valores acertados.'}`
           : input.to === 'cancelada'
             ? `OS cancelada. Justificativa: ${input.note}`
-            : `Status: ${statusLabel(r.status)} → ${statusLabel(input.to)}.`;
-      await this.event(repos, ctx, at, r.id, kind, input.note && input.to !== 'cancelada' ? `${summary} ${input.note}` : summary, {
-        from: r.status,
-        to: input.to,
-      });
+            : input.to === 'recusada'
+              ? `Orçamento recusado: equipamento devolvido sem reparo. Taxa de avaliação: ${formatMoney(input.evaluationFeeCents ?? 0)}.${input.note ? ` ${input.note}` : ''}`
+              : `Status: ${statusLabel(r.status)} → ${statusLabel(input.to)}.`;
+      await this.event(
+        repos,
+        ctx,
+        at,
+        r.id,
+        kind,
+        input.note && input.to !== 'cancelada' && input.to !== 'recusada' ? `${summary} ${input.note}` : summary,
+        {
+          from: r.status,
+          to: input.to,
+        },
+      );
       await recordAudit(repos, ctx, at, {
         action: input.to === 'cancelada' ? 'os.cancelar' : 'os.status',
         entity: 'equipment',
@@ -527,9 +541,9 @@ export class OrderService {
     const at = this.clock.now();
     return this.uow.run(async (repos) => {
       const r = await this.mustGet(repos, input.id);
-      if (r.status !== 'entregue' && r.status !== 'cancelada')
+      if (r.status !== 'entregue' && r.status !== 'cancelada' && r.status !== 'recusada')
         throw errors.invalidState(
-          `A OS nº ${r.number} está em "${statusLabel(r.status)}". Só OS entregue ou cancelada precisa ser reaberta.`,
+          `A OS nº ${r.number} está em "${statusLabel(r.status)}". Só OS entregue, recusada ou cancelada precisa ser reaberta.`,
         );
       const patch: OrderPatch = { status: input.to, statusChangedAt: at };
       if (r.status === 'entregue') {
@@ -773,7 +787,8 @@ export class OrderService {
       ${o.diagnosis ? `<div class="box"><h3>Laudo técnico</h3><div class="rich">${richTextToHtml(o.diagnosis)}</div></div>` : ''}
       ${itemsHtml}
       ${d.photos.length ? `<p>${d.photos.length} fotografia(s) registrada(s) na entrada.</p>` : ''}
-      ${o.notes ? `<p><strong>Observações:</strong> ${escapeHtml(o.notes)}</p>` : ''}`;
+      ${o.notes ? `<p><strong>Observações:</strong> ${escapeHtml(o.notes)}</p>` : ''}
+      <div class="box"><h3>Taxa de avaliação</h3><p>${escapeHtml(EVALUATION_FEE_NOTICE)}</p></div>`;
 
     const issued = await this.documents.issue(ctx, {
       docType: 'os',

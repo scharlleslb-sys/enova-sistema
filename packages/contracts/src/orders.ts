@@ -32,6 +32,9 @@ export const osStatusSchema = z.enum(OS_STATUS_KEYS);
 export const OS_STATUS_BY_KEY = Object.fromEntries(OS_STATUSES.map((s) => [s.key, s])) as Record<OsStatusKey, (typeof OS_STATUSES)[number]>;
 
 /** Status em que a OS ainda está "aberta" (equipamento na loja). */
+/** Status finais: a OS está encerrada. */
+export const FINAL_STATUSES: OsStatusKey[] = ['entregue', 'recusada', 'cancelada'];
+
 export const OPEN_STATUSES: OsStatusKey[] = [
   'aguardando_avaliacao',
   'em_avaliacao',
@@ -48,12 +51,12 @@ export const OPEN_STATUSES: OsStatusKey[] = [
  * Fluxo de atendimento. Cada status lista para onde pode ir.
  * Segue o fluxo oficial, com voltas permitidas onde o dia a dia exige
  * (ex.: peça chegou → volta para "Serviço em andamento"; teste falhou → volta para o serviço).
- * Cancelada e Entregue são finais.
+ * Entregue, Recusada (orçamento recusado, equipamento devolvido sem reparo) e Cancelada são finais.
  */
 export const OS_TRANSITIONS: Record<OsStatusKey, OsStatusKey[]> = {
   aguardando_avaliacao: ['em_avaliacao', 'cancelada'],
-  em_avaliacao: ['aguardando_aprovacao', 'servico_em_andamento', 'aguardando_peca', 'cancelada'],
-  aguardando_aprovacao: ['servico_em_andamento', 'em_avaliacao', 'cancelada'],
+  em_avaliacao: ['aguardando_aprovacao', 'servico_em_andamento', 'aguardando_peca', 'recusada', 'cancelada'],
+  aguardando_aprovacao: ['servico_em_andamento', 'em_avaliacao', 'recusada', 'cancelada'],
   servico_em_andamento: ['aguardando_peca', 'em_testes', 'servico_concluido', 'cancelada'],
   aguardando_peca: ['servico_em_andamento', 'cancelada'],
   em_testes: ['servico_concluido', 'servico_em_andamento', 'cancelada'],
@@ -61,6 +64,7 @@ export const OS_TRANSITIONS: Record<OsStatusKey, OsStatusKey[]> = {
   cliente_avisado: ['pronta_para_retirada', 'entregue'],
   pronta_para_retirada: ['entregue', 'cliente_avisado'],
   entregue: [],
+  recusada: [],
   cancelada: [],
 };
 
@@ -135,6 +139,8 @@ export interface OsDTO extends OsListItemDTO {
   deliveredAt: string | null;
   deliveredTo: string | null;
   deliveryOpinion: string | null;
+  /** Taxa de avaliação cobrada na OS Recusada. */
+  evaluationFeeCents: number | null;
   cancelledAt: string | null;
   cancelReason: string | null;
   openedByName: string | null;
@@ -219,6 +225,8 @@ export const orderSchemas = {
       deliveredTo: optText(160),
       /** Parecer técnico de entrega. */
       deliveryOpinion: optText(6000),
+      /** Taxa de avaliação cobrada ao recusar o orçamento (OS Recusada). */
+      evaluationFeeCents: z.number().int().min(0).max(100_000_000).nullable().default(null),
       /** Entrega com saldo a receber: precisa confirmar. */
       acceptPending: z.boolean().default(false),
     })
@@ -284,3 +292,7 @@ export interface OrderOutputs {
   'orders.counts': OsCountsDTO;
   'orders.openForEquipment': OsListItemDTO[];
 }
+
+/** Aviso impresso na via de abertura da OS (pedido do Scharlles, 2026-12-15). */
+export const EVALUATION_FEE_NOTICE =
+  'Se o orçamento não for aprovado, será cobrada uma taxa de avaliação entre R$ 70,00 e R$ 150,00 por equipamento. Essa taxa só é cobrada quando o orçamento não é aprovado.';

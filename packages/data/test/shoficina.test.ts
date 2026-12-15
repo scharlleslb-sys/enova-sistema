@@ -134,12 +134,13 @@ describe('importação do SHOficina', () => {
     });
     expect(os(10).diagnosis).toBe('<p>Placa com curto.</p><p>Trocado conector.</p>');
     expect(String(os(10).notes)).toContain('Acessórios: Carregador');
-    // OS 12: devolvida sem reparo → entregue, recusado, quitada por desconto, sem garantia
+    // OS 12: devolvida sem reparo, sem pagamento → Recusada, quitada por desconto, sem garantia
     expect(os(12)).toMatchObject({
-      status: 'entregue',
+      status: 'recusada',
       quote_status: 'recusado',
       general_discount_value: 50000,
-      delivery_opinion: 'Devolvido sem reparo.',
+      delivery_opinion: null,
+      cancel_reason: 'Orçamento recusado no SHOficina (equipamento devolvido sem reparo).',
     });
     expect(sql.prepare('select count(*) n from warranties where order_id = ?').get(os(12).id)).toEqual({ n: 0 });
     // OS 10: garantia por item, até a data do SHOficina
@@ -218,5 +219,27 @@ describe('correção do caixa em bancos já importados', () => {
     expect(sql.prepare('select count(*) n from cash_movements').get()).toEqual({ n: 0 });
     expect(sql.prepare('select count(*) n from payments where cash_session_id is not null').get()).toEqual({ n: 0 });
     expect(() => sql.prepare('delete from cash_sessions').run()).toThrow();
+  });
+});
+
+describe('OS recusadas do SHOficina', () => {
+  it('a migration 0014 passa as devolvidas sem pagamento de Entregue para Recusada', async () => {
+    const env = setup();
+    const { ctx } = await withAdmin(env);
+    importShOficina(env.opened, snapshot(), { userId: ctx.userId, userName: ctx.userName, deviceId: env.deviceId, now: new Date() });
+    const sql = env.opened.sqlite;
+    // Como a 0.3.x gravava: entregue com parecer "Devolvido sem reparo."
+    sql.exec(
+      "UPDATE service_orders SET status = 'entregue', delivered_at = cancelled_at, delivery_opinion = 'Devolvido sem reparo.', cancelled_at = NULL, cancel_reason = NULL WHERE status = 'recusada'",
+    );
+    const migration = readFileSync(join(MIGRATIONS, '0014_os_recusadas_canceladas.sql'), 'utf8');
+    for (const stmt of migration.split('--> statement-breakpoint')) sql.exec(stmt);
+    expect(sql.prepare('select status, cancel_reason, delivered_at from service_orders where number = 12').get()).toEqual({
+      status: 'recusada',
+      cancel_reason: 'Orçamento recusado no SHOficina (devolvido sem reparo).',
+      delivered_at: null,
+    });
+    // OS paga continua Entregue
+    expect(sql.prepare('select status from service_orders where number = 10').get()).toEqual({ status: 'entregue' });
   });
 });

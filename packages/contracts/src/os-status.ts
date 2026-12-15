@@ -13,6 +13,7 @@ export const OS_STATUSES = [
   { key: 'cliente_avisado', label: 'Cliente avisado', color: '#16A34A' },
   { key: 'pronta_para_retirada', label: 'Pronta para retirada', color: '#65A30D' },
   { key: 'entregue', label: 'Entregue', color: '#166534' },
+  { key: 'recusada', label: 'Recusada', color: '#9F1239' },
   { key: 'cancelada', label: 'Cancelada', color: '#DC2626' },
 ] as const;
 

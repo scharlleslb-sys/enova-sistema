@@ -743,6 +743,8 @@ export function importShOficina(opened: OpenedDatabase, s: ShSnapshot, ctx: ShIm
       const sit = code(o.SITUACAO);
       const approved = ['6', '7', '8', '9', '10'].includes(sit) || (map.closed && paid > 0);
       const refused = map.closed && !approved;
+      // Orçamento recusado (devolvido sem reparo ou condenado, sem pagamento): fica Recusada, com o motivo.
+      const status = refused ? 'recusada' : map.status;
       const id = newId();
       db.insert(serviceOrders)
         .values({
@@ -751,7 +753,7 @@ export function importShOficina(opened: OpenedDatabase, s: ShSnapshot, ctx: ShIm
           number,
           customerId,
           equipmentId,
-          status: map.status,
+          status,
           enteredAt: entered,
           statusChangedAt: out ?? ready ?? entered,
           reportedDefect: str(o.DEFEITO) ?? 'Não informado no SHOficina.',
@@ -763,9 +765,12 @@ export function importShOficina(opened: OpenedDatabase, s: ShSnapshot, ctx: ShIm
             str(o.ORCA_FORMAS) && `Condições do orçamento: ${str(o.ORCA_FORMAS)}`,
             tech.get(code(o.TECNICO_FIXO)) && `Técnico no SHOficina: ${tech.get(code(o.TECNICO_FIXO))}`,
           ),
-          concludedAt: map.closed || ['8', '9'].includes(sit) ? (ready ?? out ?? entered) : null,
-          deliveredAt: map.status === 'entregue' ? (out ?? ready ?? entered) : null,
-          deliveryOpinion: sit === '11' ? 'Devolvido sem reparo.' : sit === '4' ? 'Equipamento condenado.' : null,
+          concludedAt: !refused && (map.closed || ['8', '9'].includes(sit)) ? (ready ?? out ?? entered) : null,
+          deliveredAt: status === 'entregue' ? (out ?? ready ?? entered) : null,
+          deliveryOpinion:
+            status === 'entregue' ? (sit === '11' ? 'Devolvido sem reparo.' : sit === '4' ? 'Equipamento condenado.' : null) : null,
+          cancelledAt: refused ? (out ?? ready ?? entered) : null,
+          cancelReason: refused ? `Orçamento recusado no SHOficina (${map.label.toLowerCase()}).` : null,
           generalDiscountType: 'valor',
           generalDiscountValue: discount,
           quoteStatus: approved ? 'aprovado' : refused ? 'recusado' : 'em_elaboracao',
@@ -791,7 +796,7 @@ export function importShOficina(opened: OpenedDatabase, s: ShSnapshot, ctx: ShIm
           .insert(serviceOrderEvents)
           .values({ id: newId(), orderId: id, at: atIso, userId: null, userName, kind, summary, deviceId: ctx.deviceId, ...extra })
           .run();
-      event(entered, 'importacao', `OS importada do SHOficina. Situação lá: ${map.label}.`, ctx.userName, { toStatus: map.status });
+      event(entered, 'importacao', `OS importada do SHOficina. Situação lá: ${map.label}.`, ctx.userName, { toStatus: status });
       for (const h of (historyByOrder.get(k) ?? []).sort((a, b) =>
         String(when(a.DATA_CADASTRO)).localeCompare(String(when(b.DATA_CADASTRO))),
       )) {

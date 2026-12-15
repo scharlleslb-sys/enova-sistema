@@ -274,6 +274,11 @@ export async function concludedOrdersCost(repos: Repositories, start: Date, end:
         if (i.kind === 'produto')
           partsCostCents += i.quantity * (i.unitCostCents ?? (await repos.products.findById(i.catalogId))?.costCents ?? 0);
     // Desconto geral fica com os serviços para que serviços + produtos = total.
+    if (o.status === 'recusada') {
+      // Só a taxa de avaliação: sem peças e sem produtos.
+      out.push({ order: o, finalCents: q.finalCents, productsCents: 0, partsCostCents: 0 });
+      continue;
+    }
     out.push({ order: o, finalCents: q.finalCents, productsCents: q.productsTotalCents - q.productsGroupDiscountCents, partsCostCents });
   }
   return out;

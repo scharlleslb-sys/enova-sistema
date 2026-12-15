@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
+  Checkbox,
   Anchor,
   Badge,
   Button,
@@ -122,7 +123,7 @@ export function OrderDetailPage() {
   if (detail.isError || !detail.data) return <Alert color="red">Ordem de serviço não encontrada.</Alert>;
   const d = detail.data;
   const o = d.order;
-  const final = o.status === 'entregue' || o.status === 'cancelada';
+  const final = o.status === 'entregue' || o.status === 'recusada' || o.status === 'cancelada';
 
   return (
     <>
@@ -165,8 +166,8 @@ export function OrderDetailPage() {
         </Group>
       </Group>
 
-      {o.status === 'cancelada' && (
-        <Alert color="red" mb="md" title={`Cancelada em ${formatDateTime(o.cancelledAt)}`}>
+      {(o.status === 'cancelada' || o.status === 'recusada') && (
+        <Alert color="red" mb="md" title={`${o.status === 'recusada' ? 'Recusada' : 'Cancelada'} em ${formatDateTime(o.cancelledAt)}`}>
           {o.cancelReason}
         </Alert>
       )}
@@ -182,7 +183,7 @@ export function OrderDetailPage() {
                 key={s}
                 size="xs"
                 color={OS_STATUS_BY_KEY[s].color}
-                variant={s === 'cancelada' ? 'outline' : 'filled'}
+                variant={s === 'cancelada' || s === 'recusada' ? 'outline' : 'filled'}
                 onClick={() => setTarget(s)}
               >
                 {OS_STATUS_BY_KEY[s].label}
@@ -304,7 +305,7 @@ function StockStatus({ detail, onChange }: { detail: OsDetailDTO; onChange(): vo
     },
     onError: notify.error,
   });
-  if (o.status === 'cancelada' || detail.quote.status === 'recusado') return null;
+  if (o.status === 'cancelada' || o.status === 'recusada' || detail.quote.status === 'recusado') return null;
   return (
     <Alert color={st.consumedAt ? 'green' : 'blue'} mb="md" icon={<IconBuildingWarehouse size={18} />}>
       <Group justify="space-between" gap="xs">
@@ -337,7 +338,7 @@ const REOPEN_TARGETS = [
 
 function ReopenModal({ detail, onClose, onDone }: { detail: OsDetailDTO; onClose(): void; onDone(): void }) {
   const o = detail.order;
-  const [to, setTo] = useState<(typeof REOPEN_TARGETS)[number]>(o.status === 'cancelada' ? 'em_avaliacao' : 'servico_em_andamento');
+  const [to, setTo] = useState<(typeof REOPEN_TARGETS)[number]>(o.status === 'entregue' ? 'servico_em_andamento' : 'em_avaliacao');
   const [reason, setReason] = useState('');
   const save = useMutation({
     mutationFn: () => call('orders.reopen', { id: o.id, version: o.version, to, reason }),
@@ -352,7 +353,8 @@ function ReopenModal({ detail, onClose, onDone }: { detail: OsDetailDTO; onClose
     <Modal opened onClose={onClose} title={`Reabrir OS nº ${o.number}`} centered>
       <Stack>
         <Text size="sm">
-          A OS está {o.status === 'entregue' ? 'entregue' : 'cancelada'}. O motivo fica no histórico da OS e na auditoria; nada é apagado.
+          A OS está {o.status === 'entregue' ? 'entregue' : o.status === 'recusada' ? 'recusada' : 'cancelada'}. O motivo fica no histórico
+          da OS e na auditoria; nada é apagado.
         </Text>
         <Select
           label="Voltar para o status"
@@ -610,19 +612,35 @@ function StatusModal({
 }) {
   const [note, setNote] = useState('');
   const [deliveredTo, setDeliveredTo] = useState('');
+  const [fee, setFee] = useState<number | null>(null);
+  const [receiveNow, setReceiveNow] = useState(true);
+  const [methodId, setMethodId] = useState<string | null>(null);
+  const requestId = useMemo(() => crypto.randomUUID(), [target]);
+  const refuse = target === 'recusada';
+  const methods = useQuery({ queryKey: ['paymentMethods'], queryFn: () => call('paymentMethods.list'), enabled: refuse });
   useEffect(() => {
     setNote('');
     setDeliveredTo(detail.customer.name);
+    setFee(null);
+    setReceiveNow(true);
+    setMethodId(null);
   }, [target, detail.customer.name]);
   const change = useMutation({
-    mutationFn: () =>
-      call('orders.changeStatus', {
+    mutationFn: async () => {
+      const feeCents = refuse ? (fee ?? 0) : null;
+      if (refuse && feeCents! > 0 && receiveNow && !methodId) throw new Error('Escolha a forma de pagamento da taxa de avaliação.');
+      const saved = await call('orders.changeStatus', {
         id: detail.order.id,
         version: detail.order.version,
         to: target!,
         note: note || null,
         deliveredTo: target === 'entregue' ? deliveredTo : null,
-      }),
+        evaluationFeeCents: feeCents,
+      });
+      if (refuse && feeCents! > 0 && receiveNow && methodId)
+        await call('payments.register', { orderId: saved.id, requestId, amountCents: feeCents!, methodId, confirmExcess: false });
+      return saved;
+    },
     onSuccess: (o) => {
       notify.ok(`OS nº ${o.number}: ${OS_STATUS_BY_KEY[o.status].label}.`);
       onClose();
@@ -653,8 +671,32 @@ function StatusModal({
             maxLength={160}
           />
         )}
+        {refuse && (
+          <>
+            <MoneyInput
+              label="Taxa de avaliação cobrada"
+              description="Deixe em branco se não cobrar. A taxa vira o valor da OS."
+              value={fee}
+              onChange={setFee}
+            />
+            {!!fee && fee > 0 && (
+              <>
+                <Checkbox label="Receber a taxa agora" checked={receiveNow} onChange={(e) => setReceiveNow(e.currentTarget.checked)} />
+                {receiveNow && (
+                  <Select
+                    label="Forma de pagamento"
+                    data={(methods.data ?? []).map((m) => ({ value: m.id, label: m.name }))}
+                    value={methodId}
+                    onChange={setMethodId}
+                    withAsterisk
+                  />
+                )}
+              </>
+            )}
+          </>
+        )}
         <Textarea
-          label={cancel ? 'Justificativa do cancelamento' : 'Observação (opcional)'}
+          label={cancel ? 'Justificativa do cancelamento' : refuse ? 'Motivo da recusa (opcional)' : 'Observação (opcional)'}
           withAsterisk={cancel}
           autosize
           minRows={2}

@@ -129,7 +129,7 @@ export function OrdersPage() {
                     </Table.Td>
                     <Table.Td>{formatDateTime(o.enteredAt)}</Table.Td>
                     <Table.Td>
-                      {o.status === 'entregue' || o.status === 'cancelada' ? (
+                      {o.status === 'entregue' || o.status === 'recusada' || o.status === 'cancelada' ? (
                         '—'
                       ) : (
                         <Text size="sm" c={o.daysSinceChange >= 7 ? 'orange.8' : undefined} fw={o.daysSinceChange >= 7 ? 600 : undefined}>
