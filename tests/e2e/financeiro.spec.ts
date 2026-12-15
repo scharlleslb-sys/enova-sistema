@@ -65,10 +65,10 @@ test('financeiro: taxa do cartão, compra a prazo, conta vencida no painel, paga
   await page.getByRole('button', { name: 'Taxa e prazo: Cartão de crédito' }).click();
   let dlg = page.getByRole('dialog', { name: 'Taxa e prazo: Cartão de crédito' });
   await dlg.getByLabel('Taxa da operadora (%)').fill('2,99');
-  await dlg.getByLabel('Dias até cair na conta').fill('30');
+  await dlg.getByLabel('Dias úteis até cair na conta').fill('30');
   await dlg.getByRole('button', { name: 'Salvar' }).click();
   await expect(page.getByText('Taxa de "Cartão de crédito" atualizada.')).toBeVisible();
-  await expect(page.getByRole('row', { name: /Cartão de crédito .*2,99% .*30 dia\(s\) depois/ })).toBeVisible();
+  await expect(page.getByRole('row', { name: /Cartão de crédito .*2,99% .*30 dia\(s\) útil\(eis\) depois/ })).toBeVisible();
 
   // Fornecedor e produto
   await page.getByLabel('Estoque').first().click();

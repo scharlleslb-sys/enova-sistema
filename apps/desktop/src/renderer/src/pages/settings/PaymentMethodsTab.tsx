@@ -94,7 +94,7 @@ export function PaymentMethodsTab() {
                   )}
                 </Group>
               </Table.Td>
-              <Table.Td>{m.settleDays ? `${m.settleDays} dia(s) depois` : 'No mesmo dia'}</Table.Td>
+              <Table.Td>{m.settleDays ? `${m.settleDays} dia(s) útil(eis) depois` : 'No mesmo dia'}</Table.Td>
               <Table.Td>
                 <Switch
                   checked={m.active}
@@ -152,8 +152,8 @@ function FeesModal({ method, onClose, onSaved }: { method: PaymentMethodDTO; onC
           data-autofocus
         />
         <NumberInput
-          label="Dias até cair na conta"
-          description="0 = no mesmo dia. Crédito costuma ser 30."
+          label="Dias úteis até cair na conta"
+          description="0 = no mesmo dia; 1 = próximo dia útil. Sábados, domingos e feriados nacionais não contam."
           min={0}
           max={365}
           allowDecimal={false}

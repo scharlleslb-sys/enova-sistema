@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, gte, isNull, lt, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, gte, isNull, lt, or, sql } from 'drizzle-orm';
 import type { AuditMeta, PaymentMethodRecord, PaymentMethodRepository, PaymentRecord, PaymentRepository } from '@enova/core';
 import type { Db } from './database';
 import { writeChange } from './repositories';
@@ -214,12 +214,24 @@ class SqlitePaymentRepository implements PaymentRepository {
   }
 
   async listWithoutCash() {
+    return (
+      this.db
+        .select()
+        .from(payments)
+        // Recebimentos importados de outro sistema (legacy_id) nunca entram no caixa.
+        .where(and(isNull(payments.cashSessionId), eq(payments.status, 'valido'), isNull(payments.legacyId)))
+        .orderBy(asc(payments.paidAt), asc(payments.receiptNumber))
+        .all()
+        .map((r) => this.map(r))
+    );
+  }
+
+  async listPaidOrSettlingBetween(from: Date, to: Date, fromDay: string) {
     return this.db
       .select()
       .from(payments)
-      // Recebimentos importados de outro sistema (legacy_id) nunca entram no caixa.
-      .where(and(isNull(payments.cashSessionId), eq(payments.status, 'valido'), isNull(payments.legacyId)))
-      .orderBy(asc(payments.paidAt), asc(payments.receiptNumber))
+      .where(and(lt(payments.paidAt, to.toISOString()), or(gte(payments.paidAt, from.toISOString()), gte(payments.availableOn, fromDay))))
+      .orderBy(asc(payments.paidAt))
       .all()
       .map((r) => this.map(r));
   }

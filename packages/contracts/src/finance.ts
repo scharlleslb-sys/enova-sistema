@@ -36,6 +36,48 @@ export function localDayStart(dayStr: string): Date {
 export function addDays(dayStr: string, days: number): string {
   return new Date(Date.parse(`${dayStr}T00:00:00.000Z`) + days * 86_400_000).toISOString().slice(0, 10);
 }
+/** Domingo de Páscoa (algoritmo de Meeus/Jones/Butcher), como AAAA-MM-DD. */
+function easter(year: number): string {
+  const a = year % 19;
+  const b = Math.floor(year / 100);
+  const c = year % 100;
+  const d = Math.floor(b / 4);
+  const e = b % 4;
+  const f = Math.floor((b + 8) / 25);
+  const g = Math.floor((b - f + 1) / 3);
+  const h = (19 * a + b - d - g + 15) % 30;
+  const i = Math.floor(c / 4);
+  const k = c % 4;
+  const l = (32 + 2 * e + 2 * i - h - k) % 7;
+  const m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const month = Math.floor((h + l - 7 * m + 114) / 31);
+  const day = ((h + l - 7 * m + 114) % 31) + 1;
+  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+/** Feriados nacionais em que os bancos não compensam (fixos, Carnaval, Sexta-feira Santa e Corpus Christi). */
+export function bankHolidays(year: number): Set<string> {
+  const fixed = ['01-01', '04-21', '05-01', '09-07', '10-12', '11-02', '11-15', '11-20', '12-25'].map((d) => `${year}-${d}`);
+  const p = easter(year);
+  return new Set([...fixed, addDays(p, -48), addDays(p, -47), addDays(p, -2), addDays(p, 60)]);
+}
+
+/** É dia útil bancário (segunda a sexta, fora dos feriados nacionais)? */
+export function isBusinessDay(dayStr: string): boolean {
+  const wd = new Date(`${dayStr}T00:00:00.000Z`).getUTCDay();
+  return wd !== 0 && wd !== 6 && !bankHolidays(Number(dayStr.slice(0, 4))).has(dayStr);
+}
+
+/** Soma dias úteis a um dia local (0 = o próprio dia). */
+export function addBusinessDays(dayStr: string, days: number): string {
+  let d = dayStr;
+  for (let n = 0; n < days; ) {
+    d = addDays(d, 1);
+    if (isBusinessDay(d)) n += 1;
+  }
+  return d;
+}
+
 /** "2026-12-14" → "14/12/2026". */
 export function formatDay(dayStr: string): string {
   const [y, m, d] = dayStr.split('-');

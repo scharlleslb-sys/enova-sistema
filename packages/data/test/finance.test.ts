@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
-import { companyInputSchema, customerInputSchema, equipmentInputSchema, schemas, type OsStatusKey } from '@enova/contracts';
+import {
+  addBusinessDays,
+  companyInputSchema,
+  customerInputSchema,
+  equipmentInputSchema,
+  schemas,
+  type OsStatusKey,
+} from '@enova/contracts';
 import { AppError } from '@enova/core';
 import { setup, withAdmin, type Env } from './helpers';
 
@@ -245,7 +252,7 @@ describe('financeiro: taxas de cartão, faturamento e recebimento', () => {
     const m = await methods(env, ctx);
     await env.payments.setMethodFees(
       ctx,
-      schemas['paymentMethods.setFees'].parse({ id: m.credito.id, version: m.credito.version, feeBp: 299, settleDays: 30 }),
+      schemas['paymentMethods.setFees'].parse({ id: m.credito.id, version: m.credito.version, feeBp: 299, settleDays: 1 }),
     );
 
     const a = await orderWithService(env, ctx, 50000, 'Ana Prado');
@@ -253,7 +260,12 @@ describe('financeiro: taxas de cartão, faturamento e recebimento', () => {
     await approve(env, ctx, a.id);
     await approve(env, ctx, b.id);
     const p = await pay(env, ctx, a.id, m.credito.id, 50000);
-    expect(p).toMatchObject({ feeCents: 1495, availableOn: '2027-01-13' });
+    expect(p).toMatchObject({ feeCents: 1495, availableOn: '2026-12-15' }); // próximo dia útil
+    // Dias úteis: sexta 18/12 + 1 → segunda 21/12; quinta 24/12 + 1 → segunda 28/12 (Natal)
+    expect(addBusinessDays('2026-12-18', 1)).toBe('2026-12-21');
+    expect(addBusinessDays('2026-12-24', 1)).toBe('2026-12-28');
+    expect(addBusinessDays('2027-02-05', 1)).toBe('2027-02-10'); // Carnaval 08 e 09/02/2027
+    expect(addBusinessDays('2027-02-05', 2)).toBe('2027-02-11');
     await pay(env, ctx, b.id, m.pix.id, 10000);
     await go(env, ctx, a.id, 'em_avaliacao');
     await go(env, ctx, a.id, 'servico_em_andamento');
@@ -270,16 +282,23 @@ describe('financeiro: taxas de cartão, faturamento e recebimento', () => {
 
     const o = await overview(env, ctx);
     expect(o.billing).toMatchObject({ totalCents: 50000, servicesCents: 50000, productsCents: 0, orders: 1 });
-    expect(o.receivedCents).toBe(60000);
-    expect(o.feesCents).toBe(1495);
-    expect(o.receivedNetCents).toBe(58505);
+    // O cartão só entra no recebido no dia em que cai na conta (15/12); hoje entra só o PIX
+    expect(o.receivedCents).toBe(10000);
     expect(o.pending.ordersCents).toBe(20000); // OS B: 300 − 100
     expect(o.toSettle).toEqual({
       totalNetCents: 48505,
-      items: [{ day: '2027-01-13', grossCents: 50000, feeCents: 1495, netCents: 48505, count: 1 }],
+      items: [{ day: '2026-12-15', grossCents: 50000, feeCents: 1495, netCents: 48505, count: 1 }],
     });
-    expect(o.byMethod.find((g) => g.label === 'Cartão de crédito')).toMatchObject({ amountCents: 50000, feeCents: 1495, netCents: 48505 });
-    expect(o.incomeByCategory).toEqual([expect.objectContaining({ label: 'Ordens de serviço', amountCents: 60000 })]);
+    const o15 = await overview(env, ctx, TODAY, '2026-12-15');
+    expect(o15.receivedCents).toBe(60000);
+    expect(o15.feesCents).toBe(1495);
+    expect(o15.receivedNetCents).toBe(58505);
+    expect(o15.byMethod.find((g) => g.label === 'Cartão de crédito')).toMatchObject({
+      amountCents: 50000,
+      feeCents: 1495,
+      netCents: 48505,
+    });
+    expect(o15.incomeByCategory).toEqual([expect.objectContaining({ label: 'Ordens de serviço', amountCents: 60000 })]);
 
     // Estorno sai do recebido
     await env.payments.reverse(ctx, schemas['payments.reverse'].parse({ id: p.id, reason: 'Cliente desistiu' }));

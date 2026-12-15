@@ -349,3 +349,8 @@ Igual à Etapa 1 (`pnpm dev`). A migration `0001_dados_empresa` é aplicada auto
 
 ### Ajustes 0.3.6 (2026-12-15)
 - Orçamento recusado com o equipamento aguardando retirada: "Aguardando aprovação" pode ir para "Cliente avisado", e "Cliente avisado" / "Pronta para retirada" podem ir para "Recusada" (com a taxa de avaliação) quando o cliente busca.
+
+### Ajustes 0.3.7 (2026-12-15)
+- Prazo das formas de pagamento em dias úteis (sem sábado, domingo e feriados nacionais, incluindo Carnaval, Sexta-feira Santa e Corpus Christi). Cartões de crédito e débito passam a 1 dia útil (migration 0016, só onde estava 0).
+- Financeiro e Início contam o recebimento no dia em que o dinheiro cai na conta (cartão: próximo dia útil). Até lá ele aparece em "Cartões a cair na conta".
+- Correção pedida pelo Scharlles: OS 579, 583 e 584 entregues e recebidas em 11/12/2026 (no SHOficina constava o encerramento em 15/12), com registro no histórico das OS.

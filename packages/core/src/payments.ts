@@ -7,6 +7,7 @@ import {
   formatDocument,
   formatMoney,
   formatPercent,
+  addBusinessDays,
   addDays,
   localDay,
   OS_STATUS_BY_KEY,
@@ -359,7 +360,7 @@ export class PaymentService {
         action: 'pagamentos.forma_taxa',
         entity: 'payment_methods',
         entityId: m.id,
-        summary: `"${m.name}": taxa ${formatPercent(input.feeBp)} e ${input.settleDays} dia(s) para cair na conta (antes ${formatPercent(m.feeBp)} e ${m.settleDays} dia(s)). Vale para os próximos recebimentos.`,
+        summary: `"${m.name}": taxa ${formatPercent(input.feeBp)} e ${input.settleDays} dia(s) útil(eis) para cair na conta (antes ${formatPercent(m.feeBp)} e ${m.settleDays} dia(s) útil(eis)). Vale para os próximos recebimentos.`,
       });
       return toMethodDTO(saved);
     });
@@ -413,7 +414,8 @@ export class PaymentService {
           receivedByName: ctx.userName,
           // Taxa e prazo da forma de pagamento valem como estavam neste momento.
           feeCents: Math.round((input.amountCents * method.feeBp) / 10_000),
-          availableOn: addDays(localDay(paidAt), method.settleDays),
+          // Prazo em dias úteis (cartão cai na conta no próximo dia útil, por exemplo).
+          availableOn: addBusinessDays(localDay(paidAt), method.settleDays),
         },
         meta(ctx, at),
       );

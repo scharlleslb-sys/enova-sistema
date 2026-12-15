@@ -569,6 +569,8 @@ export interface PaymentRepository {
   listWithoutCash(): Promise<PaymentRecord[]>;
   /** Pagamentos (válidos e estornados) com data de pagamento em [from, to). */
   listPaidBetween(from: Date, to: Date): Promise<PaymentRecord[]>;
+  /** Pagos antes de `to` que foram pagos a partir de `from` ou caem na conta a partir do dia `fromDay`. */
+  listPaidOrSettlingBetween(from: Date, to: Date, fromDay: string): Promise<PaymentRecord[]>;
   /** Pagamentos válidos que ficam disponíveis na conta depois do dia informado (AAAA-MM-DD). */
   listAvailableAfter(day: string): Promise<PaymentRecord[]>;
 }

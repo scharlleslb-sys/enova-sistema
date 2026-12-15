@@ -165,13 +165,21 @@ async function createBill(
  * Lançamentos efetivos do período: recebimentos de OS, entradas e saídas avulsas do caixa (inclusive contas quitadas
  * pelo caixa) e contas quitadas fora do caixa. Sangria e suprimento não entram (só mudam o dinheiro de lugar).
  */
+/** Quando o recebimento entra no financeiro: na data em que cai na conta, se for depois do dia do pagamento. */
+export function receivedAt(p: { paidAt: Date; availableOn: string | null }): Date {
+  return p.availableOn && p.availableOn > localDay(p.paidAt) ? localDayStart(p.availableOn) : p.paidAt;
+}
+
 export async function ledgerBetween(repos: Repositories, from: Date, to: Date): Promise<LedgerEntryDTO[]> {
   const out: LedgerEntryDTO[] = [];
-  for (const p of await repos.payments.listPaidBetween(from, to)) {
+  // Recebimento conta no dia em que o dinheiro cai na conta (cartão: próximo dia útil), não no dia da venda.
+  for (const p of await repos.payments.listPaidOrSettlingBetween(from, to, localDay(from))) {
     if (p.status !== 'valido') continue;
+    const at = receivedAt(p);
+    if (at < from || at >= to) continue;
     const o = await repos.orders.findById(p.orderId);
     out.push({
-      at: p.paidAt.toISOString(),
+      at: at.toISOString(),
       type: 'receita',
       origin: 'os',
       originLabel: `OS nº ${o?.number ?? '?'}`,
