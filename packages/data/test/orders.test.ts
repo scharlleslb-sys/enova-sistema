@@ -159,7 +159,7 @@ describe('ordens de serviço', () => {
     expect(d.events.filter((x) => x.kind === 'status')).toHaveLength(path.length);
     expect(d.events[0]).toMatchObject({
       kind: 'entrega',
-      summary: 'Equipamento entregue a Ana (esposa).',
+      summary: 'Equipamento entregue a Ana (esposa). Valores acertados.',
       fromStatus: 'pronta_para_retirada',
       toStatus: 'entregue',
     });

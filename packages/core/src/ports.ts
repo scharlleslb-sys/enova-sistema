@@ -306,6 +306,7 @@ export interface OrderRecord extends Partial<OrderQuoteFields> {
   concludedAt: Date | null;
   deliveredAt: Date | null;
   deliveredTo: string | null;
+  deliveryOpinion: string | null;
   cancelledAt: Date | null;
   cancelReason: string | null;
   createdBy: string | null;
@@ -354,6 +355,7 @@ export type OrderPatch = Partial<
     | 'concludedAt'
     | 'deliveredAt'
     | 'deliveredTo'
+    | 'deliveryOpinion'
     | 'cancelledAt'
     | 'cancelReason'
   > &

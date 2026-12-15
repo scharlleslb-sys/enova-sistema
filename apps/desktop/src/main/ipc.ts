@@ -331,6 +331,15 @@ function buildRegistry(): Registry {
         return { filePath };
       },
     },
+    'orders.deliveryTerm': {
+      access: 'session',
+      handle: async (input, { rt, ctx }) => {
+        const issued = await rt.orders.deliveryTerm(ctx, input.id);
+        const filePath = rt.files.absolute(issued.relativePath);
+        await shell.openPath(filePath);
+        return { filePath };
+      },
+    },
     'orders.printReport': {
       access: 'session',
       handle: async (input, { rt, ctx }) => {

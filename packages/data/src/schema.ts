@@ -369,6 +369,8 @@ export const serviceOrders = sqliteTable(
     concludedAt: text('concluded_at'),
     deliveredAt: text('delivered_at'),
     deliveredTo: text('delivered_to'),
+    /** Parecer técnico de entrega (Etapa 9). */
+    deliveryOpinion: text('delivery_opinion'),
     cancelledAt: text('cancelled_at'),
     cancelReason: text('cancel_reason'),
     // Etapa 6: orçamento (descontos por grupo e geral, aprovação)

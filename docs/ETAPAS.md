@@ -301,7 +301,7 @@ Igual à Etapa 1 (`pnpm dev`). A migration `0001_dados_empresa` é aplicada auto
 - Menu **Laudos**: lista com filtros, novo laudo avulso, editor do rascunho, emissão (trava o laudo), cancelamento com motivo e PDF.
 - Menu **Garantias**: lista por situação (vigente, vencendo, vencida, em análise, encerrada), garantia avulsa, edição, termos padrão, solicitações com análise e parecer, encerramento e comprovante em PDF.
 - Garantias geradas automaticamente na entrega da OS.
-- Aba "Laudos e garantias" na OS (botão "Criar laudo técnico") e abas Laudos/Garantias no equipamento.
+- Entrega da OS (pedido do Scharlles): ao clicar em Entregue abre a janela de entrega com quem retirou, parecer técnico de entrega e conferência dos valores (receber o que falta ali mesmo ou confirmar entrega com valor pendente). As garantias são geradas na hora e ficam em Garantias. Gera o termo de entrega em PDF (laudo, serviços e produtos, parecer, garantias com o termo padrão, pagamentos e declaração de valores acertados). Botão "Termo de entrega" na OS entregue. A aba "Laudos e garantias" saiu da OS; abas Laudos/Garantias continuam no equipamento.
 - Alertas no painel.
 - Arquivos: `packages/contracts/src/aftersales.ts`, `packages/core/src/aftersales.ts`, `packages/data/src/repositories-aftersales.ts`, migration `0009_laudos_garantias.sql`, `apps/desktop/src/renderer/src/pages/aftersales/*`.
 - Testes: `packages/data/test/aftersales.test.ts`, `tests/e2e/laudos-garantias.spec.ts`.

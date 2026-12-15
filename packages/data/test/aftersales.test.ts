@@ -35,8 +35,8 @@ async function scenario(env: Env, ctx: Ctx) {
 }
 
 const version = async (env: Env, ctx: Ctx, id: string) => (await env.orders.get(ctx, id)).order.version;
-const go = async (env: Env, ctx: Ctx, id: string, to: OsStatusKey) =>
-  env.orders.changeStatus(ctx, schemas['orders.changeStatus'].parse({ id, version: await version(env, ctx, id), to }));
+const go = async (env: Env, ctx: Ctx, id: string, to: OsStatusKey, extra: Record<string, unknown> = {}) =>
+  env.orders.changeStatus(ctx, schemas['orders.changeStatus'].parse({ id, version: await version(env, ctx, id), to, ...extra }));
 
 describe('laudos técnicos', () => {
   it('cria a partir da OS, edita o rascunho, emite (travado), gera PDF e cancela com motivo', async () => {
@@ -101,7 +101,24 @@ describe('garantias', () => {
       ctx,
       schemas['quotes.decide'].parse({ orderId: os.id, version: await version(env, ctx, os.id), decision: 'aprovado', customerName: 'João', channel: 'presencial' }),
     );
-    for (const st of ['em_avaliacao', 'servico_em_andamento', 'servico_concluido', 'pronta_para_retirada', 'entregue'] as const) await go(env, ctx, os.id, st);
+    for (const st of ['em_avaliacao', 'servico_em_andamento', 'servico_concluido', 'pronta_para_retirada'] as const) await go(env, ctx, os.id, st);
+    // Entrega com saldo a receber precisa de confirmação; termo só depois de entregue
+    expect(await fail(go(env, ctx, os.id, 'entregue'))).toMatch(/Ainda faltam R\$\s800,00 a receber/);
+    expect(await fail(env.orders.deliveryTerm(ctx, os.id))).toMatch(/depois que a OS é entregue/);
+    const methods = await env.payments.listMethods(ctx);
+    await env.payments.register(
+      ctx,
+      schemas['payments.register'].parse({ orderId: os.id, requestId: randomUUID(), methodId: methods.find((m) => m.kind === 'pix')!.id, amountCents: 80000 }),
+    );
+    const delivered = await go(env, ctx, os.id, 'entregue', { deliveryOpinion: 'Tela nova testada, sem pixels mortos.' });
+    expect(delivered.deliveryOpinion).toBe('Tela nova testada, sem pixels mortos.');
+    const term = await env.orders.deliveryTerm(ctx, os.id);
+    const html = new TextDecoder().decode(env.files.files.get(term.relativePath));
+    expect(html).toContain('Termo de entrega do equipamento');
+    expect(html).toContain('Tela nova testada, sem pixels mortos.');
+    expect(html).toContain('todos os valores foram acertados');
+    expect(html).toContain('Para usar a garantia, apresente este comprovante com o equipamento.');
+    expect(html).toContain('Troca de tela');
 
     let list = await env.aftersales.listWarranties(ctx, schemas['warranties.list'].parse({ orderId: os.id }));
     expect(list.items.map((w) => [w.description, w.days, w.endDate, w.status])).toEqual([
@@ -111,7 +128,7 @@ describe('garantias', () => {
     // Reabrir e entregar de novo não duplica
     await env.orders.reopen(ctx, schemas['orders.reopen'].parse({ id: os.id, version: await version(env, ctx, os.id), to: 'servico_concluido', reason: 'Ajuste final' }));
     await go(env, ctx, os.id, 'pronta_para_retirada');
-    await go(env, ctx, os.id, 'entregue');
+    await go(env, ctx, os.id, 'entregue', { deliveryOpinion: 'Ok.' });
     list = await env.aftersales.listWarranties(ctx, schemas['warranties.list'].parse({ orderId: os.id }));
     expect(list.total).toBe(2);
 

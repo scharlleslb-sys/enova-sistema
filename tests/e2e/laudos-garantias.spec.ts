@@ -75,11 +75,33 @@ test('laudos e garantias: laudo pela OS, emissão trava o laudo, garantia avulsa
   await page.getByRole('button', { name: 'Abrir OS' }).click();
   await expect(page.getByRole('heading', { name: 'OS nº 1' })).toBeVisible();
 
-  // Laudo técnico a partir da OS
-  await page.getByRole('tab', { name: 'Laudos e garantias' }).click();
-  await page.getByRole('button', { name: 'Criar laudo técnico' }).click();
+  // Entrega: parecer técnico, valores e termo de entrega
+  for (const st of ['Em avaliação', 'Serviço em andamento', 'Serviço concluído', 'Pronta para retirada']) {
+    await page.getByRole('button', { name: st, exact: true }).click();
+    await page.getByRole('dialog', { name: 'Mudar status da OS nº 1' }).getByRole('button', { name: 'Confirmar' }).click();
+    await expect(page.getByText(`OS nº 1: ${st}.`)).toBeVisible();
+  }
+  await page.getByRole('button', { name: 'Entregue', exact: true }).click();
+  dlg = page.getByRole('dialog', { name: 'Entregar a OS nº 1' });
+  await expect(dlg.getByText('Todos os valores foram acertados.')).toBeVisible();
+  await dlg.getByLabel(/^Parecer técnico de entrega/).fill('Equipamento testado e funcionando.');
+  await page.screenshot({ path: 'test-results/90-entrega.png' });
+  await dlg.getByRole('button', { name: 'Entregar e gerar termo' }).click();
+  // Sem os Dados da Empresa a OS é entregue, mas o termo avisa o que falta
+  await expect(page.getByText(/^OS nº 1 entregue, mas o termo de entrega não foi gerado: Cadastre os Dados da Empresa/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Termo de entrega' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Laudos e garantias' })).toHaveCount(0);
+
+  // Laudo técnico avulso pelo menu
+  await page.getByLabel('Laudos').first().click();
+  await page.getByRole('button', { name: 'Novo laudo' }).click();
+  dlg = page.getByRole('dialog', { name: 'Novo laudo técnico' });
+  await dlg.getByLabel(/^Cliente/).fill('Paula');
+  await page.getByRole('option', { name: /Paula Reis/ }).click();
+  await dlg.getByLabel('Equipamento').click();
+  await page.getByRole('option', { name: /Lenovo/ }).click();
+  await dlg.getByRole('button', { name: 'Criar laudo' }).click();
   await expect(page.getByRole('heading', { name: 'Laudo técnico nº 1' })).toBeVisible();
-  await expect(page.getByRole('textbox', { name: 'Defeito relatado' })).toHaveValue('Não liga.');
   await page.getByRole('textbox', { name: 'Diagnóstico' }).fill('Curto no circuito de carga.');
   await page.getByRole('textbox', { name: 'Parecer técnico' }).fill('Reparo viável com troca do CI de carga.');
   await page.getByRole('button', { name: 'Salvar rascunho' }).click();

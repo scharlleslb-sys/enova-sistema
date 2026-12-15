@@ -132,6 +132,7 @@ export interface OsDTO extends OsListItemDTO {
   concludedAt: string | null;
   deliveredAt: string | null;
   deliveredTo: string | null;
+  deliveryOpinion: string | null;
   cancelledAt: string | null;
   cancelReason: string | null;
   openedByName: string | null;
@@ -191,6 +192,10 @@ export const orderSchemas = {
       note: optText(1000),
       /** Quem retirou o equipamento (na entrega). */
       deliveredTo: optText(160),
+      /** Parecer técnico de entrega. */
+      deliveryOpinion: optText(6000),
+      /** Entrega com saldo a receber: precisa confirmar. */
+      acceptPending: z.boolean().default(false),
     })
     .superRefine((v, ctx) => {
       if (v.to === 'cancelada' && (!v.note || v.note.length < 5))
@@ -224,6 +229,7 @@ export const orderSchemas = {
     reason: z.string().trim().min(5, 'Escreva o motivo da reabertura (mínimo 5 letras).').max(1000),
   }),
   'orders.print': z.object({ id }),
+  'orders.deliveryTerm': z.object({ id }),
   'orders.printReport': z.object({ id }),
   'orders.counts': z.object({}).optional(),
   'orders.openForEquipment': z.object({ equipmentId: id }),
@@ -238,6 +244,7 @@ export interface OrderOutputs {
   'orders.reopen': OsDTO;
   'orders.addPhotos': PhotoDTO[];
   'orders.print': { filePath: string };
+  'orders.deliveryTerm': { filePath: string };
   'orders.printReport': { filePath: string };
   'orders.counts': OsCountsDTO;
   'orders.openForEquipment': OsListItemDTO[];

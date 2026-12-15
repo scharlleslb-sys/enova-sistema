@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   Anchor,
@@ -9,6 +9,7 @@ import {
   List,
   Loader,
   Modal,
+  Radio,
   Select,
   SimpleGrid,
   Spoiler,
@@ -30,7 +31,6 @@ import {
   IconFileTypePdf,
   IconHistory,
   IconCash,
-  IconCertificate,
   IconPhoto,
   IconReceipt,
   IconTool,
@@ -64,8 +64,7 @@ import { ItemsPanel } from './ItemsPanel';
 import { QuotePanel } from './QuotePanel';
 import { PaymentsPanel } from './PaymentsPanel';
 import { RichTextField, toEditorHtml } from '../../components/RichTextField';
-import { ReportsTable } from '../aftersales/TechReportsPage';
-import { WarrantiesTable } from '../aftersales/WarrantiesPage';
+import { MoneyInput } from '../../components/MoneyInput';
 
 function Field({ label, value }: { label: string; value: string | null | undefined }) {
   return (
@@ -108,6 +107,15 @@ export function OrderDetailPage() {
     onError: notify.error,
   });
 
+  const term = useMutation({
+    mutationFn: () => call('orders.deliveryTerm', { id }),
+    onSuccess: () => {
+      refresh();
+      notify.ok('Termo de entrega gerado e guardado na pasta OrdensServico.');
+    },
+    onError: notify.error,
+  });
+
   if (detail.isLoading) return <Loader />;
   if (detail.isError || !detail.data) return <Alert color="red">Ordem de serviço não encontrada.</Alert>;
   const d = detail.data;
@@ -142,6 +150,11 @@ export function OrderDetailPage() {
           {final && session.can('os.reabrir') && (
             <Button variant="light" color="orange" leftSection={<IconRefresh size={16} />} onClick={() => setReopening(true)}>
               Reabrir OS
+            </Button>
+          )}
+          {o.status === 'entregue' && (
+            <Button variant="default" leftSection={<IconFileTypePdf size={16} />} onClick={() => term.mutate()} loading={term.isPending}>
+              Termo de entrega
             </Button>
           )}
           <Button variant="default" leftSection={<IconFileTypePdf size={16} />} onClick={() => print.mutate()} loading={print.isPending}>
@@ -228,9 +241,6 @@ export function OrderDetailPage() {
           <Tabs.Tab value="fotos" leftSection={<IconPhoto size={16} />}>
             Fotos ({d.photos.length})
           </Tabs.Tab>
-          <Tabs.Tab value="laudos" leftSection={<IconCertificate size={16} />}>
-            Laudos e garantias
-          </Tabs.Tab>
           <Tabs.Tab value="historico" leftSection={<IconHistory size={16} />}>
             Histórico ({d.events.length})
           </Tabs.Tab>
@@ -258,15 +268,16 @@ export function OrderDetailPage() {
         <Tabs.Panel value="fotos">
           <PhotosPanel equipmentId={d.equipment.id} orderId={o.id} photos={d.photos} editable={!final && session.can('os.editar')} />
         </Tabs.Panel>
-        <Tabs.Panel value="laudos">
-          <AftersalesPanel orderId={o.id} />
-        </Tabs.Panel>
         <Tabs.Panel value="historico">
           <EventsCard detail={d} />
         </Tabs.Panel>
       </Tabs>
 
-      <StatusModal detail={d} target={target} onClose={() => setTarget(null)} onDone={refresh} />
+      {target === 'entregue' ? (
+        <DeliveryModal detail={d} onClose={() => setTarget(null)} onDone={refresh} />
+      ) : (
+        <StatusModal detail={d} target={target} onClose={() => setTarget(null)} onDone={refresh} />
+      )}
       {reopening && <ReopenModal detail={d} onClose={() => setReopening(false)} onDone={refresh} />}
     </>
   );
@@ -662,33 +673,148 @@ function StatusModal({
   );
 }
 
-function AftersalesPanel({ orderId }: { orderId: string }) {
-  const navigate = useNavigate();
-  const session = useSession();
-  const create = useMutation({
-    mutationFn: () => call('techReports.fromOrder', { orderId }),
-    onSuccess: (r) => navigate(`/laudos/${r.id}`),
-    onError: (e) => notify.error(e),
+/** Entrega: parecer técnico, conferência de valores, garantias e termo de entrega em PDF. */
+function DeliveryModal({ detail, onClose, onDone }: { detail: OsDetailDTO; onClose(): void; onDone(): void }) {
+  const o = detail.order;
+  const f = detail.financial;
+  const requestId = useMemo(() => crypto.randomUUID(), []);
+  const [deliveredTo, setDeliveredTo] = useState(detail.customer.name);
+  const [opinion, setOpinion] = useState('');
+  const [mode, setMode] = useState<'receber' | 'pendente'>('receber');
+  const [amount, setAmount] = useState<number | null>(f.balanceCents || null);
+  const [methodId, setMethodId] = useState<string | null>(null);
+  const methods = useQuery({ queryKey: ['paymentMethods'], queryFn: () => call('paymentMethods.list'), enabled: f.balanceCents > 0 });
+  const pending = f.balanceCents > 0;
+
+  const deliver = useMutation({
+    mutationFn: async () => {
+      let remaining = f.balanceCents;
+      if (pending && mode === 'receber') {
+        if (!methodId) throw new Error('Escolha a forma de pagamento.');
+        if (!amount || amount <= 0) throw new Error('Informe o valor recebido.');
+        if (amount > f.balanceCents) throw new Error(`O valor passa do que falta receber (${formatMoney(f.balanceCents)}).`);
+        await call('payments.register', { orderId: o.id, requestId, amountCents: amount, methodId, confirmExcess: false });
+        remaining -= amount;
+        if (remaining > 0)
+          throw new Error(
+            `Pagamento registrado. Ainda faltam ${formatMoney(remaining)}: receba o restante ou escolha entregar com valor pendente.`,
+          );
+      }
+      const fresh = await call('orders.get', { id: o.id });
+      const saved = await call('orders.changeStatus', {
+        id: o.id,
+        version: fresh.order.version,
+        to: 'entregue',
+        deliveredTo,
+        deliveryOpinion: opinion.trim(),
+        acceptPending: pending && mode === 'pendente',
+      });
+      try {
+        await call('orders.deliveryTerm', { id: o.id });
+        return { saved, termError: null as string | null };
+      } catch (e) {
+        return { saved, termError: e instanceof Error ? e.message : String(e) };
+      }
+    },
+    onSuccess: ({ saved, termError }) => {
+      if (termError) notify.warn(`OS nº ${saved.number} entregue, mas o termo de entrega não foi gerado: ${termError}`);
+      else notify.ok(`OS nº ${saved.number} entregue. Termo de entrega gerado e guardado na pasta OrdensServico.`);
+      onClose();
+      onDone();
+    },
+    onError: (e) => {
+      notify.error(e);
+      onDone();
+    },
   });
+
   return (
-    <Stack>
-      <Card withBorder>
-        <Group justify="space-between" mb="sm">
-          <Title order={5}>Laudos técnicos</Title>
-          {session.can('laudos.cadastrar') && (
-            <Button size="xs" leftSection={<IconCertificate size={14} />} loading={create.isPending} onClick={() => create.mutate()}>
-              Criar laudo técnico
-            </Button>
+    <Modal opened onClose={onClose} title={`Entregar a OS nº ${o.number}`} centered size="lg">
+      <Stack>
+        <TextInput
+          label="Quem retirou o equipamento"
+          value={deliveredTo}
+          onChange={(e) => setDeliveredTo(e.currentTarget.value)}
+          maxLength={160}
+        />
+        <Textarea
+          label="Parecer técnico de entrega"
+          description="Como o equipamento está sendo entregue: testes feitos, funcionamento e recomendações ao cliente."
+          withAsterisk
+          autosize
+          minRows={3}
+          value={opinion}
+          onChange={(e) => setOpinion(e.currentTarget.value)}
+          maxLength={6000}
+          data-autofocus
+        />
+        <Card withBorder padding="sm">
+          <Text fw={600} size="sm" mb={4}>
+            Valores
+          </Text>
+          <SimpleGrid cols={3}>
+            <Text size="sm">
+              Valor final
+              <br />
+              <strong>{formatMoney(f.totalCents)}</strong>
+            </Text>
+            <Text size="sm">
+              Pago
+              <br />
+              <strong>{formatMoney(f.paidCents)}</strong>
+            </Text>
+            <Text size="sm" c={pending ? 'red.7' : 'green.8'}>
+              {pending ? 'Falta receber' : 'Saldo'}
+              <br />
+              <strong>{formatMoney(f.balanceCents)}</strong>
+            </Text>
+          </SimpleGrid>
+          {pending ? (
+            <Stack gap="xs" mt="sm">
+              <Radio.Group value={mode} onChange={(v) => setMode(v as 'receber' | 'pendente')}>
+                <Stack gap={6}>
+                  <Radio value="receber" label="Receber agora" />
+                  <Radio value="pendente" label="Entregar com valor pendente (o cliente paga depois)" />
+                </Stack>
+              </Radio.Group>
+              {mode === 'receber' && (
+                <SimpleGrid cols={2}>
+                  <MoneyInput label="Valor recebido" withAsterisk value={amount} onChange={setAmount} />
+                  <Select
+                    label="Forma de pagamento"
+                    withAsterisk
+                    data={(methods.data ?? []).map((m) => ({ value: m.id, label: m.name }))}
+                    value={methodId}
+                    onChange={setMethodId}
+                    allowDeselect={false}
+                  />
+                </SimpleGrid>
+              )}
+            </Stack>
+          ) : (
+            <Text size="sm" c="green.8" mt="xs">
+              Todos os valores foram acertados.
+            </Text>
           )}
+        </Card>
+        <Text size="sm" c="dimmed">
+          Cada serviço e produto ganha a sua garantia, com o prazo do cadastro (ou o prazo padrão da empresa). Elas ficam registradas em
+          Garantias e aparecem no termo de entrega.
+        </Text>
+        <Group justify="flex-end">
+          <Button variant="default" onClick={onClose}>
+            Voltar
+          </Button>
+          <Button
+            color={OS_STATUS_BY_KEY.entregue.color}
+            loading={deliver.isPending}
+            disabled={opinion.trim().length < 5}
+            onClick={() => deliver.mutate()}
+          >
+            Entregar e gerar termo
+          </Button>
         </Group>
-        <ReportsTable filter={{ orderId }} />
-      </Card>
-      <Card withBorder>
-        <Title order={5} mb="sm">
-          Garantias
-        </Title>
-        <WarrantiesTable filter={{ orderId }} />
-      </Card>
-    </Stack>
+      </Stack>
+    </Modal>
   );
 }

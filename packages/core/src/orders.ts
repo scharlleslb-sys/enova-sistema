@@ -2,6 +2,9 @@ import {
   ACCESSORIES,
   computeTotals,
   financialSummary,
+  formatDay,
+  localDay,
+  WARRANTY_ITEM_KINDS,
   richTextToHtml,
   richTextToPlain,
   formatMoney,
@@ -110,6 +113,7 @@ export class OrderService {
       concludedAt: r.concludedAt?.toISOString() ?? null,
       deliveredAt: r.deliveredAt?.toISOString() ?? null,
       deliveredTo: r.deliveredTo,
+      deliveryOpinion: r.deliveryOpinion,
       cancelledAt: r.cancelledAt?.toISOString() ?? null,
       cancelReason: r.cancelReason,
       openedByName: r.openedByName,
@@ -285,6 +289,7 @@ export class OrderService {
           concludedAt: null,
           deliveredAt: null,
           deliveredTo: null,
+          deliveryOpinion: null,
           cancelledAt: null,
           cancelReason: null,
         },
@@ -396,9 +401,17 @@ export class OrderService {
       }
       const patch: OrderPatch = { status: input.to, statusChangedAt: at };
       if (input.to === 'servico_concluido' && !r.concludedAt) patch.concludedAt = at;
+      let pendingCents = 0;
       if (input.to === 'entregue') {
         patch.deliveredAt = at;
         patch.deliveredTo = input.deliveredTo ?? r.customerName;
+        patch.deliveryOpinion = input.deliveryOpinion ?? null;
+        const quote = toQuoteDTO(r, (await repos.orderItems.listByOrder(r.id)).map(toItemDTO));
+        pendingCents = financialSummary(quote.finalCents, (await repos.payments.listByOrder(r.id)).map(toPaymentDTO)).balanceCents;
+        if (pendingCents > 0 && !input.acceptPending)
+          throw errors.invalidState(
+            `Ainda faltam ${formatMoney(pendingCents)} a receber nesta OS. Registre o pagamento ou confirme a entrega com valor pendente.`,
+          );
       }
       if (input.to === 'cancelada') {
         patch.cancelledAt = at;
@@ -410,7 +423,7 @@ export class OrderService {
       const kind: OsEventKind = input.to === 'entregue' ? 'entrega' : input.to === 'cancelada' ? 'cancelamento' : 'status';
       const summary =
         input.to === 'entregue'
-          ? `Equipamento entregue a ${patch.deliveredTo}.`
+          ? `Equipamento entregue a ${patch.deliveredTo}.${pendingCents > 0 ? ` Entregue com ${formatMoney(pendingCents)} a receber.` : ' Valores acertados.'}`
           : input.to === 'cancelada'
             ? `OS cancelada. Justificativa: ${input.note}`
             : `Status: ${statusLabel(r.status)} → ${statusLabel(input.to)}.`;
@@ -473,6 +486,107 @@ export class OrderService {
   }
 
   // ---------------- Documento ----------------
+
+  /** Termo de entrega do equipamento: laudo, serviços e produtos, parecer de entrega, garantias e acerto de valores. */
+  async deliveryTerm(ctx: ActorContext, id: string) {
+    requirePermission(ctx, 'os.visualizar');
+    const d = await this.get(ctx, id);
+    const o = d.order;
+    if (o.status !== 'entregue' || !o.deliveredAt) throw errors.invalidState('O termo de entrega só é gerado depois que a OS é entregue.');
+    const parts = this.docParts(d);
+    const q = d.quote;
+    const f = d.financial;
+    const money = (c: number) => escapeHtml(formatMoney(c));
+    const today = localDay(this.clock.now());
+    const warranties = (
+      await this.uow.read.warranties.list({ status: 'todas', today, alertUntil: today, orderId: o.id, limit: 200, offset: 0 })
+    ).items.sort((a, b) => a.number - b.number);
+    const itemRows = (kind: 'servico' | 'produto') =>
+      d.items
+        .filter((i) => i.kind === kind)
+        .map(
+          (i) =>
+            `<tr><td>${escapeHtml(i.name)}${i.serialNumber ? `<div class="sub">Série ${escapeHtml(i.serialNumber)}</div>` : ''}</td><td class="n">${i.quantity}</td><td class="n">${money(i.totalCents)}</td></tr>`,
+        )
+        .join('');
+    const itemsTable = (kind: 'servico' | 'produto', title: string) => {
+      const rows = itemRows(kind);
+      return rows
+        ? `<h3>${title}</h3><table class="items"><thead><tr><th>Descrição</th><th class="n">Qtd.</th><th class="n">Total</th></tr></thead><tbody>${rows}</tbody></table>`
+        : '';
+    };
+    const discounts = q.totalCents - q.finalCents;
+    const valid = d.payments.filter((p) => p.status === 'valido');
+    const paymentsHtml = valid.length
+      ? `<table class="items"><thead><tr><th>Data</th><th>Forma</th><th class="n">Valor</th></tr></thead><tbody>${valid
+          .map(
+            (p) =>
+              `<tr><td>${escapeHtml(brDateTime.format(new Date(p.paidAt)))}</td><td>${escapeHtml(p.methodName)}</td><td class="n">${money(p.amountCents)}</td></tr>`,
+          )
+          .join('')}</tbody></table>`
+      : '<p>Nenhum pagamento registrado.</p>';
+    const settled = f.balanceCents === 0;
+    const bodyHtml = `<style>
+        table.items{border-collapse:collapse;width:100%;font-size:11px}
+        table.items th,table.items td{border-bottom:1px solid #e5e5e5;padding:4px 6px;text-align:left;vertical-align:top}
+        table.items th{color:#555;font-weight:600;background:#f6f6f6}
+        table.items .n{text-align:right;white-space:nowrap}
+        table.items .sub{color:#666;font-size:10px}
+        table.totals{margin:8px 0 0 auto;border-collapse:collapse;font-size:12px}
+        table.totals th{text-align:right;font-weight:400;color:#555;padding:2px 10px}
+        table.totals td{text-align:right;padding:2px 6px;white-space:nowrap}
+        table.totals tr.grand th,table.totals tr.grand td{font-weight:700;color:#111;border-top:1px solid #ccc}
+        .decl{border:1px solid #999;border-radius:6px;padding:8px 10px;margin-top:10px;font-size:12px}
+        ${parts.css}
+      </style>
+      <p>Entregue em <strong>${escapeHtml(brDateTime.format(new Date(o.deliveredAt)))}</strong> a <strong>${escapeHtml(o.deliveredTo ?? d.customer.name)}</strong> · Entrada em ${escapeHtml(
+        brDateTime.format(new Date(o.enteredAt)),
+      )}</p>
+      ${parts.peopleHtml}
+      ${parts.defectHtml}
+      ${o.diagnosis ? `<div class="box"><h3>Laudo técnico</h3><div class="rich">${richTextToHtml(o.diagnosis)}</div></div>` : ''}
+      ${d.items.length ? `<div class="box">${itemsTable('servico', 'Serviços executados')}${itemsTable('produto', 'Produtos e peças')}</div>` : ''}
+      ${o.deliveryOpinion ? `<div class="box"><h3>Parecer técnico de entrega</h3><p>${escapeHtml(o.deliveryOpinion).replace(/\n/g, '<br/>')}</p></div>` : ''}
+      ${
+        warranties.length
+          ? `<div class="box"><h3>Garantias</h3><table class="items"><thead><tr><th>Nº</th><th>Coberto</th><th>Tipo</th><th class="n">Prazo</th><th class="n">Vence em</th></tr></thead><tbody>${warranties
+              .map(
+                (w) =>
+                  `<tr><td>${w.number}</td><td>${escapeHtml(w.description)}</td><td>${escapeHtml(WARRANTY_ITEM_KINDS[w.itemKind])}</td><td class="n">${w.days} dias</td><td class="n">${escapeHtml(formatDay(w.endDate))}</td></tr>`,
+              )
+              .join('')}</tbody></table><p class="sub">${escapeHtml(warranties[0]!.terms).replace(/\n/g, '<br/>')}</p></div>`
+          : ''
+      }
+      <div class="box"><h3>Valores</h3>${paymentsHtml}
+        <table class="totals">
+          <tr><th>Total dos serviços e produtos</th><td>${money(q.totalCents)}</td></tr>
+          ${discounts ? `<tr><th>Descontos</th><td>− ${money(discounts)}</td></tr>` : ''}
+          <tr><th>Valor final</th><td>${money(q.finalCents)}</td></tr>
+          <tr><th>Pago</th><td>${money(f.paidCents)}</td></tr>
+          <tr class="grand"><th>${settled ? 'Saldo' : 'Falta receber'}</th><td>${money(f.balanceCents)}</td></tr>
+        </table>
+      </div>
+      <div class="decl">Declaro que recebi o equipamento descrito acima, com os serviços e produtos relacionados, nas condições informadas no parecer técnico de entrega${
+        settled
+          ? ', e que <strong>todos os valores foram acertados</strong>.'
+          : `. Fica pendente o pagamento de <strong>${money(f.balanceCents)}</strong>.`
+      }</div>`;
+    const issued = await this.documents.issue(ctx, {
+      docType: 'termo-entrega',
+      folder: 'OrdensServico',
+      title: 'Termo de entrega do equipamento',
+      subtitle: `OS nº ${o.number}`,
+      bodyHtml,
+      technicianName: ctx.userName,
+      customerName: o.deliveredTo ?? d.customer.name,
+      entity: 'service_orders',
+      entityId: o.id,
+    });
+    await this.uow.run((repos) =>
+      this.event(repos, ctx, this.clock.now(), o.id, 'documento', `Emitiu o termo de entrega da OS nº ${o.number}.`),
+    );
+    return issued;
+  }
 
   /** Via da OS (entrada do equipamento) em PDF, com cópia congelada dos dados da empresa. */
   /** Trechos comuns aos PDFs da OS e do laudo: cliente, equipamento e avaliação visual. */

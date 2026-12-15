@@ -238,6 +238,7 @@ Modelo completo planejado (próximas etapas): ver seção "Modelagem inicial do 
 ## 6.9 Laudos técnicos e garantias
 - Tabelas `technical_reports`, `warranties` e `warranty_claims` (migration 0009). Nenhuma pode ser apagada (triggers).
 - Laudo: rascunho → emitido (ou cancelado com motivo). Depois de emitido, o banco recusa qualquer mudança nos campos (trigger `issued_locked`). Pode nascer da OS (`techReports.fromOrder`, já traz defeito, laudo e configuração) ou avulso (cliente + equipamento). Fotos escolhidas entre as do equipamento/OS (até 24). PDF guardado em `document_issues`.
+- Entrega: `orders.changeStatus` para entregue guarda `delivery_opinion` (migration 0010) e recusa saldo a receber sem `acceptPending`. `orders.deliveryTerm` gera o termo de entrega (PDF em `OrdensServico/`).
 - Garantia: gerada sozinha quando a OS vai para **Entregue**, uma por item (prazo do item ou o padrão da empresa), sem duplicar (`order_item_id` único). Também pode ser cadastrada avulsa. Situação calculada: vigente, vencida, em análise (solicitação aberta) ou encerrada. Termos padrão em `settings['warranty.terms']`.
 - Solicitação de garantia: problema relatado → análise → parecer procedente/improcedente (opcionalmente encerra a garantia).
 - Painel: alerta de garantias vencendo em 7 dias e de solicitações em análise.
