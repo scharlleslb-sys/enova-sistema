@@ -326,7 +326,8 @@ function buildRegistry(): Registry {
       handle: async (input, { rt, ctx }) => {
         const issued = await rt.aftersales.reportPdf(ctx, input.id);
         const filePath = rt.files.absolute(issued.relativePath);
-        await shell.openPath(filePath);
+        if (input.reveal) shell.showItemInFolder(filePath);
+        else await shell.openPath(filePath);
         return { filePath };
       },
     },
@@ -414,7 +415,8 @@ function buildRegistry(): Registry {
       handle: async (input, { rt, ctx }) => {
         const issued = await rt.orders.printReport(ctx, input.id);
         const filePath = rt.files.absolute(issued.relativePath);
-        await shell.openPath(filePath);
+        if (input.reveal) shell.showItemInFolder(filePath);
+        else await shell.openPath(filePath);
         return { filePath };
       },
     },

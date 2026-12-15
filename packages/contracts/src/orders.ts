@@ -279,7 +279,7 @@ export const orderSchemas = {
   }),
   'orders.print': z.object({ id }),
   'orders.deliveryTerm': z.object({ id }),
-  'orders.printReport': z.object({ id }),
+  'orders.printReport': z.object({ id, reveal: z.boolean().optional() }),
   'orders.counts': z.object({}).optional(),
   'orders.openForEquipment': z.object({ equipmentId: id }),
 } as const;

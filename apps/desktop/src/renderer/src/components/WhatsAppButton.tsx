@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Button, Group, Modal, Select, Stack, Text, Textarea } from '@mantine/core';
-import { IconBrandWhatsapp } from '@tabler/icons-react';
+import { Alert, Button, Group, Modal, Select, Stack, Text, Textarea } from '@mantine/core';
+import { IconBrandWhatsapp, IconPaperclip } from '@tabler/icons-react';
+import { notify } from '../lib/notify';
 import { formatPhone } from '@enova/contracts';
 
 /** Número no formato do WhatsApp (55 + DDD + número). Devolve null se não der para usar. */
@@ -15,6 +16,10 @@ export interface WhatsAppTemplate {
   key: string;
   label: string;
   text: string;
+  /** Gera um PDF e mostra o arquivo selecionado na pasta, para arrastar para a conversa. */
+  attach?: () => Promise<unknown>;
+  /** Ex.: "o PDF do laudo". */
+  attachLabel?: string;
 }
 
 /**
@@ -45,9 +50,19 @@ export function WhatsAppButton({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [opened, tpl]);
 
-  const open = () => {
-    window.open(`https://wa.me/${number}?text=${encodeURIComponent(text.trim())}`, '_blank');
-    setOpened(false);
+  const current = all.find((t) => t.key === tpl);
+  const [busy, setBusy] = useState(false);
+  const open = async () => {
+    setBusy(true);
+    try {
+      if (current?.attach) await current.attach();
+      window.open(`https://wa.me/${number}?text=${encodeURIComponent(text.trim())}`, '_blank');
+      setOpened(false);
+    } catch (e) {
+      notify.error(e);
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -69,7 +84,7 @@ export function WhatsAppButton({
       <Modal opened={opened} onClose={() => setOpened(false)} title={`WhatsApp para ${customerName}`} centered size="lg">
         <Stack>
           <Text size="sm" c="dimmed">
-            Número: {formatPhone(number!.slice(2))}. O WhatsApp abre com a mensagem escrita; confira e aperte enviar.
+            Número: {number ? formatPhone(number.slice(2)) : '—'}. O WhatsApp abre com a mensagem escrita; confira e aperte enviar.
           </Text>
           {all.length > 1 && (
             <Select
@@ -79,6 +94,12 @@ export function WhatsAppButton({
               onChange={(v) => v && setTpl(v)}
               allowDeselect={false}
             />
+          )}
+          {current?.attach && (
+            <Alert color="green" variant="light" icon={<IconPaperclip size={16} />}>
+              Ao abrir, o sistema gera {current.attachLabel ?? 'o PDF'} e mostra o arquivo selecionado na pasta. Arraste o arquivo para a
+              conversa do WhatsApp (ou use o clipe de anexar) antes de enviar.
+            </Alert>
           )}
           <Textarea
             label="Texto"
@@ -93,7 +114,13 @@ export function WhatsAppButton({
             <Button variant="default" onClick={() => setOpened(false)}>
               Voltar
             </Button>
-            <Button color="green" leftSection={<IconBrandWhatsapp size={16} />} onClick={open} disabled={!text.trim()}>
+            <Button
+              color="green"
+              leftSection={<IconBrandWhatsapp size={16} />}
+              onClick={() => void open()}
+              loading={busy}
+              disabled={!text.trim()}
+            >
               Abrir no WhatsApp
             </Button>
           </Group>

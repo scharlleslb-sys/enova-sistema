@@ -59,6 +59,7 @@ test('laudos e garantias: laudo pela OS, emissão trava o laudo, garantia avulsa
   await page.getByRole('button', { name: 'Novo cliente' }).click();
   let dlg = page.getByRole('dialog', { name: 'Novo cliente' });
   await dlg.getByLabel(/^Nome completo/).fill('Paula Reis');
+  await dlg.getByRole('textbox', { name: 'WhatsApp', exact: true }).fill('18996001234');
   await dlg.getByRole('button', { name: 'Salvar' }).click();
   await page.getByRole('button', { name: 'Novo equipamento' }).click();
   dlg = page.getByRole('dialog', { name: 'Novo equipamento' });
@@ -126,6 +127,23 @@ test('laudos e garantias: laudo pela OS, emissão trava o laudo, garantia avulsa
   await page.screenshot({ path: 'test-results/91-laudo-emitido.png' });
   await page.getByRole('button', { name: 'Laudo em PDF' }).click();
   await expect(page.getByText('Cadastre os Dados da Empresa em Configurações antes de emitir documentos.')).toBeVisible();
+
+  // Laudo pelo WhatsApp: sem o PDF (empresa não cadastrada), o WhatsApp não abre e o erro aparece
+  await app.evaluate(({ shell }) => {
+    const g = globalThis as Record<string, unknown>;
+    g.__external = [];
+    shell.openExternal = (async (u: string) => {
+      (g.__external as string[]).push(u);
+    }) as typeof shell.openExternal;
+  });
+  await page.getByRole('button', { name: 'WhatsApp' }).click();
+  const wa = page.getByRole('dialog', { name: 'WhatsApp para Paula Reis' });
+  await expect(wa.getByText(/gera o PDF do laudo e mostra o arquivo selecionado na pasta/)).toBeVisible();
+  await expect(wa.getByLabel('Texto')).toHaveValue(/Segue o laudo técnico nº 1/);
+  await wa.getByRole('button', { name: 'Abrir no WhatsApp' }).click();
+  await expect(page.getByText('Cadastre os Dados da Empresa em Configurações antes de emitir documentos.').last()).toBeVisible();
+  expect(await app.evaluate(() => (globalThis as Record<string, unknown>).__external as string[])).toEqual([]);
+  await wa.getByRole('button', { name: 'Voltar' }).click();
 
   await page.getByLabel('Laudos').first().click();
   await expect(page.getByRole('table', { name: 'Laudos técnicos' }).getByText('Paula Reis')).toBeVisible();

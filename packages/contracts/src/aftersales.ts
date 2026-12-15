@@ -38,7 +38,10 @@ export type TechReportField = keyof typeof TECH_REPORT_FIELDS;
 export const techReportInputSchema = z.object({
   customerId: id,
   equipmentId: id,
-  orderId: id.nullable().optional().transform((v) => v ?? null),
+  orderId: id
+    .nullable()
+    .optional()
+    .transform((v) => v ?? null),
   configuration: text(3000),
   reportedDefect: text(3000),
   diagnosis: text(6000),
@@ -74,7 +77,12 @@ export interface TechReportDTO extends TechReportInput {
 
 export const WARRANTY_STATUSES = { vigente: 'Vigente', vencida: 'Vencida', em_analise: 'Em análise', encerrada: 'Encerrada' } as const;
 export type WarrantyStatus = keyof typeof WARRANTY_STATUSES;
-export const WARRANTY_STATUS_COLORS: Record<WarrantyStatus, string> = { vigente: 'green', vencida: 'gray', em_analise: 'orange', encerrada: 'dark' };
+export const WARRANTY_STATUS_COLORS: Record<WarrantyStatus, string> = {
+  vigente: 'green',
+  vencida: 'gray',
+  em_analise: 'orange',
+  encerrada: 'dark',
+};
 export const WARRANTY_ITEM_KINDS = { servico: 'Serviço', produto: 'Produto', outro: 'Outro' } as const;
 export type WarrantyItemKind = keyof typeof WARRANTY_ITEM_KINDS;
 export const CLAIM_VERDICTS = { procedente: 'Procedente (coberto pela garantia)', improcedente: 'Improcedente (não coberto)' } as const;
@@ -166,7 +174,8 @@ export const aftersalesSchemas = {
     version: z.number().int(),
     reason: z.string().trim().min(5, 'Escreva o motivo do cancelamento (mínimo 5 letras).').max(500),
   }),
-  'techReports.pdf': z.object({ id }),
+  /** reveal: em vez de abrir o PDF, mostra o arquivo selecionado na pasta (para anexar no WhatsApp). */
+  'techReports.pdf': z.object({ id, reveal: z.boolean().optional() }),
   /** Fotos do equipamento e da OS que podem entrar no laudo. */
   'techReports.photos': z.object({ equipmentId: id, orderId: id.nullable().optional() }),
 
@@ -183,8 +192,14 @@ export const aftersalesSchemas = {
   'warranties.create': warrantyData.extend({
     requestId: id,
     customerId: id,
-    equipmentId: id.nullable().optional().transform((v) => v ?? null),
-    orderId: id.nullable().optional().transform((v) => v ?? null),
+    equipmentId: id
+      .nullable()
+      .optional()
+      .transform((v) => v ?? null),
+    orderId: id
+      .nullable()
+      .optional()
+      .transform((v) => v ?? null),
   }),
   'warranties.update': z.object({ id, version: z.number().int(), data: warrantyData }),
   'warranties.close': z.object({

@@ -891,7 +891,19 @@ function osWhatsAppTemplates(d: OsDetailDTO, company: string | null): WhatsAppTe
   const eq = o.equipmentLabel;
   const items = d.items.map((i) => `• ${i.name}${i.quantity > 1 ? ` (${i.quantity}x)` : ''}: ${formatMoney(i.totalCents)}`).join('\n');
   const balance = d.financial.balanceCents;
+  const laudo: WhatsAppTemplate[] = o.diagnosis
+    ? [
+        {
+          key: 'laudo',
+          label: 'Laudo técnico (PDF)',
+          attachLabel: 'o PDF do laudo',
+          attach: () => call('orders.printReport', { id: o.id, reveal: true }),
+          text: `Olá, ${first}!${from}\n\nSegue o laudo técnico da OS nº ${o.number} (${eq}), em PDF.\n\nQualquer dúvida, estamos à disposição.`,
+        },
+      ]
+    : [];
   return [
+    ...laudo,
     {
       key: 'abertura',
       label: 'Abertura da OS',

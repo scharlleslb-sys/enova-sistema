@@ -35,6 +35,7 @@ import { notify } from '../../lib/notify';
 import { useSession } from '../../lib/session';
 import { useDebounced } from '../../lib/useDebounced';
 import { PageHeader } from '../../components/PageHeader';
+import { WhatsAppButton } from '../../components/WhatsAppButton';
 import { CustomerPicker } from '../equipment/EquipmentForm';
 
 /** Lista de laudos de um cliente, equipamento ou OS (usada nas telas de detalhe). */
@@ -266,7 +267,7 @@ const toDraft = (r: TechReportDTO): Draft => ({
 /** Edição e emissão de um laudo. */
 export function TechReportPage() {
   const { id } = useParams();
-  const { can } = useSession();
+  const { can, status } = useSession();
   const qc = useQueryClient();
   const data = useQuery({ queryKey: ['techReports', 'one', id], queryFn: () => call('techReports.get', { id: id! }) });
   const r = data.data;
@@ -309,6 +310,11 @@ export function TechReportPage() {
     },
   });
   const pdf = useMutation({ mutationFn: () => call('techReports.pdf', { id: r!.id }), onError: notify.error });
+  const customer = useQuery({
+    queryKey: ['customer', r?.customerId],
+    queryFn: () => call('customers.get', { id: r!.customerId }),
+    enabled: !!r?.customerId && r.status === 'emitido',
+  });
   if (!r || !draft) return <Loader />;
   const set = (k: keyof Draft, v: string | string[]) => setDraft({ ...draft, [k]: v });
   return (
@@ -321,6 +327,24 @@ export function TechReportPage() {
             <Badge size="lg" variant="light" color={TECH_REPORT_STATUS_COLORS[r.status]}>
               {TECH_REPORT_STATUSES[r.status]}
             </Badge>
+            {r.status === 'emitido' && customer.data && (
+              <WhatsAppButton
+                phone={customer.data.customer.whatsapp ?? customer.data.customer.phone}
+                customerName={r.customerName}
+                templates={[
+                  {
+                    key: 'laudo',
+                    label: 'Laudo técnico (PDF)',
+                    attachLabel: 'o PDF do laudo',
+                    attach: () => call('techReports.pdf', { id: r.id, reveal: true }),
+                    text:
+                      `Olá, ${r.customerName.split(' ')[0]}!${status?.branding.companyName ? ` Aqui é da ${status.branding.companyName}.` : ''}\n\n` +
+                      `Segue o laudo técnico nº ${r.number}${r.orderNumber ? ` da OS nº ${r.orderNumber}` : ''} (${r.equipmentLabel}), em PDF.\n\n` +
+                      `Qualquer dúvida, estamos à disposição.`,
+                  },
+                ]}
+              />
+            )}
             {r.status !== 'rascunho' && (
               <Button variant="default" leftSection={<IconFileTypePdf size={16} />} loading={pdf.isPending} onClick={() => pdf.mutate()}>
                 Laudo em PDF
