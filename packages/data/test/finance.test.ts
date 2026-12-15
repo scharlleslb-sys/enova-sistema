@@ -553,9 +553,21 @@ describe('OS recusada com taxa de avaliação', () => {
     }
     const ra = await env.orders.changeStatus(
       ctx,
-      schemas['orders.changeStatus'].parse({ id: a.id, version: await version(env, ctx, a.id), to: 'recusada', evaluationFeeCents: 8000 }),
+      schemas['orders.changeStatus'].parse({
+        id: a.id,
+        version: await version(env, ctx, a.id),
+        to: 'recusada',
+        evaluationFeeCents: 8000,
+        deliveredTo: 'Carla Dias',
+        deliveryOpinion: 'Declaro estar recebendo materiais constantes nesta Ordem de Serviço exatamente como entreguei para orçamento.',
+      }),
     );
-    expect(ra).toMatchObject({ status: 'recusada', evaluationFeeCents: 8000 });
+    expect(ra).toMatchObject({ status: 'recusada', evaluationFeeCents: 8000, deliveredAt: null });
+    const term = await env.orders.deliveryTerm(ctx, a.id);
+    expect(term.relativePath).toMatch(/Termo-Devolucao-OS-\d+-Carla\.pdf$/);
+    expect(env.pdf.last).toContain('exatamente como entreguei para orçamento');
+    expect(env.pdf.last).toContain('Devolvido sem reparo em');
+    expect(env.pdf.last).not.toContain('Serviços executados');
     await go(env, ctx, b.id, 'recusada');
 
     const da = await env.orders.get(ctx, a.id);

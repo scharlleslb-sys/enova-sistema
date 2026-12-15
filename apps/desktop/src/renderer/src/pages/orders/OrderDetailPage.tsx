@@ -678,6 +678,8 @@ function StatusModal({
   const [methodId, setMethodId] = useState<string | null>(null);
   const requestId = useMemo(() => crypto.randomUUID(), [target]);
   const refuse = target === 'recusada';
+  const texts = useSystemTexts();
+  const [opinion, setOpinion] = useState('');
   const methods = useQuery({ queryKey: ['paymentMethods'], queryFn: () => call('paymentMethods.list'), enabled: refuse });
   useEffect(() => {
     setNote('');
@@ -685,7 +687,8 @@ function StatusModal({
     setFee(null);
     setReceiveNow(true);
     setMethodId(null);
-  }, [target, detail.customer.name]);
+    setOpinion(texts.parecerRecusado);
+  }, [target, detail.customer.name, texts.parecerRecusado]);
   const change = useMutation({
     mutationFn: async () => {
       const feeCents = refuse ? (fee ?? 0) : null;
@@ -695,15 +698,24 @@ function StatusModal({
         version: detail.order.version,
         to: target!,
         note: note || null,
-        deliveredTo: target === 'entregue' ? deliveredTo : null,
+        deliveredTo: target === 'entregue' || refuse ? deliveredTo : null,
+        deliveryOpinion: refuse ? opinion.trim() || null : null,
         evaluationFeeCents: feeCents,
       });
       if (refuse && feeCents! > 0 && receiveNow && methodId)
         await call('payments.register', { orderId: saved.id, requestId, amountCents: feeCents!, methodId, confirmExcess: false });
-      return saved;
+      let termError: string | null = null;
+      if (refuse)
+        await call('orders.deliveryTerm', { id: saved.id }).catch((e: unknown) => {
+          termError = e instanceof Error ? e.message : String(e);
+        });
+      return { saved, termError };
     },
-    onSuccess: (o) => {
-      notify.ok(`OS nº ${o.number}: ${OS_STATUS_BY_KEY[o.status].label}.`);
+    onSuccess: ({ saved: o, termError }) => {
+      if (termError) notify.warn(`OS nº ${o.number} recusada, mas o termo de devolução não foi gerado: ${termError}`);
+      else if (o.status === 'recusada')
+        notify.ok(`OS nº ${o.number} recusada. Termo de devolução gerado e guardado na pasta OrdensServico.`);
+      else notify.ok(`OS nº ${o.number}: ${OS_STATUS_BY_KEY[o.status].label}.`);
       onClose();
       onDone();
     },
@@ -724,7 +736,7 @@ function StatusModal({
           <Text>→</Text>
           <OsStatusBadge status={target} />
         </Group>
-        {target === 'entregue' && (
+        {(target === 'entregue' || refuse) && (
           <TextInput
             label="Quem retirou o equipamento"
             value={deliveredTo}
@@ -755,6 +767,17 @@ function StatusModal({
               </>
             )}
           </>
+        )}
+        {refuse && (
+          <Textarea
+            label="Parecer técnico de entrega"
+            description="Sai no termo de devolução. Texto padrão de Configurações › Textos padrão."
+            autosize
+            minRows={2}
+            value={opinion}
+            onChange={(e) => setOpinion(e.currentTarget.value)}
+            maxLength={6000}
+          />
         )}
         <Textarea
           label={cancel ? 'Justificativa do cancelamento' : refuse ? 'Motivo da recusa (opcional)' : 'Observação (opcional)'}
@@ -789,8 +812,9 @@ function DeliveryModal({ detail, onClose, onDone }: { detail: OsDetailDTO; onClo
   const o = detail.order;
   const f = detail.financial;
   const requestId = useMemo(() => crypto.randomUUID(), []);
+  const texts = useSystemTexts();
   const [deliveredTo, setDeliveredTo] = useState(detail.customer.name);
-  const [opinion, setOpinion] = useState('');
+  const [opinion, setOpinion] = useState(detail.quote.status === 'recusado' ? texts.parecerRecusado : texts.parecerReparado);
   const [mode, setMode] = useState<'receber' | 'pendente'>('receber');
   const [amount, setAmount] = useState<number | null>(f.balanceCents || null);
   const [methodId, setMethodId] = useState<string | null>(null);
@@ -850,7 +874,7 @@ function DeliveryModal({ detail, onClose, onDone }: { detail: OsDetailDTO; onClo
         />
         <Textarea
           label="Parecer técnico de entrega"
-          description="Como o equipamento está sendo entregue: testes feitos, funcionamento e recomendações ao cliente."
+          description="Texto padrão de Configurações › Textos padrão. Complete se precisar: testes feitos e recomendações ao cliente."
           withAsterisk
           autosize
           minRows={3}

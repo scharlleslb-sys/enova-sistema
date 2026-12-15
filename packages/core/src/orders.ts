@@ -530,7 +530,11 @@ export class OrderService {
         patch.cancelledAt = at;
         patch.cancelReason = input.to === 'recusada' ? (input.note ?? 'Orçamento recusado pelo cliente.') : input.note;
       }
-      if (input.to === 'recusada') patch.evaluationFeeCents = input.evaluationFeeCents ?? 0;
+      if (input.to === 'recusada') {
+        patch.evaluationFeeCents = input.evaluationFeeCents ?? 0;
+        patch.deliveredTo = input.deliveredTo ?? r.customerName;
+        patch.deliveryOpinion = input.deliveryOpinion ?? null;
+      }
       const saved = await repos.orders.update(r.id, input.version, patch, meta(ctx, at));
       if (!saved) throw errors.conflict('Esta OS foi alterada por outra pessoa. Abra de novo e tente outra vez.');
 
@@ -617,7 +621,9 @@ export class OrderService {
     requirePermission(ctx, 'os.visualizar');
     const d = await this.get(ctx, id);
     const o = d.order;
-    if (o.status !== 'entregue' || !o.deliveredAt) throw errors.invalidState('O termo de entrega só é gerado depois que a OS é entregue.');
+    const returned = o.status === 'recusada' && !!o.cancelledAt;
+    const handedAt = o.status === 'entregue' ? o.deliveredAt : returned ? o.cancelledAt : null;
+    if (!handedAt) throw errors.invalidState('O termo de entrega só é gerado depois que a OS é entregue ou recusada (devolvida).');
     const parts = this.docParts(d);
     const q = d.quote;
     const f = d.financial;
@@ -664,13 +670,13 @@ export class OrderService {
         .decl{border:1px solid #999;border-radius:6px;padding:8px 10px;margin-top:10px;font-size:12px}
         ${parts.css}
       </style>
-      <p>Entregue em <strong>${escapeHtml(brDateTime.format(new Date(o.deliveredAt)))}</strong> a <strong>${escapeHtml(o.deliveredTo ?? d.customer.name)}</strong> · Entrada em ${escapeHtml(
+      <p>${returned ? 'Devolvido sem reparo em' : 'Entregue em'} <strong>${escapeHtml(brDateTime.format(new Date(handedAt)))}</strong> a <strong>${escapeHtml(o.deliveredTo ?? d.customer.name)}</strong> · Entrada em ${escapeHtml(
         brDateTime.format(new Date(o.enteredAt)),
       )}</p>
       ${parts.peopleHtml}
       ${parts.defectHtml}
       ${o.diagnosis ? `<div class="box"><h3>Laudo técnico</h3><div class="rich">${richTextToHtml(o.diagnosis)}</div></div>` : ''}
-      ${d.items.length ? `<div class="box">${itemsTable('servico', 'Serviços executados')}${itemsTable('produto', 'Produtos e peças')}</div>` : ''}
+      ${!returned && d.items.length ? `<div class="box">${itemsTable('servico', 'Serviços executados')}${itemsTable('produto', 'Produtos e peças')}</div>` : ''}
       ${o.deliveryOpinion ? `<div class="box"><h3>Parecer técnico de entrega</h3><p>${escapeHtml(o.deliveryOpinion).replace(/\n/g, '<br/>')}</p></div>` : ''}
       ${
         warranties.length
@@ -684,14 +690,22 @@ export class OrderService {
       }
       <div class="box"><h3>Valores</h3>${paymentsHtml}
         <table class="totals">
-          <tr><th>Total dos serviços e produtos</th><td>${money(q.totalCents)}</td></tr>
+          ${
+            returned
+              ? `<tr><th>Orçamento recusado · taxa de avaliação</th><td>${money(o.evaluationFeeCents ?? 0)}</td></tr>`
+              : `<tr><th>Total dos serviços e produtos</th><td>${money(q.totalCents)}</td></tr>
           ${discounts ? `<tr><th>Descontos</th><td>− ${money(discounts)}</td></tr>` : ''}
-          <tr><th>Valor final</th><td>${money(q.finalCents)}</td></tr>
+          <tr><th>Valor final</th><td>${money(q.finalCents)}</td></tr>`
+          }
           <tr><th>Pago</th><td>${money(f.paidCents)}</td></tr>
           <tr class="grand"><th>${settled ? 'Saldo' : 'Falta receber'}</th><td>${money(f.balanceCents)}</td></tr>
         </table>
       </div>
-      <div class="decl">Declaro que recebi o equipamento descrito acima, com os serviços e produtos relacionados, nas condições informadas no parecer técnico de entrega${
+      <div class="decl">${
+        returned
+          ? 'Declaro que recebi de volta o equipamento descrito acima, sem reparo, nas condições informadas no parecer técnico de entrega'
+          : 'Declaro que recebi o equipamento descrito acima, com os serviços e produtos relacionados, nas condições informadas no parecer técnico de entrega'
+      }${
         settled
           ? ', e que <strong>todos os valores foram acertados</strong>.'
           : `. Fica pendente o pagamento de <strong>${money(f.balanceCents)}</strong>.`
@@ -699,8 +713,8 @@ export class OrderService {
     const issued = await this.documents.issue(ctx, {
       docType: 'termo-entrega',
       folder: 'OrdensServico',
-      fileName: `Termo-Entrega-OS-${o.number}-${firstNameForFile(d.customer.name)}`,
-      title: 'Termo de entrega do equipamento',
+      fileName: `${returned ? 'Termo-Devolucao-OS' : 'Termo-Entrega-OS'}-${o.number}-${firstNameForFile(d.customer.name)}`,
+      title: returned ? 'Termo de devolução do equipamento (orçamento recusado)' : 'Termo de entrega do equipamento',
       subtitle: `OS nº ${o.number}`,
       bodyHtml,
       technicianName: ctx.userName,
@@ -709,7 +723,14 @@ export class OrderService {
       entityId: o.id,
     });
     await this.uow.run((repos) =>
-      this.event(repos, ctx, this.clock.now(), o.id, 'documento', `Emitiu o termo de entrega da OS nº ${o.number}.`),
+      this.event(
+        repos,
+        ctx,
+        this.clock.now(),
+        o.id,
+        'documento',
+        `Emitiu o termo de ${returned ? 'devolução' : 'entrega'} da OS nº ${o.number}.`,
+      ),
     );
     return issued;
   }

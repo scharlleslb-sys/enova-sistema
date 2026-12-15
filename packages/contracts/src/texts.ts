@@ -49,6 +49,20 @@ export const SYSTEM_TEXTS = {
     default: DEFAULT_OPENING_CONDITIONS,
     placeholders: ['{cliente}', '{cpf}'],
   },
+  parecerReparado: {
+    label: 'Parecer técnico de entrega (equipamento reparado)',
+    group: 'Documentos',
+    rich: false,
+    help: 'Vem escrito na janela de entrega da OS e sai no termo de entrega. Dá para mudar na hora.',
+    default: 'Declaro estar recebendo materiais constantes nesta Ordem de Serviço devidamente reparados.',
+  },
+  parecerRecusado: {
+    label: 'Parecer técnico de entrega (orçamento reprovado)',
+    group: 'Documentos',
+    rich: false,
+    help: 'Vem escrito quando a OS é recusada e o equipamento é devolvido sem reparo. Sai no termo de devolução.',
+    default: 'Declaro estar recebendo materiais constantes nesta Ordem de Serviço exatamente como entreguei para orçamento.',
+  },
   termoGarantia: {
     label: 'Termo de garantia',
     group: 'Documentos',

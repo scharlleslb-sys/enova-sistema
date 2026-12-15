@@ -405,3 +405,7 @@ Igual à Etapa 1 (`pnpm dev`). A migration `0001_dados_empresa` é aplicada auto
 ### Ajuste 0.3.21 (2026-12-15)
 - Condições da via de abertura aceitam {cliente} e {cpf} (preenchidos com o nome e o CPF/CNPJ do cliente; sem CPF sai uma linha para preencher).
 - Ordem da via de abertura: defeito → taxa de avaliação → avaliação visual e estado físico → condições.
+
+### Ajuste 0.3.22 (2026-12-15)
+- Textos padrão do parecer técnico de entrega: "equipamento reparado" (vem na janela de entrega) e "orçamento reprovado" (vem ao recusar a OS).
+- OS recusada registra quem retirou e o parecer, e gera o Termo-Devolucao-OS-<nº>-<nome>.pdf (sem serviços executados; valores = taxa de avaliação).
