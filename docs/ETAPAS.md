@@ -369,3 +369,7 @@ Igual à Etapa 1 (`pnpm dev`). A migration `0001_dados_empresa` é aplicada auto
 - Produto avulso na OS: botão "Produto avulso" no orçamento. Não vem do cadastro e não mexe no estoque; tem nome, marca/modelo, categoria, garantia, custo, quantidade, valor, desconto, tipo de uso, série e observações. O custo digitado entra no custo das peças (líquido) quando a OS é entregue.
 - Observações internas na OS (aba Defeito e laudo): só para técnicos, editáveis em qualquer status, com registro no histórico. Não saem em PDF, relatório, termo nem mensagem de WhatsApp.
 - Migration 0017: coluna service_orders.internal_notes.
+
+### Ajustes 0.3.12 (2026-12-15)
+- Editor de texto formatado (laudo técnico, laudos avulsos, parecer): cor da letra (10 cores), realce/marca-texto (6 cores), alinhamento (esquerda, centro, direita, justificado). O PDF mantém a formatação.
+- Limpeza do HTML (contracts/richtext.ts) aceita só cores #hex/rgb, realce em <mark> e text-align em parágrafos.

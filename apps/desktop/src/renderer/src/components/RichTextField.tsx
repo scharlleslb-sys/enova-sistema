@@ -1,10 +1,13 @@
 import { useEffect } from 'react';
-import { Input, NativeSelect } from '@mantine/core';
+import { ActionIcon, ColorSwatch, Group, Input, NativeSelect, Popover, Tooltip } from '@mantine/core';
 import { RichTextEditor } from '@mantine/tiptap';
-import { useEditor, useEditorState } from '@tiptap/react';
+import { useEditor, useEditorState, type Editor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
-import { FontSize, TextStyle } from '@tiptap/extension-text-style';
-import { isRichText, RICH_FONT_SIZES } from '@enova/contracts';
+import { Color, FontSize, TextStyle } from '@tiptap/extension-text-style';
+import Highlight from '@tiptap/extension-highlight';
+import TextAlign from '@tiptap/extension-text-align';
+import { IconHighlight, IconHighlightOff } from '@tabler/icons-react';
+import { isRichText, RICH_FONT_SIZES, RICH_HIGHLIGHTS, RICH_TEXT_COLORS } from '@enova/contracts';
 import '@mantine/tiptap/styles.css';
 
 const SIZE_LABELS: Record<string, string> = {
@@ -15,6 +18,50 @@ const SIZE_LABELS: Record<string, string> = {
   '20px': 'Maior',
   '24px': 'Título',
 };
+
+/** Marca-texto com algumas cores claras. */
+function HighlightControl({ editor }: { editor: Editor | null }) {
+  const current = useEditorState({
+    editor,
+    selector: (c) =>
+      c.editor?.isActive('highlight') ? ((c.editor.getAttributes('highlight').color as string | undefined) ?? '#fff3bf') : null,
+  });
+  return (
+    <Popover position="bottom" withArrow shadow="md">
+      <Popover.Target>
+        <RichTextEditor.Control title="Realce (marca-texto)" aria-label="Realce (marca-texto)" active={!!current}>
+          <IconHighlight size={16} stroke={1.5} color={current ? '#e8590c' : undefined} />
+        </RichTextEditor.Control>
+      </Popover.Target>
+      <Popover.Dropdown p={6}>
+        <Group gap={6}>
+          {RICH_HIGHLIGHTS.map((c) => (
+            <ColorSwatch
+              key={c}
+              component="button"
+              type="button"
+              color={c}
+              size={22}
+              aria-label={`Realce ${c}`}
+              style={{ cursor: 'pointer', outline: current === c ? '2px solid var(--mantine-color-gray-6)' : undefined }}
+              onClick={() => editor?.chain().focus().setHighlight({ color: c }).run()}
+            />
+          ))}
+          <Tooltip label="Tirar realce">
+            <ActionIcon
+              variant="default"
+              size={22}
+              aria-label="Tirar realce"
+              onClick={() => editor?.chain().focus().unsetHighlight().run()}
+            >
+              <IconHighlightOff size={14} />
+            </ActionIcon>
+          </Tooltip>
+        </Group>
+      </Popover.Dropdown>
+    </Popover>
+  );
+}
 
 /** Converte texto antigo (simples) em parágrafos para o editor. */
 export function toEditorHtml(v: string | null | undefined): string {
@@ -28,7 +75,7 @@ export function toEditorHtml(v: string | null | undefined): string {
 }
 
 /**
- * Campo de texto com formatação (negrito, itálico, sublinhado, tachado, tamanho, listas).
+ * Campo de texto com formatação (negrito, itálico, sublinhado, tachado, tamanho, cor, realce, alinhamento, listas).
  * Devolve HTML simples; o servidor limpa qualquer marcação fora da lista permitida.
  */
 export function RichTextField({
@@ -54,6 +101,9 @@ export function RichTextField({
       StarterKit.configure({ link: false, heading: false, code: false, codeBlock: false, blockquote: false, horizontalRule: false }),
       TextStyle,
       FontSize,
+      Color,
+      Highlight.configure({ multicolor: true }),
+      TextAlign.configure({ types: ['paragraph'], alignments: ['left', 'center', 'right', 'justify'] }),
     ],
     content: toEditorHtml(value),
     editable: !readOnly,
@@ -97,6 +147,17 @@ export function RichTextField({
                 }}
                 data={[{ value: '', label: 'Tamanho' }, ...RICH_FONT_SIZES.map((s) => ({ value: s, label: SIZE_LABELS[s] ?? s }))]}
               />
+            </RichTextEditor.ControlsGroup>
+            <RichTextEditor.ControlsGroup>
+              <RichTextEditor.ColorPicker colors={RICH_TEXT_COLORS} title="Cor da letra" aria-label="Cor da letra" />
+              <RichTextEditor.UnsetColor title="Tirar cor da letra" aria-label="Tirar cor da letra" />
+              <HighlightControl editor={editor} />
+            </RichTextEditor.ControlsGroup>
+            <RichTextEditor.ControlsGroup>
+              <RichTextEditor.AlignLeft title="Alinhar à esquerda" aria-label="Alinhar à esquerda" />
+              <RichTextEditor.AlignCenter title="Centralizar" aria-label="Centralizar" />
+              <RichTextEditor.AlignRight title="Alinhar à direita" aria-label="Alinhar à direita" />
+              <RichTextEditor.AlignJustify title="Justificar" aria-label="Justificar" />
             </RichTextEditor.ControlsGroup>
             <RichTextEditor.ControlsGroup>
               <RichTextEditor.BulletList title="Lista" aria-label="Lista" />

@@ -17,6 +17,14 @@ describe('laudo técnico com formatação', () => {
     expect(sanitizeRichText(dirty)).toBe(
       '<p>Placa <strong>queimada</strong> <em>perto</em> <u>do</u> <span style="font-size: 18px">CI</span>alert(1)</p><p>ok <span>grande</span></p>',
     );
+    // cor da letra, realce e alinhamento: só valores seguros
+    expect(
+      sanitizeRichText(
+        '<p style="text-align: center; position: fixed">A <span style="color: #c92a2a; font-size: 16px">vermelho</span> <mark data-color="#d3f9d8" style="background-color: #d3f9d8; color: inherit">verde</mark> <span style="color: url(javascript:x)">x</span> <mark style="background-color: expression(1)">y</mark></p>',
+      ),
+    ).toBe(
+      '<p style="text-align: center">A <span style="font-size: 16px; color: #c92a2a">vermelho</span> <mark style="background-color: #d3f9d8; color: inherit">verde</mark> <span>x</span> <mark style="background-color: #fff3bf; color: inherit">y</mark></p>',
+    );
     expect(richTextToPlain('<p>Linha <strong>1</strong></p><ul><li>a &amp; b</li></ul>')).toBe('Linha 1\na & b');
     // texto antigo (simples) continua funcionando
     expect(richTextToHtml('a < b\nc')).toBe('a &lt; b<br/>c');

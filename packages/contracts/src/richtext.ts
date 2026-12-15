@@ -3,9 +3,35 @@
  * Só um conjunto pequeno de marcações é aceito; todo o resto é descartado antes de gravar e de gerar PDF.
  */
 
-const ALLOWED = new Set(['p', 'br', 'strong', 'b', 'em', 'i', 'u', 's', 'ul', 'ol', 'li', 'span']);
+const ALLOWED = new Set(['p', 'br', 'strong', 'b', 'em', 'i', 'u', 's', 'ul', 'ol', 'li', 'span', 'mark']);
 const FONT_SIZES = new Set(['12px', '14px', '16px', '18px', '20px', '24px']);
 export const RICH_FONT_SIZES = [...FONT_SIZES];
+/** Cores da letra oferecidas no editor. */
+export const RICH_TEXT_COLORS = [
+  '#000000',
+  '#495057',
+  '#c92a2a',
+  '#e8590c',
+  '#f08c00',
+  '#2b8a3e',
+  '#006359',
+  '#1971c2',
+  '#5f3dc4',
+  '#c2255c',
+];
+/** Cores de realce (marca-texto) oferecidas no editor. */
+export const RICH_HIGHLIGHTS = ['#fff3bf', '#d3f9d8', '#d0ebff', '#ffe3e3', '#ffe8cc', '#e5dbff'];
+const ALIGNS = new Set(['left', 'center', 'right', 'justify']);
+const COLOR_RE = /^(#[0-9a-f]{3,8}|rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*(,\s*(0|1|0?\.\d+)\s*)?\))$/i;
+const styleProp = (attrs: string, prop: string) => {
+  const style = /style\s*=\s*"([^"]*)"/i.exec(attrs)?.[1] ?? /style\s*=\s*'([^']*)'/i.exec(attrs)?.[1] ?? '';
+  for (const decl of style.split(';')) {
+    const i = decl.indexOf(':');
+    if (i > 0 && decl.slice(0, i).trim().toLowerCase() === prop) return decl.slice(i + 1).trim();
+  }
+  return null;
+};
+const safeColor = (v: string | null) => (v && COLOR_RE.test(v) ? v : null);
 
 /** Conteúdo gerado pelo editor começa com parágrafo ou lista. Textos antigos (simples) não. */
 export const isRichText = (s: string | null | undefined): boolean => !!s && /^\s*<(p|ul|ol)[\s>]/i.test(s);
@@ -37,11 +63,23 @@ export function sanitizeRichText(html: string): string {
       while (open.length > idx) out.push(`</${open.pop()}>`);
       continue;
     }
-    let attr = '';
+    const a = attrs ?? '';
+    const styles: string[] = [];
     if (tag === 'span') {
-      const size = /font-size:\s*(\d{1,2}px)/i.exec(attrs ?? '')?.[1];
-      if (size && FONT_SIZES.has(size)) attr = ` style="font-size: ${size}"`;
+      const size = styleProp(a, 'font-size');
+      if (size && FONT_SIZES.has(size)) styles.push(`font-size: ${size}`);
+      const color = safeColor(styleProp(a, 'color'));
+      if (color) styles.push(`color: ${color}`);
     }
+    if (tag === 'mark') {
+      const bg = safeColor(styleProp(a, 'background-color'));
+      styles.push(`background-color: ${bg ?? '#fff3bf'}`, 'color: inherit');
+    }
+    if (tag === 'p' || tag === 'li') {
+      const align = styleProp(a, 'text-align')?.toLowerCase();
+      if (align && ALIGNS.has(align) && align !== 'left') styles.push(`text-align: ${align}`);
+    }
+    const attr = styles.length ? ` style="${styles.join('; ')}"` : '';
     open.push(tag);
     out.push(`<${tag}${attr}>`);
   }

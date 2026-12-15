@@ -456,7 +456,7 @@ function TextsCard({ detail, final, onSaved }: { detail: OsDetailDTO; final: boo
         />
         <RichTextField
           label="Laudo técnico"
-          description="O que o técnico constatou. Use negrito, itálico e tamanho de letra se quiser. Cada alteração fica no histórico."
+          description="O que o técnico constatou. Use negrito, cores, realce e tamanho de letra se quiser. Cada alteração fica no histórico."
           value={form.values.diagnosis}
           onChange={(html) => form.setFieldValue('diagnosis', html)}
           readOnly={!editable}

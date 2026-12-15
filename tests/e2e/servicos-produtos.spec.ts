@@ -214,6 +214,20 @@ test('cadastro de serviços e produtos e lançamento na OS com descontos e total
 
   // observações internas: só para técnicos
   await page.getByRole('tab', { name: /Defeito e laudo/ }).click();
+  // editor do laudo: cor da letra, realce e alinhamento
+  const laudo = page.getByRole('textbox', { name: 'Laudo técnico' });
+  await laudo.click();
+  await page.keyboard.type('Tela trincada');
+  await page.keyboard.press('Control+A');
+  await page.getByRole('button', { name: 'Realce (marca-texto)' }).click();
+  await page.getByRole('button', { name: 'Realce #d3f9d8' }).click();
+  await page.getByRole('button', { name: 'Centralizar' }).click();
+  await expect(laudo.locator('mark')).toHaveText('Tela trincada');
+  await expect(laudo.locator('p')).toHaveAttribute('style', /text-align: center/);
+  await page.getByRole('button', { name: 'Salvar', exact: true }).click();
+  await expect(page.getByText('OS atualizada.')).toBeVisible();
+  await expect(laudo.locator('mark')).toHaveAttribute('style', /background-color: (#d3f9d8|rgb\(211, 249, 216\))/);
+
   await page.getByLabel('Observações internas (só técnicos)').fill('Conferir dobradiça antes de entregar');
   await page.getByRole('button', { name: 'Salvar observações internas' }).click();
   await expect(page.getByText('Observações internas salvas.')).toBeVisible();
