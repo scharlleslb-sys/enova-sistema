@@ -341,7 +341,11 @@ describe('ordens de serviço', () => {
     expect(defect).toBeGreaterThan(-1);
     expect(fee).toBeGreaterThan(defect);
     expect(terms).toBeGreaterThan(fee);
+    const visual = html.indexOf('Avaliação visual e estado físico do equipamento');
+    expect(visual).toBeGreaterThan(fee);
+    expect(terms).toBeGreaterThan(visual);
     expect(html).not.toContain('senha123');
+    expect(html).toContain('<strong>João da Silva</strong>, CPF: ______________________________, transfiro');
     expect((await env.equipment.get(ctx, e.id)).equipment.password).toBe('senha123');
   });
 });

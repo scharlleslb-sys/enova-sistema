@@ -95,6 +95,15 @@ export function toAttachmentDTO(a: AttachmentRecord): AttachmentDTO {
   };
 }
 
+/** Troca {marcadores} em HTML já sanitizado; valor vazio vira linha para preencher à mão. */
+function fillHtmlTemplate(html: string, vars: Record<string, string | null | undefined>): string {
+  return html.replace(/\{([a-z_]+)\}/g, (m, k: string) => {
+    if (!(k in vars)) return m;
+    const v = vars[k];
+    return v ? `<strong>${escapeHtml(v)}</strong>` : '______________________________';
+  });
+}
+
 export class OrderService {
   constructor(
     private readonly uow: UnitOfWork,
@@ -809,8 +818,11 @@ export class OrderService {
       ${parts.peopleHtml}
       ${parts.defectHtml}
       <div class="box"><h3>Taxa de avaliação</h3><div class="rich">${richTextToHtml(await readText(this.uow.read.settings, 'taxaAvaliacao'))}</div></div>
-      <div class="box rich">${richTextToHtml(await readText(this.uow.read.settings, 'condicoesAbertura'))}</div>
       ${parts.inspectionHtml}
+      <div class="box rich">${fillHtmlTemplate(richTextToHtml(await readText(this.uow.read.settings, 'condicoesAbertura')), {
+        cliente: d.customer.name,
+        cpf: d.customer.document ? formatDocument(d.customer.document) : null,
+      })}</div>
       ${o.diagnosis ? `<div class="box"><h3>Laudo técnico</h3><div class="rich">${richTextToHtml(o.diagnosis)}</div></div>` : ''}
       ${itemsHtml}
       ${d.photos.length ? `<p>${d.photos.length} fotografia(s) registrada(s) na entrada.</p>` : ''}

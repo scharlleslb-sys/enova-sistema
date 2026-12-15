@@ -401,3 +401,7 @@ Igual à Etapa 1 (`pnpm dev`). A migration `0001_dados_empresa` é aplicada auto
 ### Ajuste 0.3.20 (2026-12-15)
 - Equipamento: campo "Senha do equipamento" (depois do sistema operacional); aparece no cadastro e na OS, nunca em PDF.
 - Via de abertura da OS: defeito relatado → taxa de avaliação → condições (novo texto padrão "Condições da via de abertura", com formatação, em Configurações › Textos padrão).
+
+### Ajuste 0.3.21 (2026-12-15)
+- Condições da via de abertura aceitam {cliente} e {cpf} (preenchidos com o nome e o CPF/CNPJ do cliente; sem CPF sai uma linha para preencher).
+- Ordem da via de abertura: defeito → taxa de avaliação → avaliação visual e estado físico → condições.
