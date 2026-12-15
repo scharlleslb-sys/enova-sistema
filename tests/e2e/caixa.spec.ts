@@ -138,6 +138,9 @@ test('caixa: pagamento com caixa fechado, abertura, lançamentos, fechamento com
   await dlg.getByLabel(/^Tipo da saída/).click();
   await page.getByRole('option', { name: 'Despesa' }).click();
   await dlg.getByLabel(/^Descrição/).fill('Lanche');
+  await dlg.getByLabel('Referente a qual OS').first().click();
+  await page.getByRole('option', { name: /^OS nº 1 · / }).click();
+  await page.screenshot({ path: 'test-results/62-saida-os.png' });
   await dlg.getByRole('button', { name: 'Lançar' }).click();
   await expect(page.getByText('Lançado: saída do caixa de R$ 15,00.')).toBeVisible();
 

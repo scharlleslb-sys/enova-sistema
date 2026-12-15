@@ -19,7 +19,9 @@ async function scenario(env: Env, ctx: Ctx, n = 1) {
   await env.company.update(ctx, companyInputSchema.parse({ legalName: 'Enova Informática LTDA', documentPreferences: {} }));
   const c = await env.customers.create(
     ctx,
-    schemas['customers.create'].parse({ data: customerInputSchema.parse({ name: ['João da Silva', 'Ana Prado', 'Bruno Costa', 'Carla Dias'][n - 1] }) }),
+    schemas['customers.create'].parse({
+      data: customerInputSchema.parse({ name: ['João da Silva', 'Ana Prado', 'Bruno Costa', 'Carla Dias'][n - 1] }),
+    }),
   );
   const e = await env.equipment.create(ctx, equipmentInputSchema.parse({ customerId: c.id, type: 'notebook', brand: 'Dell' }));
   const os = await env.orders.open(
@@ -242,6 +244,50 @@ describe('lançamentos, fechamento e reabertura', () => {
       details_json: string;
     };
     expect(JSON.parse(audit.details_json).fechamentoAnterior.contado).toBe(12500);
+  });
+
+  it('saída referente a uma OS em aberto (ou nenhuma), com registro no histórico da OS', async () => {
+    const env = setup();
+    const { ctx } = await withAdmin(env);
+    const { os, m } = await scenario(env, ctx);
+    await open(env, ctx, 10000);
+    const out = await move(env, ctx, {
+      kind: 'saida',
+      category: 'compra',
+      amountCents: 2500,
+      methodId: m.dinheiro,
+      description: 'Cabo flat',
+      orderId: os.id,
+    });
+    expect(out).toMatchObject({ orderId: os.id, orderNumber: os.number, customerName: 'João da Silva' });
+    const none = await move(env, ctx, {
+      kind: 'saida',
+      category: 'despesa',
+      amountCents: 500,
+      methodId: m.dinheiro,
+      description: 'Café',
+      orderId: null,
+    });
+    expect(none.orderId).toBeNull();
+    let hist = (await env.orders.get(ctx, os.id)).events.map((e) => e.summary);
+    expect(hist.some((h) => /^Saída do caixa nº 1 referente a esta OS: .*R\$\s25,00 \(Dinheiro\)\. Cabo flat$/.test(h))).toBe(true);
+    await env.cash.cancelMovement(ctx, schemas['cash.cancelMovement'].parse({ id: out.id, reason: 'Lançado errado' }));
+    hist = (await env.orders.get(ctx, os.id)).events.map((e) => e.summary);
+    expect(hist.some((h) => /cancelada\. Motivo: Lançado errado$/.test(h))).toBe(true);
+    // Só saída pode ter OS; OS fechada não aceita
+    expect(
+      schemas['cash.addMovement'].safeParse({ requestId: randomUUID(), kind: 'suprimento', amountCents: 100, orderId: os.id }).success,
+    ).toBe(false);
+    const v = (await env.orders.get(ctx, os.id)).order.version;
+    await env.orders.changeStatus(
+      ctx,
+      schemas['orders.changeStatus'].parse({ id: os.id, version: v, to: 'cancelada', note: 'Cliente desistiu.' }),
+    );
+    expect(
+      await fail(
+        move(env, ctx, { kind: 'saida', category: 'compra', amountCents: 100, methodId: m.dinheiro, description: 'x', orderId: os.id }),
+      ),
+    ).toMatch(/não está em aberto/);
   });
 
   it('permissões: sem permissão não abre caixa nem lança', async () => {

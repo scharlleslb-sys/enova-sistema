@@ -32,21 +32,19 @@ const text = (key: string, label: string): ReportColumn => ({ key, label, type: 
 
 export const REPORTS = {
   entradas: {
-    title: 'Total que entrou',
+    title: 'Total Bruto x Líquido',
     description:
-      'Todo o dinheiro que entrou (OS, vendas, entradas do caixa e contas recebidas), por mês ou por dia, separado por forma de pagamento.',
+      'Tudo o que entrou e tudo o que saiu no período (taxas de cartão, custo das peças usadas nas OS finalizadas e despesas) e o valor que fechou: o total líquido.',
     group: 'financeiro',
-    filters: ['groupBy', 'method', 'category'],
+    filters: [],
     columns: [
-      text('period', 'Período'),
-      int('count', 'Lançamentos'),
-      money('cash', 'Dinheiro'),
-      money('pix', 'PIX'),
-      money('card', 'Cartões'),
-      money('other', 'Outras formas'),
-      money('total', 'Total que entrou'),
-      money('fees', 'Taxas de cartão'),
-      money('net', 'Líquido'),
+      { key: 'at', label: 'Data', type: 'datetime' },
+      text('type', 'Tipo'),
+      text('description', 'Lançamento'),
+      text('category', 'Categoria'),
+      text('method', 'Forma'),
+      money('income', 'Entrada'),
+      money('outgo', 'Saída'),
     ],
   },
   financeiro: {

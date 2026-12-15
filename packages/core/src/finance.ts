@@ -19,7 +19,7 @@ import { escapeHtml } from '@enova/documents';
 import type { ActorContext } from './context';
 import { errors } from './errors';
 import { newId, type Clock } from './ids';
-import type { AuditMeta, BillRecord, PaymentMethodRecord, PurchaseRecord, Repositories, UnitOfWork } from './ports';
+import type { AuditMeta, BillRecord, OrderRecord, PaymentMethodRecord, PurchaseRecord, Repositories, UnitOfWork } from './ports';
 import { requirePermission } from './authorization';
 import { recordAudit } from './audit';
 import type { DocumentService } from './documents';
@@ -247,6 +247,28 @@ function group(entries: LedgerEntryDTO[], key: (e: LedgerEntryDTO) => [string, s
 
 const sum = (xs: { amountCents: number }[]) => xs.reduce((a, x) => a + x.amountCents, 0);
 
+/**
+ * OS concluídas no período (com valor): total, produtos e custo das peças usadas.
+ * Custo das peças: o que saiu do estoque para a OS; se ainda não saiu (regra de baixa na entrega), o custo atual do produto.
+ */
+export async function concludedOrdersCost(repos: Repositories, start: Date, end: Date) {
+  const out: { order: OrderRecord; finalCents: number; productsCents: number; partsCostCents: number }[] = [];
+  for (const o of await repos.orders.listConcludedBetween(start, end)) {
+    const items = await repos.orderItems.listByOrder(o.id);
+    const q = toQuoteDTO(o, items.map(toItemDTO));
+    if (q.finalCents <= 0) continue;
+    let partsCostCents = 0;
+    const used = await repos.stockMovements.partsCostByOrder(o.id);
+    if (used.movements) partsCostCents = used.costCents;
+    else
+      for (const i of items)
+        if (i.kind === 'produto') partsCostCents += i.quantity * ((await repos.products.findById(i.catalogId))?.costCents ?? 0);
+    // Desconto geral fica com os serviços para que serviços + produtos = total.
+    out.push({ order: o, finalCents: q.finalCents, productsCents: q.productsTotalCents - q.productsGroupDiscountCents, partsCostCents });
+  }
+  return out;
+}
+
 export async function financeOverview(repos: Repositories, from: string, to: string, now: Date): Promise<FinanceOverviewDTO> {
   const start = localDayStart(from);
   const end = localDayStart(addDays(to, 1));
@@ -259,20 +281,11 @@ export async function financeOverview(repos: Repositories, from: string, to: str
   const withdrawals = ledger.filter((e) => e.type === 'retirada');
 
   const billing = { totalCents: 0, servicesCents: 0, productsCents: 0, orders: 0, partsCostCents: 0, grossProfitCents: 0 };
-  for (const o of await repos.orders.listConcludedBetween(start, end)) {
-    const items = await repos.orderItems.listByOrder(o.id);
-    const q = toQuoteDTO(o, items.map(toItemDTO));
-    if (q.finalCents <= 0) continue;
-    // Custo das peças: o que saiu do estoque para a OS; se ainda não saiu (regra de baixa na entrega), o custo atual do produto.
-    const used = await repos.stockMovements.partsCostByOrder(o.id);
-    if (used.movements) billing.partsCostCents += used.costCents;
-    else
-      for (const i of items)
-        if (i.kind === 'produto') billing.partsCostCents += i.quantity * ((await repos.products.findById(i.catalogId))?.costCents ?? 0);
+  for (const c of await concludedOrdersCost(repos, start, end)) {
+    billing.partsCostCents += c.partsCostCents;
     billing.orders += 1;
-    billing.totalCents += q.finalCents;
-    // Desconto geral fica com os serviços para que serviços + produtos = total.
-    billing.productsCents += q.productsTotalCents - q.productsGroupDiscountCents;
+    billing.totalCents += c.finalCents;
+    billing.productsCents += c.productsCents;
   }
   billing.servicesCents = billing.totalCents - billing.productsCents;
   billing.grossProfitCents = billing.totalCents - billing.partsCostCents;

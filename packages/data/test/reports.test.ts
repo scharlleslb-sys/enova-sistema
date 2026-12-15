@@ -110,18 +110,35 @@ async function scenario() {
 }
 
 describe('relatórios', () => {
-  it('total que entrou por mês e por dia, separado por forma de pagamento', async () => {
+  it('Total Bruto x Líquido: tudo que entrou, tudo que saiu (taxas, peças, despesas) e o líquido do mês', async () => {
     const { env, ctx } = await scenario();
-    const mes = await run(env, ctx, 'entradas');
-    expect(mes.rows).toEqual([
-      expect.objectContaining({ period: 'dezembro de 2026', count: 2, cash: 15000, pix: 100000, card: 0, total: 115000, net: 115000 }),
-    ]);
-    expect(mes.summary[0]?.label).toBe('Total que entrou no período');
-    expect(mes.summary[0]?.value).toMatch(/^R\$\s1\.150,00$/);
-    const dia = await run(env, ctx, 'entradas', { groupBy: 'dia' });
-    expect(dia.rows.map((r) => r.period)).toEqual(['14/12/2026']);
-    const pix = await run(env, ctx, 'entradas', { methodKind: 'pix' });
-    expect(pix.totals).toMatchObject({ total: 100000 });
+    const m = await methods(env, ctx);
+    await env.finance.createBill(
+      ctx,
+      schemas['bills.create'].parse({
+        requestId: randomUUID(),
+        kind: 'pagar',
+        description: 'Conta de luz',
+        category: 'energia',
+        amountCents: 10000,
+        dueDate: TODAY,
+        pay: { via: 'conta', methodId: m.pix.id },
+      }),
+    );
+    const rep = await run(env, ctx, 'entradas');
+    expect(rep.title).toBe('Total Bruto x Líquido');
+    expect(rep.rows.filter((r) => r.type === 'Entrada').map((r) => r.income)).toEqual([100000, 15000]);
+    expect(rep.rows.filter((r) => r.type === 'Saída').map((r) => [r.category, r.outgo])).toEqual(
+      expect.arrayContaining([
+        ['Custo das peças', 20000],
+        ['Energia elétrica', 10000],
+      ]),
+    );
+    expect(rep.totals).toMatchObject({ income: 115000, outgo: 30000 });
+    const val = (label: RegExp) => rep.summary.find((x) => label.test(x.label))?.value.replace(/\s/g, ' ');
+    expect(val(/^Total bruto/)).toBe('R$ 1.150,00');
+    expect(val(/^Total de saídas/)).toBe('R$ 300,00');
+    expect(val(/^Total líquido/)).toBe('R$ 850,00'); // 1.150 − peças 200 − luz 100
     const vazio = await run(env, ctx, 'entradas', { from: '2026-11-01', to: '2026-11-30' });
     expect(vazio.rows).toEqual([]);
     expect(vazio.totals).toBeNull();
@@ -171,8 +188,8 @@ describe('relatórios', () => {
     const doc = await env.reports.pdf(ctx, f);
     expect(doc.relativePath).toMatch(/^Relatorios\/2026\/relatorio-entradas-/);
     const html = new TextDecoder().decode(env.files.files.get(doc.relativePath));
-    expect(html).toContain('Total que entrou');
-    expect(html).toContain('dezembro de 2026');
+    expect(html).toContain('Total Bruto x Líquido');
+    expect(html).toContain('Total líquido (fechamento)');
 
     const csv = await env.reports.csv(ctx, schemas['reports.csv'].parse({ kind: 'os', from: '2026-12-01', to: TODAY }));
     const text = new TextDecoder().decode(env.files.files.get(csv.relativePath));

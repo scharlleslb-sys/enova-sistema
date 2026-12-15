@@ -1,4 +1,5 @@
 import {
+  OPEN_STATUSES,
   CASH_MOVEMENT_KINDS,
   CASH_OUT_CATEGORIES,
   cashSummary,
@@ -239,10 +240,19 @@ export async function postManualCash(
     description: string | null;
     requestId: string | null;
     billId?: string | null;
+    orderId?: string | null;
   },
 ) {
   const open = await repos.cashSessions.findOpen();
   if (!open) throw errors.invalidState('Não há caixa aberto. Abra o caixa para lançar movimentações.');
+  let order: { id: string; number: number; customerName: string | null } | null = null;
+  if (m.orderId) {
+    const o = await repos.orders.findById(m.orderId);
+    if (!o) throw errors.notFound('Ordem de serviço');
+    if (!OPEN_STATUSES.includes(o.status))
+      throw errors.invalidState(`A OS nº ${o.number} não está em aberto. Escolha uma OS em aberto ou "Nenhuma".`);
+    order = { id: o.id, number: o.number, customerName: (await orderInfo(repos, o.id)).customerName };
+  }
   const methodKind: CashMovementRecord['methodKind'] = m.method?.kind ?? 'dinheiro';
   const methodName = m.method?.name ?? PAYMENT_KINDS.dinheiro;
   const direction = m.kind === 'entrada_manual' || m.kind === 'suprimento' ? 'entrada' : 'saida';
@@ -267,9 +277,9 @@ export async function postManualCash(
       methodName,
       paymentId: null,
       receiptNumber: null,
-      orderId: null,
-      orderNumber: null,
-      customerName: null,
+      orderId: order?.id ?? null,
+      orderNumber: order?.number ?? null,
+      customerName: order?.customerName ?? null,
       description: m.description,
       occurredAt: at,
       userName: ctx.userName,
@@ -386,6 +396,7 @@ export class CashService {
         method,
         description: input.description,
         requestId: input.requestId,
+        orderId: input.kind === 'saida' ? input.orderId : null,
       });
       const methodName = saved.methodName;
       const label = input.kind === 'saida' ? CASH_OUT_CATEGORIES[saved.category!] : CASH_MOVEMENT_KINDS[input.kind];
@@ -397,6 +408,23 @@ export class CashService {
           input.description ? ` ${input.description}` : ''
         }`,
       });
+      if (saved.orderId)
+        await repos.orders.insertEvent({
+          id: newId(),
+          orderId: saved.orderId,
+          at,
+          userId: ctx.userId,
+          userName: ctx.userName,
+          kind: 'caixa',
+          fromStatus: null,
+          toStatus: null,
+          summary: `Saída do caixa nº ${open.number} referente a esta OS: ${label.toLowerCase()} de ${formatMoney(saved.amountCents)} (${methodName}).${
+            input.description ? ` ${input.description}` : ''
+          }`,
+          before: null,
+          after: null,
+          deviceId: ctx.deviceId,
+        });
       return toCashMovementDTO(saved);
     });
   }
@@ -422,6 +450,21 @@ export class CashService {
       if (!saved) throw errors.conflict('Esta movimentação foi alterada por outra pessoa. Abra o caixa de novo.');
       // Lançamento que quitou uma conta: a conta volta a ficar em aberto.
       if (m.billId) await repos.bills.reopen(m.billId, meta(ctx, at));
+      if (m.orderId && m.kind === 'saida')
+        await repos.orders.insertEvent({
+          id: newId(),
+          orderId: m.orderId,
+          at,
+          userId: ctx.userId,
+          userName: ctx.userName,
+          kind: 'caixa',
+          fromStatus: null,
+          toStatus: null,
+          summary: `Saída do caixa de ${formatMoney(m.amountCents)} cancelada. Motivo: ${input.reason}`,
+          before: null,
+          after: null,
+          deviceId: ctx.deviceId,
+        });
       await recordAudit(repos, ctx, at, {
         action: 'caixa.cancelar_movimentacao',
         entity: 'cash_sessions',

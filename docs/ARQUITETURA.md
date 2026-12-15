@@ -246,7 +246,8 @@ Modelo completo planejado (próximas etapas): ver seção "Modelagem inicial do 
 ## 6.10 Relatórios
 - Catálogo único em `packages/contracts/src/reports.ts` (`REPORTS`): título, grupo (financeiro/operacional → permissões `relatorios.financeiros` / `relatorios.operacionais`), filtros aceitos e colunas. A mesma tabela alimenta a tela, o PDF e a planilha.
 - Consultas só de leitura em `packages/data/src/repositories-reports.ts` (SQL agregado). Relatórios financeiros (total que entrou, lançamentos, despesas) reusam `ledgerBetween` do Financeiro, então batem com o resumo financeiro.
-- "Total que entrou": receitas do período (OS, vendas, entradas do caixa, contas recebidas) por mês ou por dia, separadas em dinheiro, PIX, cartões e outras formas, com taxas e líquido.
+- "Total Bruto x Líquido" (pedido do Scharlles): lista tudo que entrou e tudo que saiu (taxas de cartão, custo das peças usadas nas OS finalizadas, despesas) e fecha com o total bruto, o total de saídas e o total líquido, iguais ao resumo do Financeiro (`financeOverview`). Compras de peças e retiradas aparecem como informação, fora do líquido.
+- Saída do caixa pode ser ligada a uma OS em aberto (`cash.addMovement.orderId`); o lançamento e o cancelamento entram no histórico da OS.
 - PDF: documento interno emitido em `Relatorios/AAAA/` (com cópia dos dados da empresa). Planilha: CSV com `;` e vírgula decimal (abre direto no Excel em português), também em `Relatorios/AAAA/`, com registro na auditoria.
 
 ## 7. Segurança

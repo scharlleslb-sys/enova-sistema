@@ -37,6 +37,7 @@ import {
   CASH_NO_SESSION_RULES,
   CASH_OUT_CATEGORIES,
   formatMoney,
+  OPEN_STATUSES,
   schemas,
   type CashForecastDTO,
   type CashMovementDTO,
@@ -561,6 +562,12 @@ function MovementModal({
   const [methodId, setMethodId] = useState<string | null>(null);
   const [category, setCategory] = useState<string | null>(null);
   const [description, setDescription] = useState('');
+  const [orderId, setOrderId] = useState<string>('');
+  const openOrders = useQuery({
+    queryKey: ['orders', 'open-for-cash'],
+    queryFn: () => call('orders.list', { statuses: [...OPEN_STATUSES], limit: 200, offset: 0 }),
+    enabled: kind === 'saida',
+  });
   // Dinheiro como forma inicial.
   const cashId = methods.data?.find((m) => m.kind === 'dinheiro')?.id ?? null;
   const method = methodId ?? cashId;
@@ -573,6 +580,7 @@ function MovementModal({
         methodId: needsMethod ? method : null,
         category: kind === 'saida' ? category : null,
         description: description || null,
+        orderId: kind === 'saida' && orderId ? orderId : null,
       });
       if (!input.success) throw new Error(input.error.issues[0]?.message);
       return call('cash.addMovement', input.data);
@@ -615,6 +623,24 @@ function MovementModal({
             value={method}
             onChange={setMethodId}
             allowDeselect={false}
+          />
+        )}
+        {kind === 'saida' && (
+          <Select
+            label="Referente a qual OS"
+            description="Escolha uma OS em aberto, se esta saída for para ela (ex.: compra de peça), ou deixe Nenhuma."
+            searchable
+            allowDeselect={false}
+            nothingFoundMessage="Nenhuma OS em aberto encontrada"
+            data={[
+              { value: '', label: 'Nenhuma' },
+              ...(openOrders.data?.items ?? []).map((o) => ({
+                value: o.id,
+                label: `OS nº ${o.number} · ${o.customerName} · ${o.equipmentLabel}`,
+              })),
+            ]}
+            value={orderId}
+            onChange={(v) => setOrderId(v ?? '')}
           />
         )}
         <TextInput

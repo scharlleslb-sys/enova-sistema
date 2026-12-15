@@ -212,10 +212,14 @@ export const cashSchemas = {
       methodId: id.nullable().optional(),
       category: z.enum(['despesa', 'compra', 'fornecedor', 'retirada', 'outro']).nullable().optional(),
       description: optText(300),
+      /** Saída referente a uma OS em aberto (opcional). */
+      orderId: id.nullable().optional(),
     })
     .superRefine((v, ctx) => {
       if ((v.kind === 'entrada_manual' || v.kind === 'saida') && !v.methodId)
         ctx.addIssue({ code: 'custom', path: ['methodId'], message: 'Escolha a forma de pagamento.' });
+      if (v.orderId && v.kind !== 'saida')
+        ctx.addIssue({ code: 'custom', path: ['orderId'], message: 'Só a saída pode ser ligada a uma OS.' });
       if (v.kind === 'saida' && !v.category) ctx.addIssue({ code: 'custom', path: ['category'], message: 'Escolha o tipo da saída.' });
       if ((v.kind === 'entrada_manual' || v.kind === 'saida') && !v.description)
         ctx.addIssue({ code: 'custom', path: ['description'], message: 'Descreva o lançamento.' });

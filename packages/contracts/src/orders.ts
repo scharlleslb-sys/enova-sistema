@@ -93,6 +93,7 @@ export const OS_EVENT_KINDS = {
   pagamento: 'Pagamento',
   estorno: 'Estorno',
   estoque: 'Estoque',
+  caixa: 'Saída do caixa',
 } as const;
 export type OsEventKind = keyof typeof OS_EVENT_KINDS;
 

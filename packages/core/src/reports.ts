@@ -29,7 +29,7 @@ import type { FileStorage, ReportRange, ReportRow, Repositories, UnitOfWork } fr
 import { requirePermission } from './authorization';
 import { recordAudit } from './audit';
 import type { DocumentService } from './documents';
-import { ledgerBetween } from './finance';
+import { concludedOrdersCost, financeOverview, ledgerBetween } from './finance';
 import { toItemDTO } from './catalog';
 import { toQuoteDTO } from './payments';
 import { warrantyStatus } from './aftersales';
@@ -39,20 +39,6 @@ import { warrantyStatus } from './aftersales';
  */
 
 const brDateTime = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' });
-const MONTHS = [
-  'janeiro',
-  'fevereiro',
-  'março',
-  'abril',
-  'maio',
-  'junho',
-  'julho',
-  'agosto',
-  'setembro',
-  'outubro',
-  'novembro',
-  'dezembro',
-];
 const OS_LABEL: Record<string, string> = Object.fromEntries(OS_STATUSES.map((s) => [s.key, s.label]));
 const LEDGER_TYPE = { receita: 'Receita', despesa: 'Despesa', retirada: 'Retirada' } as const;
 const PAYMENT_STATUS: Record<string, string> = { valido: 'Válido', estornado: 'Estornado' };
@@ -61,18 +47,6 @@ const n = (v: ReportCell | undefined) => Number(v ?? 0);
 const s = (v: ReportCell | undefined) => (v == null ? '' : String(v));
 const eq = (r: ReportRow) =>
   [EQUIPMENT_TYPES[s(r.eqType) as keyof typeof EQUIPMENT_TYPES] ?? s(r.eqType), s(r.brand), s(r.model)].filter(Boolean).join(' ');
-
-export function monthLabel(month: string) {
-  const [y, m] = month.split('-');
-  return `${MONTHS[Number(m) - 1]} de ${y}`;
-}
-
-function methodGroup(kind: string): 'cash' | 'pix' | 'card' | 'other' {
-  if (kind === 'dinheiro') return 'cash';
-  if (kind === 'pix') return 'pix';
-  if (kind === 'cartao_credito' || kind === 'cartao_debito') return 'card';
-  return 'other';
-}
 
 /** Texto de uma célula para o PDF e para a planilha. */
 export function formatCell(col: ReportColumn, v: ReportCell | undefined, csv = false): string {
@@ -114,7 +88,6 @@ export class ReportsService {
     return {
       users: await q.users(),
       categories: {
-        entradas: opts(income),
         financeiro: opts({ ...income, ...expense, retirada: categoryLabel('retirada') }),
         despesas: opts(expense),
         servicos: list(await q.serviceCategories()),
@@ -164,7 +137,6 @@ export class ReportsService {
     }
     if (f.methodKind) parts.push(`Forma: ${PAYMENT_KINDS[f.methodKind as keyof typeof PAYMENT_KINDS] ?? f.methodKind}`);
     if (f.category) parts.push(`Categoria: ${categoryLabel(f.category)}`);
-    if (f.kind === 'entradas') parts.push(f.groupBy === 'dia' ? 'Por dia' : 'Por mês');
     return parts.join(' · ');
   }
 
@@ -182,43 +154,63 @@ export class ReportsService {
     const q = repos.reports;
     switch (f.kind) {
       case 'entradas': {
-        const entries = (await this.ledger(repos, f, r)).filter((e) => e.type === 'receita');
-        const byKey = new Map<string, ReportRow>();
-        for (const e of entries) {
-          const day = localDay(new Date(e.at));
-          const key = f.groupBy === 'dia' ? day : day.slice(0, 7);
-          const row = byKey.get(key) ?? {
-            key,
-            period: f.groupBy === 'dia' ? formatDay(day) : monthLabel(key),
-            count: 0,
-            cash: 0,
-            pix: 0,
-            card: 0,
-            other: 0,
-            total: 0,
-            fees: 0,
-            net: 0,
-          };
-          const g = methodGroup(e.methodKind);
-          row.count = n(row.count) + 1;
-          row[g] = n(row[g]) + e.amountCents;
-          row.total = n(row.total) + e.amountCents;
-          row.fees = n(row.fees) + e.feeCents;
-          row.net = n(row.total) - n(row.fees);
-          byKey.set(key, row);
+        const start = new Date(r.from);
+        const end = new Date(r.to);
+        const ledger = await ledgerBetween(repos, start, end);
+        const rows: Record<string, ReportCell | undefined>[] = [];
+        for (const e of ledger) {
+          if (e.type === 'receita') {
+            rows.push({
+              at: e.at,
+              type: 'Entrada',
+              description: [e.originLabel, e.description].filter(Boolean).join(' · '),
+              category: e.categoryLabel,
+              method: e.methodName,
+              income: e.amountCents,
+            });
+            if (e.feeCents)
+              rows.push({
+                at: e.at,
+                type: 'Saída',
+                description: `Taxa do cartão · ${e.originLabel}`,
+                category: 'Taxas de cartão',
+                method: e.methodName,
+                outgo: e.feeCents,
+              });
+          } else if (e.type === 'despesa' && e.category !== 'compra')
+            rows.push({
+              at: e.at,
+              type: 'Saída',
+              description: [e.originLabel, e.description].filter(Boolean).join(' · '),
+              category: e.categoryLabel,
+              method: e.methodName,
+              outgo: e.amountCents,
+            });
         }
-        const rows = [...byKey.values()].sort((a, b) => s(a.key).localeCompare(s(b.key)));
-        const total = rows.reduce((t, x) => t + n(x.total), 0);
-        const net = rows.reduce((t, x) => t + n(x.net), 0);
+        for (const c of await concludedOrdersCost(repos, start, end))
+          if (c.partsCostCents)
+            rows.push({
+              at: c.order.concludedAt!.toISOString(),
+              type: 'Saída',
+              description: `Custo das peças usadas · OS nº ${c.order.number}`,
+              category: 'Custo das peças',
+              method: '',
+              outgo: c.partsCostCents,
+            });
+        rows.sort((x, y) => s(x.at).localeCompare(s(y.at)));
+        const o = await financeOverview(repos, f.from, f.to, this.clock.now());
+        const out = o.feesCents + o.partsCostCents + o.expensesCents;
         const summary = [
-          { label: 'Total que entrou no período', value: formatMoney(total) },
-          { label: 'Líquido (sem taxas de cartão)', value: formatMoney(net) },
+          { label: 'Total bruto (tudo que entrou)', value: formatMoney(o.receivedCents) },
+          { label: 'Total de saídas', value: formatMoney(out) },
+          { label: 'Total líquido (fechamento)', value: formatMoney(o.resultCents) },
+          { label: 'Taxas de cartão', value: formatMoney(o.feesCents) },
+          { label: 'Custo das peças usadas nas OS finalizadas', value: formatMoney(o.partsCostCents) },
+          { label: 'Despesas', value: formatMoney(o.expensesCents) },
         ];
-        if (rows.length > 1)
-          summary.push({
-            label: f.groupBy === 'dia' ? 'Média por dia com entrada' : 'Média por mês',
-            value: formatMoney(Math.round(total / rows.length)),
-          });
+        if (o.purchasesPaidCents)
+          summary.push({ label: 'Compras de peças pagas (viram estoque, fora do líquido)', value: formatMoney(o.purchasesPaidCents) });
+        if (o.withdrawalsCents) summary.push({ label: 'Retiradas do dono (fora do líquido)', value: formatMoney(o.withdrawalsCents) });
         return { rows, summary };
       }
       case 'financeiro': {
