@@ -13,6 +13,7 @@ import { PageHeader } from '../../components/PageHeader';
 import { HistoryList } from '../../components/HistoryList';
 import { RelatedOrders } from '../../components/RelatedOrders';
 import { CustomerFormModal } from './CustomerForm';
+import { WhatsAppButton } from '../../components/WhatsAppButton';
 import { EquipmentFormModal } from '../equipment/EquipmentForm';
 
 function Field({ label, value }: { label: string; value: string | null | undefined }) {
@@ -73,6 +74,7 @@ export function CustomerDetailPage() {
         description={`${CUSTOMER_KINDS[c.kind]} · cadastrado em ${formatDateTime(c.createdAt)}`}
         actions={
           <Group gap="xs">
+            <WhatsAppButton phone={c.whatsapp ?? c.phone} customerName={c.name} />
             {can('os.cadastrar') && (
               <Button leftSection={<IconClipboardList size={16} />} onClick={() => navigate(`/os/nova?cliente=${c.id}`)}>
                 Nova OS

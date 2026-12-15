@@ -42,6 +42,7 @@ import {
   FINANCIAL_STATUS_COLORS,
   STOCK_CONSUME_EVENTS,
   FINANCIAL_STATUSES,
+  EVALUATION_FEE_NOTICE,
   formatMoney,
   ACCESSORIES,
   CUSTOMER_KINDS,
@@ -56,6 +57,7 @@ import {
   type OsDetailDTO,
   type OsStatusKey,
 } from '@enova/contracts';
+import { WhatsAppButton, type WhatsAppTemplate } from '../../components/WhatsAppButton';
 import { call } from '../../lib/api';
 import { formatDateTime } from '../../lib/format';
 import { notify } from '../../lib/notify';
@@ -150,6 +152,18 @@ export function OrderDetailPage() {
           </Text>
         </Stack>
         <Group gap="xs">
+          <WhatsAppButton
+            phone={d.customer.whatsapp ?? d.customer.phone}
+            customerName={d.customer.name}
+            templates={osWhatsAppTemplates(d, session.status?.branding.companyName ?? null)}
+            initialTemplate={
+              o.status === 'aguardando_aprovacao'
+                ? 'orcamento'
+                : ['servico_concluido', 'cliente_avisado', 'pronta_para_retirada'].includes(o.status)
+                  ? 'retirada'
+                  : 'abertura'
+            }
+          />
           {final && session.can('os.reabrir') && (
             <Button variant="light" color="orange" leftSection={<IconRefresh size={16} />} onClick={() => setReopening(true)}>
               Reabrir OS
@@ -867,4 +881,38 @@ function DeliveryModal({ detail, onClose, onDone }: { detail: OsDetailDTO; onClo
       </Stack>
     </Modal>
   );
+}
+
+/** Mensagens prontas de WhatsApp com os dados da OS. */
+function osWhatsAppTemplates(d: OsDetailDTO, company: string | null): WhatsAppTemplate[] {
+  const o = d.order;
+  const first = d.customer.name.split(' ')[0];
+  const from = company ? ` Aqui é da ${company}.` : '';
+  const eq = o.equipmentLabel;
+  const items = d.items.map((i) => `• ${i.name}${i.quantity > 1 ? ` (${i.quantity}x)` : ''}: ${formatMoney(i.totalCents)}`).join('\n');
+  const balance = d.financial.balanceCents;
+  return [
+    {
+      key: 'abertura',
+      label: 'Abertura da OS',
+      text:
+        `Olá, ${first}!${from}\n\nRecebemos o seu equipamento ${eq} e abrimos a OS nº ${o.number} em ${formatDateTime(o.enteredAt)}.\n` +
+        `Defeito relatado: ${o.reportedDefect}\n\nAssim que a avaliação ficar pronta, enviamos o orçamento.\n${EVALUATION_FEE_NOTICE}`,
+    },
+    {
+      key: 'orcamento',
+      label: 'Orçamento',
+      text:
+        `Olá, ${first}!${from}\n\nO orçamento da OS nº ${o.number} (${eq}) ficou pronto:\n` +
+        `${items || '(sem itens lançados)'}\n\nTotal: ${formatMoney(d.quote.finalCents)}\n\nPodemos seguir com o serviço?`,
+    },
+    {
+      key: 'retirada',
+      label: 'Serviço concluído, pode retirar',
+      text:
+        `Olá, ${first}!${from}\n\nO serviço da OS nº ${o.number} (${eq}) está concluído e o equipamento já pode ser retirado.` +
+        (balance > 0 ? `\nValor a pagar na retirada: ${formatMoney(balance)}.` : '') +
+        `\n\nObrigado pela preferência!`,
+    },
+  ];
 }

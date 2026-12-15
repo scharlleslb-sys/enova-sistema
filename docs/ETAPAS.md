@@ -357,3 +357,6 @@ Igual à Etapa 1 (`pnpm dev`). A migration `0001_dados_empresa` é aplicada auto
 
 ### Ajustes 0.3.8 (2026-12-15)
 - Corretor ortográfico: botão direito em qualquer campo de texto mostra as sugestões de correção em português, "Adicionar ao dicionário", desfazer/refazer e recortar/copiar/colar.
+
+### Ajustes 0.3.9 (2026-12-15)
+- Botão **WhatsApp** no cadastro do cliente (mensagem livre) e na OS (mensagens prontas: abertura, orçamento com itens e total, serviço concluído/pode retirar). Abre o WhatsApp (aplicativo ou Web) pelo link wa.me com o texto escrito; quem envia é o usuário. Sem API e sem custo.

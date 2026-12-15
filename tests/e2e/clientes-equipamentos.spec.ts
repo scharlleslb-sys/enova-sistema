@@ -72,6 +72,22 @@ test('clientes, duplicidade, equipamentos por tipo, fotos, avaliação visual, r
   await expect(page.getByRole('heading', { name: 'João da Silva' })).toBeVisible();
   await expect(page.getByText('529.982.247-25')).toBeVisible();
 
+  // WhatsApp no cadastro: abre o WhatsApp com a mensagem escrita (nada é enviado sozinho)
+  await app.evaluate(({ shell }) => {
+    const g = globalThis as Record<string, unknown>;
+    g.__external = [];
+    shell.openExternal = (async (u: string) => {
+      (g.__external as string[]).push(u);
+    }) as typeof shell.openExternal;
+  });
+  await page.getByRole('button', { name: 'WhatsApp' }).click();
+  const wa = page.getByRole('dialog', { name: 'WhatsApp para João da Silva' });
+  await wa.getByLabel('Texto').fill('Olá, João! Seu orçamento está pronto.');
+  await wa.getByRole('button', { name: 'Abrir no WhatsApp' }).click();
+  await expect
+    .poll(() => app.evaluate(() => (globalThis as Record<string, unknown>).__external as string[]))
+    .toEqual([`https://wa.me/5511987654321?text=${encodeURIComponent('Olá, João! Seu orçamento está pronto.')}`]);
+
   // 2. Possível duplicidade: mesmo WhatsApp pede confirmação
   await page.getByLabel('Clientes').first().click();
   await page.getByRole('button', { name: 'Novo cliente' }).click();

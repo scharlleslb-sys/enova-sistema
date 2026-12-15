@@ -114,6 +114,7 @@ test('cadastro de serviços e produtos e lançamento na OS com descontos e total
   await page.getByRole('button', { name: 'Novo cliente' }).click();
   dlg = page.getByRole('dialog', { name: 'Novo cliente' });
   await dlg.getByLabel(/^Nome completo/).fill('Ana Souza');
+  await dlg.getByRole('textbox', { name: 'WhatsApp', exact: true }).fill('18997001122');
   await dlg.getByRole('button', { name: 'Salvar' }).click();
   await page.getByRole('button', { name: 'Novo equipamento' }).click();
   dlg = page.getByRole('dialog', { name: 'Novo equipamento' });
@@ -182,6 +183,15 @@ test('cadastro de serviços e produtos e lançamento na OS com descontos e total
   await expect(dlg.getByLabel(/^Serviço/)).toHaveValue(/Limpeza interna/);
   await dlg.getByRole('button', { name: 'Adicionar' }).click();
   await expect(page.getByLabel('Total da OS')).toHaveText('R$ 200,00');
+
+  // WhatsApp da OS: mensagem de orçamento pronta com os itens e o total
+  await page.getByRole('button', { name: 'WhatsApp' }).click();
+  const wa = page.getByRole('dialog', { name: 'WhatsApp para Ana Souza' });
+  await wa.getByLabel('Mensagem').click();
+  await page.getByRole('option', { name: 'Orçamento' }).click();
+  await expect(wa.getByLabel('Texto')).toHaveValue(/O orçamento da OS nº 1 .*\n[\s\S]*Total: R\$\s200,00/);
+  await page.screenshot({ path: 'test-results/55-whatsapp-orcamento.png' });
+  await wa.getByRole('button', { name: 'Voltar' }).click();
 
   // histórico registra tudo
   await page.getByRole('tab', { name: /Histórico/ }).click();
