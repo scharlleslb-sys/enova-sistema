@@ -1,4 +1,5 @@
 import { app, BrowserWindow, dialog, Menu, shell } from 'electron';
+import { setupContextMenu } from './context-menu';
 import { join } from 'node:path';
 import { readConfig, writeConfig } from './config';
 import { registerIpc, setDevServerUrl } from './ipc';
@@ -43,6 +44,7 @@ function createWindow(): BrowserWindow {
       spellcheck: true,
     },
   });
+  setupContextMenu(win);
   win.once('ready-to-show', () => {
     win.maximize();
     win.show();

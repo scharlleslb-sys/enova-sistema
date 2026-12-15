@@ -46,6 +46,14 @@ test('dados da empresa, logo, cor da marca, modelo de documento e alertas do In�
   await page.getByRole('button', { name: 'Cadastrar administrador' }).click();
   await expect(page.getByRole('heading', { name: 'Olá, Scharlles' })).toBeVisible();
 
+  // Corretor ortográfico: menu do botão direito com sugestões em português
+  const spell = await app.evaluate(({ BrowserWindow }) => {
+    const wc = BrowserWindow.getAllWindows()[0]!.webContents;
+    return { menus: wc.listenerCount('context-menu'), langs: wc.session.getSpellCheckerLanguages() };
+  });
+  expect(spell.menus).toBeGreaterThan(0);
+  expect(spell.langs).toContain('pt-BR');
+
   // Início sem alertas (pedido do Scharlles); vai para Dados da Empresa pelo menu
   await expect(page.getByRole('link', { name: 'Dados da Empresa não cadastrados' })).toHaveCount(0);
   await page.getByLabel('Configurações').first().click();
