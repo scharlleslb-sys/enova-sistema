@@ -58,7 +58,15 @@ async function orderWithService(env: Env, ctx: Ctx, priceCents: number, name: st
 
 const version = async (env: Env, ctx: Ctx, id: string) => (await env.orders.get(ctx, id)).order.version;
 const go = async (env: Env, ctx: Ctx, id: string, to: OsStatusKey) =>
-  env.orders.changeStatus(ctx, schemas['orders.changeStatus'].parse({ id, version: await version(env, ctx, id), to }));
+  env.orders.changeStatus(
+    ctx,
+    schemas['orders.changeStatus'].parse({
+      id,
+      version: await version(env, ctx, id),
+      to,
+      ...(to === 'entregue' ? { deliveryOpinion: 'Equipamento testado e entregue.', acceptPending: true } : {}),
+    }),
+  );
 const approve = async (env: Env, ctx: Ctx, orderId: string) =>
   env.payments.decide(
     ctx,
@@ -100,6 +108,8 @@ async function scenario() {
   await go(env, ctx, a.id, 'em_avaliacao');
   await go(env, ctx, a.id, 'servico_em_andamento');
   await go(env, ctx, a.id, 'servico_concluido');
+  await go(env, ctx, a.id, 'pronta_para_retirada');
+  await go(env, ctx, a.id, 'entregue');
 
   // OS aberta: R$ 100 + SSD R$ 400, R$ 150 em dinheiro
   const b = await orderWithService(env, ctx, 10000, 'Bruno Costa');
@@ -172,7 +182,7 @@ describe('relatórios', () => {
       [2, 50000, 15000, 35000],
     ]);
     expect(os.totals).toMatchObject({ total: 150000, paid: 115000, balance: 35000 });
-    expect((await run(env, ctx, 'os', { status: 'servico_concluido' })).rows).toHaveLength(1);
+    expect((await run(env, ctx, 'os', { status: 'entregue' })).rows).toHaveLength(1);
     const bCustomer = (await env.orders.get(ctx, b.id)).order.customerId;
     expect((await run(env, ctx, 'os', { customerId: bCustomer })).rows.map((r) => r.number)).toEqual([2]);
 
@@ -199,7 +209,7 @@ describe('relatórios', () => {
     expect((await run(env, ctx, 'pagamentos')).totals).toMatchObject({ amount: 115000 });
 
     const prod = await run(env, ctx, 'produtividade');
-    expect(prod.rows).toEqual([expect.objectContaining({ opened: 2, concluded: 1, delivered: 0, payments: 2, received: 115000 })]);
+    expect(prod.rows).toEqual([expect.objectContaining({ opened: 2, concluded: 1, delivered: 1, payments: 2, received: 115000 })]);
   });
 
   it('exporta PDF e planilha e respeita as permissões', async () => {

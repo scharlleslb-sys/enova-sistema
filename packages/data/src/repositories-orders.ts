@@ -230,9 +230,10 @@ class SqliteOrderRepository implements OrderRepository {
       .where(
         and(
           isNull(serviceOrders.deletedAt),
-          ne(serviceOrders.status, 'cancelada'),
-          gte(serviceOrders.concludedAt, from.toISOString()),
-          lt(serviceOrders.concludedAt, to.toISOString()),
+          // OS finalizada = entregue ao cliente (pedido do Scharlles): conta na data da entrega.
+          eq(serviceOrders.status, 'entregue'),
+          gte(serviceOrders.deliveredAt, from.toISOString()),
+          lt(serviceOrders.deliveredAt, to.toISOString()),
         ),
       )
       .all()

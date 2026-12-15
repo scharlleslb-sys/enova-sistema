@@ -51,7 +51,15 @@ async function orderWithService(env: Env, ctx: Ctx, priceCents: number, name: st
 
 const version = async (env: Env, ctx: Ctx, id: string) => (await env.orders.get(ctx, id)).order.version;
 const go = async (env: Env, ctx: Ctx, id: string, to: OsStatusKey) =>
-  env.orders.changeStatus(ctx, schemas['orders.changeStatus'].parse({ id, version: await version(env, ctx, id), to }));
+  env.orders.changeStatus(
+    ctx,
+    schemas['orders.changeStatus'].parse({
+      id,
+      version: await version(env, ctx, id),
+      to,
+      ...(to === 'entregue' ? { deliveryOpinion: 'Equipamento testado e entregue.', acceptPending: true } : {}),
+    }),
+  );
 const approve = async (env: Env, ctx: Ctx, orderId: string) =>
   env.payments.decide(
     ctx,
@@ -250,6 +258,8 @@ describe('financeiro: taxas de cartão, faturamento e recebimento', () => {
     await go(env, ctx, a.id, 'em_avaliacao');
     await go(env, ctx, a.id, 'servico_em_andamento');
     await go(env, ctx, a.id, 'servico_concluido');
+    await go(env, ctx, a.id, 'pronta_para_retirada');
+    await go(env, ctx, a.id, 'entregue');
 
     // Mudar a taxa depois não muda o que já foi recebido
     const cred = (await methods(env, ctx)).credito;
@@ -421,6 +431,8 @@ describe('financeiro: custo das peças usadas', () => {
     await go(env, ctx, a.id, 'em_avaliacao');
     await go(env, ctx, a.id, 'servico_em_andamento');
     await go(env, ctx, a.id, 'servico_concluido');
+    await go(env, ctx, a.id, 'pronta_para_retirada');
+    await go(env, ctx, a.id, 'entregue');
 
     // OS ainda aberta com a outra peça: o custo dela não entra
     const b = await orderWithService(env, ctx, 10000, 'Bruno Costa');
