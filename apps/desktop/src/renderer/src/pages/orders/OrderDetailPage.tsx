@@ -73,6 +73,7 @@ import { PaymentsPanel } from './PaymentsPanel';
 import { RichTextField, toEditorHtml } from '../../components/RichTextField';
 import { MoneyInput } from '../../components/MoneyInput';
 import { AttachmentsPanel } from './AttachmentsPanel';
+import { NfsePanel } from './NfsePanel';
 
 function Field({ label, value }: { label: string; value: string | null | undefined }) {
   return (
@@ -287,6 +288,7 @@ export function OrderDetailPage() {
         </Tabs.Panel>
         <Tabs.Panel value="pagamentos">
           <PaymentsPanel detail={d} onChange={refresh} />
+          <NfsePanel detail={d} onChange={refresh} />
         </Tabs.Panel>
         <Tabs.Panel value="avaliacao">
           <InspectionCard detail={d} />

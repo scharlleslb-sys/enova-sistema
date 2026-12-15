@@ -228,6 +228,7 @@ function buildRegistry(): Registry {
     'orders.open': { access: 'session', handle: (input, { rt, ctx }) => rt.orders.open(ctx, input) },
     'orders.updateTexts': { access: 'session', handle: (input, { rt, ctx }) => rt.orders.updateTexts(ctx, input) },
     'orders.updateInternalNotes': { access: 'session', handle: (input, { rt, ctx }) => rt.orders.updateInternalNotes(ctx, input) },
+    'orders.setNfse': { access: 'session', handle: (input, { rt, ctx }) => rt.orders.setNfse(ctx, input) },
     'orders.changeStatus': { access: 'session', handle: (input, { rt, ctx }) => rt.orders.changeStatus(ctx, input) },
     'orders.addPhotos': { access: 'session', handle: (input, { rt, ctx }) => rt.orders.addPhotos(ctx, input) },
     'orders.addAttachments': { access: 'session', handle: (input, { rt, ctx }) => rt.orders.addAttachments(ctx, input) },
@@ -626,7 +627,7 @@ export function registerIpc(getRuntime: () => Runtime, store: SessionStore, getW
           const r = await dialog.showOpenDialog(win!, {
             properties: ['openFile', 'multiSelections'],
             title: 'Anexar documentos',
-            filters: [{ name: 'PDF, Word, Excel ou texto', extensions: ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'odt', 'txt'] }],
+            filters: [{ name: 'PDF, XML, Word, Excel ou texto', extensions: ['pdf', 'xml', 'doc', 'docx', 'xls', 'xlsx', 'odt', 'txt'] }],
           });
           if (r.canceled || !r.filePaths.length) return { ok: true, data: [] };
           if (r.filePaths.length > 20) throw errors.validation('Escolha no máximo 20 arquivos por vez.');

@@ -102,6 +102,7 @@ export const OS_EVENT_KINDS = {
   estoque: 'Estoque',
   anexo: 'Anexos',
   caixa: 'Saída do caixa',
+  nfse: 'Nota fiscal (NFS-e)',
 } as const;
 export type OsEventKind = keyof typeof OS_EVENT_KINDS;
 
@@ -142,6 +143,9 @@ export interface OsDTO extends OsListItemDTO {
   notes: string | null;
   /** Observações internas (só técnicos). Não usar em PDF, relatório nem mensagem ao cliente. */
   internalNotes: string | null;
+  /** NFS-e emitida no Emissor Nacional (registrada à mão). */
+  nfseNumber: string | null;
+  nfseIssuedOn: string | null;
   concludedAt: string | null;
   deliveredAt: string | null;
   deliveredTo: string | null;
@@ -163,6 +167,7 @@ export const ATTACHMENT_TYPES: Record<string, string> = {
   '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   '.odt': 'application/vnd.oasis.opendocument.text',
   '.txt': 'text/plain',
+  '.xml': 'application/xml',
 };
 export const MAX_ATTACHMENT_BYTES = 50 * 1024 * 1024;
 
@@ -226,6 +231,7 @@ export const orderSchemas = {
     diagnosis: optText(20000).transform((v) => (v && isRichText(v) ? (richTextToPlain(v) ? sanitizeRichText(v) : null) : v)),
     notes: optText(4000),
   }),
+  'orders.setNfse': z.object({ id, version: z.number().int(), number: optText(60), issuedOn: dayString.nullable().default(null) }),
   'orders.updateInternalNotes': z.object({ id, version: z.number().int(), internalNotes: optText(4000) }),
   'orders.changeStatus': z
     .object({
@@ -293,6 +299,7 @@ export interface OrderOutputs {
   'orders.open': OsDTO;
   'orders.updateTexts': OsDTO;
   'orders.updateInternalNotes': OsDTO;
+  'orders.setNfse': OsDTO;
   'orders.changeStatus': OsDTO;
   'orders.reopen': OsDTO;
   'orders.addPhotos': PhotoDTO[];

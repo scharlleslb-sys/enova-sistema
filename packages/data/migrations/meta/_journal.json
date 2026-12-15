@@ -141,6 +141,13 @@
       "when": 1797365808711,
       "tag": "0019_senha_equipamento",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "6",
+      "when": 1797373166416,
+      "tag": "0020_nfse_registro",
+      "breakpoints": true
     }
   ]
 }

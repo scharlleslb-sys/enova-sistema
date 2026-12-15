@@ -397,3 +397,27 @@ describe('painel inicial com OS', () => {
     expect(monthStart.toISOString()).toBe('2026-11-01T03:00:00.000Z');
   });
 });
+
+describe('NFS-e emitida fora do sistema', () => {
+  it('registra número e data, exige a data, registra no histórico e permite remover', async () => {
+    const env = setup();
+    const { ctx } = await withAdmin(env);
+    const { c, e } = await base(env, ctx);
+    const os = await env.orders.open(ctx, openInput(c.id, e.id));
+    await expect(
+      env.orders.setNfse(ctx, schemas['orders.setNfse'].parse({ id: os.id, version: os.version, number: '123', issuedOn: null })),
+    ).rejects.toThrow(/data de emissão/);
+    const saved = await env.orders.setNfse(
+      ctx,
+      schemas['orders.setNfse'].parse({ id: os.id, version: os.version, number: '123', issuedOn: '2026-12-15' }),
+    );
+    expect(saved).toMatchObject({ nfseNumber: '123', nfseIssuedOn: '2026-12-15' });
+    const d = await env.orders.get(ctx, os.id);
+    expect(d.events.some((ev) => ev.kind === 'nfse' && ev.summary.includes('NFS-e nº 123, emitida em 15/12/2026'))).toBe(true);
+    const cleared = await env.orders.setNfse(
+      ctx,
+      schemas['orders.setNfse'].parse({ id: os.id, version: saved.version, number: null, issuedOn: null }),
+    );
+    expect(cleared).toMatchObject({ nfseNumber: null, nfseIssuedOn: null });
+  });
+});

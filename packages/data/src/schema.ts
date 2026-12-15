@@ -388,6 +388,9 @@ export const serviceOrders = sqliteTable(
     notes: text('notes'),
     /** Observações internas: só para técnicos, nunca saem em PDF, relatório ou WhatsApp. */
     internalNotes: text('internal_notes'),
+    /** NFS-e emitida fora do sistema (Emissor Nacional): número e data informados à mão. */
+    nfseNumber: text('nfse_number'),
+    nfseIssuedOn: text('nfse_issued_on'),
     concludedAt: text('concluded_at'),
     deliveredAt: text('delivered_at'),
     deliveredTo: text('delivered_to'),

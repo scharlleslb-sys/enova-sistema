@@ -138,6 +138,8 @@ export class OrderService {
       diagnosis: r.diagnosis,
       notes: r.notes,
       internalNotes: r.internalNotes ?? null,
+      nfseNumber: r.nfseNumber ?? null,
+      nfseIssuedOn: r.nfseIssuedOn ?? null,
       concludedAt: r.concludedAt?.toISOString() ?? null,
       deliveredAt: r.deliveredAt?.toISOString() ?? null,
       deliveredTo: r.deliveredTo,
@@ -488,6 +490,33 @@ export class OrderService {
   }
 
   /** Observações internas dos técnicos: podem ser escritas em qualquer status e nunca saem para o cliente. */
+  /** Registra a NFS-e emitida fora do sistema (Emissor Nacional, sem certificado). */
+  async setNfse(ctx: ActorContext, input: ParsedInput<'orders.setNfse'>): Promise<OsDTO> {
+    requirePermission(ctx, 'os.editar');
+    const at = this.clock.now();
+    return this.uow.run(async (repos) => {
+      const before = await this.mustGet(repos, input.id);
+      const number = input.number;
+      const issuedOn = number ? input.issuedOn : null;
+      if (number && !issuedOn) throw errors.validation('Informe a data de emissão da nota.');
+      if ((before.nfseNumber ?? null) === number && (before.nfseIssuedOn ?? null) === issuedOn)
+        return this.dto((await repos.orders.findById(input.id))!, at);
+      const saved = await repos.orders.update(input.id, input.version, { nfseNumber: number, nfseIssuedOn: issuedOn }, meta(ctx, at));
+      if (!saved) throw errors.conflict('Esta OS foi alterada por outra pessoa enquanto você editava. Abra de novo e refaça a alteração.');
+      const day = (d: string) => d.split('-').reverse().join('/');
+      await this.event(
+        repos,
+        ctx,
+        at,
+        input.id,
+        'nfse',
+        number ? `Registrou a NFS-e nº ${number}, emitida em ${day(issuedOn!)}.` : `Removeu o registro da NFS-e nº ${before.nfseNumber}.`,
+        { before: before.nfseNumber ?? null, after: number },
+      );
+      return this.dto((await repos.orders.findById(input.id))!, at);
+    });
+  }
+
   async updateInternalNotes(ctx: ActorContext, input: ParsedInput<'orders.updateInternalNotes'>): Promise<OsDTO> {
     requirePermission(ctx, 'os.editar');
     const at = this.clock.now();

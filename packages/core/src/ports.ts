@@ -305,6 +305,8 @@ export interface OrderRecord extends Partial<OrderQuoteFields> {
   notes: string | null;
   /** Só para técnicos: nunca sai em PDF, relatório ou WhatsApp. */
   internalNotes?: string | null;
+  nfseNumber?: string | null;
+  nfseIssuedOn?: string | null;
   concludedAt: Date | null;
   deliveredAt: Date | null;
   deliveredTo: string | null;
@@ -358,6 +360,8 @@ export type OrderPatch = Partial<
     | 'diagnosis'
     | 'notes'
     | 'internalNotes'
+    | 'nfseNumber'
+    | 'nfseIssuedOn'
     | 'concludedAt'
     | 'deliveredAt'
     | 'deliveredTo'

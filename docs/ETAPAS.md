@@ -409,3 +409,8 @@ Igual à Etapa 1 (`pnpm dev`). A migration `0001_dados_empresa` é aplicada auto
 ### Ajuste 0.3.22 (2026-12-15)
 - Textos padrão do parecer técnico de entrega: "equipamento reparado" (vem na janela de entrega) e "orçamento reprovado" (vem ao recusar a OS).
 - OS recusada registra quem retirou e o parecer, e gera o Termo-Devolucao-OS-<nº>-<nome>.pdf (sem serviços executados; valores = taxa de avaliação).
+
+### Ajuste 0.3.23 (2026-12-15) — NFS-e sem certificado
+- OS › Pagamentos: "Emitir NFS-e" abre o Emissor Nacional (https://www.nfse.gov.br/EmissorNacional, login gov.br) e mostra os dados para copiar (tomador, endereço, descrição, valor dos serviços com descontos, total).
+- Número e data da nota ficam na OS (nfse_number, nfse_issued_on; migration 0020) e no histórico. Anexos aceitam .xml.
+- Emissão automática pela API nacional exige certificado A1: fica para depois (o Scharlles escolheu fazer sem certificado).

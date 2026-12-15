@@ -169,8 +169,21 @@ test('orçamento com desconto e aprovação, pagamentos parciais, crédito, esto
   expect(existsSync(pdf)).toBe(true);
   copyFileSync(pdf, 'test-results/63-comprovante.pdf');
 
+  // NFS-e: dados para copiar e registro da nota emitida no Emissor Nacional
+  await page.getByRole('button', { name: 'Emitir NFS-e' }).click();
+  const nf = page.getByRole('dialog', { name: /NFS-e da OS/ });
+  await expect(nf.getByText('Carlos Lima')).toBeVisible();
+  await expect(nf.getByRole('link', { name: 'Abrir Emissor Nacional' })).toHaveAttribute('href', 'https://www.nfse.gov.br/EmissorNacional');
+  await expect(nf.getByText('270,00', { exact: true })).toHaveCount(2);
+  await page.screenshot({ path: 'test-results/64-nfse.png' });
+  await nf.getByLabel('Número da NFS-e').fill('4567');
+  await nf.getByRole('button', { name: 'Registrar nota' }).click();
+  await expect(page.getByText(/NFS-e nº 4567 registrada/)).toBeVisible();
+  await expect(page.getByText(/^Nº 4567 · /)).toBeVisible();
+
   // Histórico
   await page.getByRole('tab', { name: /Histórico/ }).click();
+  await expect(page.getByText(/^Registrou a NFS-e nº 4567/)).toBeVisible();
   await expect(page.getByText(/^Recebeu R\$ 100,00 em dinheiro \(comprovante nº 1\)/)).toBeVisible();
   await expect(page.getByText(/^Estornou R\$ 200,00 em pix .*Justificativa: PIX caiu em conta errada/)).toBeVisible();
   await expect(page.getByText(/^Orçamento aprovado por Carlos Lima \(whatsapp\), total R\$ 270,00/)).toBeVisible();
