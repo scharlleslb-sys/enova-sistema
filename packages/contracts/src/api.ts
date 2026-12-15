@@ -149,6 +149,10 @@ const idSchema = z.string().uuid();
 
 export const schemas = {
   'system.status': z.object({}).optional(),
+  'updates.status': z.object({}).optional(),
+  'updates.check': z.object({}).optional(),
+  'updates.download': z.object({}).optional(),
+  'updates.install': z.object({}).optional(),
   'system.setupAdmin': z.object({
     name: trimmed(2, 120, 'Informe o nome.'),
     username: usernameSchema,
@@ -257,6 +261,17 @@ export type OperationInput<N extends OperationName> = z.input<(typeof schemas)[N
 export type ParsedInput<N extends OperationName> = z.output<(typeof schemas)[N]>;
 
 // ---------- Tipos de saída ----------
+
+/** Atualização automática do programa (a pasta de dados nunca é tocada). */
+export interface UpdateStatusDTO {
+  state: 'disabled' | 'idle' | 'checking' | 'up_to_date' | 'available' | 'downloading' | 'downloaded' | 'error';
+  currentVersion: string;
+  availableVersion: string | null;
+  notes: string | null;
+  percent: number | null;
+  error: string | null;
+  checkedAt: string | null;
+}
 
 export interface UserDTO {
   id: string;
@@ -433,7 +448,16 @@ export interface DashboardSummaryDTO {
 }
 
 export interface OperationOutputs
-  extends CustomerOutputs, OrderOutputs, CatalogOutputs, PaymentOutputs, CashOutputs, StockOutputs, FinanceOutputs, AftersalesOutputs, ReportsOutputs {
+  extends
+    CustomerOutputs,
+    OrderOutputs,
+    CatalogOutputs,
+    PaymentOutputs,
+    CashOutputs,
+    StockOutputs,
+    FinanceOutputs,
+    AftersalesOutputs,
+    ReportsOutputs {
   'company.get': CompanyDTO;
   'company.update': CompanyDTO;
   'company.setAsset': CompanyDTO;
@@ -442,6 +466,10 @@ export interface OperationOutputs
   'documents.preview': { filePath: string };
   'dashboard.summary': DashboardSummaryDTO;
   'system.status': SystemStatusDTO;
+  'updates.status': UpdateStatusDTO;
+  'updates.check': UpdateStatusDTO;
+  'updates.download': UpdateStatusDTO;
+  'updates.install': { ok: boolean; backupPath: string | null };
   'system.setupAdmin': SessionDTO;
   'auth.login': SessionDTO;
   'auth.logout': { ok: true };

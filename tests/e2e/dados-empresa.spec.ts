@@ -125,5 +125,9 @@ test('dados da empresa, logo, cor da marca, modelo de documento e alertas do In�
   await page.getByLabel('Configurações').first().click();
   await expect(page.getByLabel('Razão social')).toHaveValue('Enova Informática LTDA');
   await expect(tb(page, 'CPF ou CNPJ')).toHaveValue('11.222.333/0001-81');
+
+  // Aba de atualizações: fora do programa instalado, avisa que não atualiza sozinho
+  await page.getByRole('tab', { name: 'Atualizações' }).click();
+  await expect(page.getByText('A atualização automática só funciona no programa instalado.')).toBeVisible();
   await app.close();
 });

@@ -33,5 +33,11 @@ nsis:
   uninstallDisplayName: ENOVA - Sistema de Gestão
   installerIcon: build/icon.ico
   uninstallerIcon: build/icon.ico
+# Atualização automática: instaladores publicados no repositório público (só releases, sem código).
+publish:
+  provider: github
+  owner: scharlleslb-sys
+  repo: enova-atualizacoes
+  releaseType: release
 # better-sqlite3 13 e @node-rs/argon2 usam N-API com binários prontos: não precisam ser recompilados.
 npmRebuild: false

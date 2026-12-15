@@ -23,6 +23,7 @@
     "@tiptap/starter-kit": "^3.35.2",
     "better-sqlite3": "^13.2.0",
     "drizzle-orm": "^0.45.4",
+    "electron-updater": "^6.8.11",
     "uuid": "^14.0.3",
     "yauzl": "^3.4.0",
     "yazl": "^3.3.1",

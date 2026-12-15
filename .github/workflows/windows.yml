@@ -3,6 +3,7 @@ name: Windows — testes e instalador
 on:
   push:
     branches: ['**']
+    tags: ['v*']
   pull_request:
   workflow_dispatch:
 
@@ -48,6 +49,31 @@ jobs:
           path: apps/desktop/release/**/ENOVA-Setup-*.exe
           if-no-files-found: error
           retention-days: 30
+
+      - name: Conferir versão da etiqueta
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          VERSION=$(node -p "require('./apps/desktop/package.json').version")
+          if [ "v$VERSION" != "$GITHUB_REF_NAME" ]; then
+            echo "A etiqueta $GITHUB_REF_NAME não bate com a versão $VERSION do apps/desktop/package.json"; exit 1
+          fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - name: Publicar atualização (repositório enova-atualizacoes)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          repository: scharlleslb-sys/enova-atualizacoes
+          token: ${{ secrets.ENOVA_ATUALIZACOES_TOKEN }}
+          tag_name: ${{ github.ref_name }}
+          name: ENOVA ${{ env.VERSION }}
+          body: Versão ${{ env.VERSION }} do ENOVA.
+          files: |
+            apps/desktop/release/${{ env.VERSION }}/ENOVA-Setup-*.exe
+            apps/desktop/release/${{ env.VERSION }}/ENOVA-Setup-*.exe.blockmap
+            apps/desktop/release/${{ env.VERSION }}/latest.yml
+          fail_on_unmatched_files: true
 
       - name: Capturas de tela dos testes
         if: always()

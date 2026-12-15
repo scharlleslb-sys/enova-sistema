@@ -30,6 +30,7 @@ import { useSession } from './lib/session';
 import { useIdleLock } from './lib/useIdleLock';
 import { GRAPHITE } from './theme';
 import { Brand } from './components/Brand';
+import { UpdateBanner } from './components/Updates';
 import { ChangePasswordForm } from './screens/ChangePasswordScreen';
 import { HomePage } from './pages/HomePage';
 import { UsersPage } from './pages/UsersPage';
@@ -181,6 +182,7 @@ export function Shell() {
       </AppShell.Header>
 
       <AppShell.Main>
+        <UpdateBanner />
         <Routes>
           <Route path="/" element={<HomePage />} />
           {can('clientes.visualizar') && <Route path="/clientes" element={<CustomersPage />} />}

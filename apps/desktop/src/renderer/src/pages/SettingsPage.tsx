@@ -19,6 +19,7 @@ import {
 import { useForm } from '@mantine/form';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  IconRefresh,
   IconAlertTriangle,
   IconBuildingStore,
   IconCreditCard,
@@ -36,6 +37,7 @@ import { call, desktop } from '../lib/api';
 import { formatBytes, formatDateTime } from '../lib/format';
 import { notify } from '../lib/notify';
 import { useSession } from '../lib/session';
+import { UpdatesCard } from '../components/Updates';
 import { PageHeader } from '../components/PageHeader';
 
 export function SettingsPage() {
@@ -47,6 +49,7 @@ export function SettingsPage() {
     (can('backup.executar') || can('backup.restaurar')) && { value: 'backup', label: 'Backup', icon: IconDatabaseExport },
     can('configuracoes.visualizar') && { value: 'dados', label: 'Pasta de dados', icon: IconFolder },
     can('auditoria.visualizar') && { value: 'historico', label: 'Histórico de atividades', icon: IconHistory },
+    { value: 'atualizacoes', label: 'Atualizações', icon: IconRefresh },
   ].filter(Boolean) as { value: string; label: string; icon: typeof IconFolder }[];
   const params = useParams();
   const navigate = useNavigate();
@@ -87,6 +90,9 @@ export function SettingsPage() {
         </Tabs.Panel>
         <Tabs.Panel value="historico">
           <AuditTab />
+        </Tabs.Panel>
+        <Tabs.Panel value="atualizacoes">
+          <UpdatesCard />
         </Tabs.Panel>
       </Tabs>
     </>

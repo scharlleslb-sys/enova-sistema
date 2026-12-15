@@ -316,3 +316,8 @@ Igual à Etapa 1 (`pnpm dev`). A migration `0001_dados_empresa` é aplicada auto
 - Ajuste pedido: na saída do caixa dá para escolher a OS em aberto a que ela se refere (ou nenhuma); fica no histórico da OS.
 - Ajuste pedido: a OS aceita anexos em PDF, Word, Excel, ODT e TXT (aba Anexos), guardados em `OrdensServico/Anexos/` (entram no backup), com abrir, remover e registro no histórico.
 - Correção: saída do caixa do tipo "Compra de peças" ligada a uma OS entra no líquido como "Peças compradas para OS" (não vira estoque); compra sem OS continua fora do líquido.
+
+## Atualização automática (2026-12-15, aguardando aprovação)
+- Ao abrir (e a cada 6 horas) o ENOVA procura versão nova no repositório público `scharlleslb-sys/enova-atualizacoes`. Aparece um aviso com **Atualizar agora**; depois de baixar, **Reiniciar e instalar** faz um backup automático e instala por cima, sem tocar em `C:\ENOVA\Dados`.
+- Também em Configurações › Atualizações. Baixar e instalar exigem a permissão `configuracoes.editar`.
+- Para lançar uma versão: subir a versão em `apps/desktop/package.json` e enviar a etiqueta `vX.Y.Z`. O GitHub Actions gera o instalador e publica `ENOVA-Setup-X.Y.Z.exe`, `.blockmap` e `latest.yml` no repositório de atualizações (segredo `ENOVA_ATUALIZACOES_TOKEN`).

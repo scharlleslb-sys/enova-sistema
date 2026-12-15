@@ -12,6 +12,7 @@ import type { SessionStore } from './session-store';
 import { writeConfig } from './config';
 import { previewImage } from './adapters';
 import { log } from './log';
+import { checkForUpdates, downloadUpdate, installUpdate, updateStatus } from './updater';
 
 type Access = 'public' | 'session';
 
@@ -37,6 +38,38 @@ const afterReply = (fn: () => Promise<void>) => setTimeout(() => void fn(), 300)
 
 function buildRegistry(): Registry {
   return {
+    'updates.status': { access: 'session', handle: async () => updateStatus() },
+    'updates.check': { access: 'session', handle: () => checkForUpdates() },
+    'updates.download': {
+      access: 'session',
+      handle: (_i, { ctx }) => {
+        requirePermission(ctx, 'configuracoes.editar');
+        return downloadUpdate();
+      },
+    },
+    'updates.install': {
+      access: 'session',
+      handle: async (_i, { rt, ctx }) => {
+        requirePermission(ctx, 'configuracoes.editar');
+        const st = updateStatus();
+        if (st.state !== 'downloaded') throw errors.invalidState('A atualização ainda não foi baixada.');
+        // Backup automático antes de trocar a versão do programa.
+        const b = await runBackup(
+          rt,
+          ctx,
+          'manual',
+          join(rt.dataDir, 'Backups'),
+          `Automático antes de atualizar para a versão ${st.availableVersion}`,
+        );
+        await rt.uow.run((repos) =>
+          recordAudit(repos, ctx, new Date(), {
+            action: 'sistema.atualizar',
+            summary: `Atualizou o ENOVA da versão ${st.currentVersion} para ${st.availableVersion}.`,
+          }),
+        );
+        return { ok: installUpdate(), backupPath: b.filePath };
+      },
+    },
     'system.status': {
       access: 'public',
       handle: async (_i, { rt }) =>
