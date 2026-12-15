@@ -390,8 +390,9 @@ export interface OrderRepository {
     customerId?: string;
     equipmentId?: string;
     staleBefore?: Date;
-    enteredFrom?: Date;
-    enteredBefore?: Date;
+    periodFrom?: Date;
+    periodBefore?: Date;
+    periodBy?: 'entrada' | 'saida';
     limit: number;
     offset: number;
   }): Promise<{ items: OrderRow[]; total: number }>;
@@ -481,6 +482,7 @@ export interface ReportRange {
   status?: string | null;
   methodKind?: string | null;
   category?: string | null;
+  dateBy?: 'entrada' | 'saida' | null;
 }
 
 export interface ReportQueries {

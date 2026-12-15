@@ -227,9 +227,18 @@ describe('relatórios', () => {
       .replace(/^\uFEFF/, '')
       .trim()
       .split('\r\n');
-    expect(lines[0]).toBe('Nº;Entrada;Cliente;Equipamento;Status;Aberta por;Total;Pago;Saldo');
+    expect(lines[0]).toBe('Nº;Entrada;Saída;Cliente;Equipamento;Status;Aberta por;Total;Pago;Saldo');
     expect(lines[1]).toContain(';1000,00;1000,00;0,00');
-    expect(lines.at(-1)).toBe('Totais;;;;;;1500,00;1150,00;350,00');
+    expect(lines.at(-1)).toBe('Totais;;;;;;;1500,00;1150,00;350,00');
+    // Pela data de saída: só as OS entregues, recusadas ou canceladas no período
+    const bySaida = await env.reports.run(
+      ctx,
+      schemas['reports.run'].parse({ kind: 'os', from: '2026-12-01', to: TODAY, dateBy: 'saida' }),
+    );
+    const byEntrada = await env.reports.run(ctx, schemas['reports.run'].parse({ kind: 'os', from: '2026-12-01', to: TODAY }));
+    expect(bySaida.rows.every((r) => r.leftAt !== null)).toBe(true);
+    expect(bySaida.rows.length).toBe(byEntrada.rows.filter((r) => r.leftAt !== null).length);
+    expect(bySaida.subtitle).toContain('Pela data de saída');
 
     await env.users.create(ctx, {
       name: 'Maria',

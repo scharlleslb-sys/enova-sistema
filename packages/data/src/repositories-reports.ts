@@ -35,14 +35,19 @@ export class SqliteReportQueries implements ReportQueries {
 
   async orders(r: ReportRange) {
     return this.all(sql`
-      SELECT o.id, o.number, o.entered_at AS enteredAt, o.status, c.name AS customer,
+      SELECT o.id, o.number, o.entered_at AS enteredAt, COALESCE(o.delivered_at, o.cancelled_at) AS leftAt, o.status, c.name AS customer,
              e.type AS eqType, e.brand, e.model, u.name AS userName,
              (SELECT COALESCE(SUM(p.amount_cents), 0) FROM payments p WHERE p.order_id = o.id AND p.status = 'valido') AS paid
       FROM service_orders o
       JOIN customers c ON c.id = o.customer_id
       JOIN equipment e ON e.id = o.equipment_id
       LEFT JOIN users u ON u.id = o.created_by
-      WHERE o.deleted_at IS NULL AND o.entered_at >= ${r.from} AND o.entered_at < ${r.to}
+      WHERE o.deleted_at IS NULL
+      ${
+        r.dateBy === 'saida'
+          ? sql`AND COALESCE(o.delivered_at, o.cancelled_at) >= ${r.from} AND COALESCE(o.delivered_at, o.cancelled_at) < ${r.to}`
+          : sql`AND o.entered_at >= ${r.from} AND o.entered_at < ${r.to}`
+      }
       ${this.opt(r.customerId, sql`AND o.customer_id = ${r.customerId}`)}
       ${this.opt(r.userId, sql`AND o.created_by = ${r.userId}`)}
       ${this.opt(r.status, sql`AND o.status = ${r.status}`)}

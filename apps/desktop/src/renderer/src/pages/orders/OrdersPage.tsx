@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, Button, Card, Chip, Group, Loader, Pagination, Table, Text, TextInput } from '@mantine/core';
+import { Alert, Button, Card, Chip, Group, Loader, Pagination, SegmentedControl, Table, Text, TextInput } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import { IconPlus, IconSearch } from '@tabler/icons-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -12,6 +12,7 @@ import { PageHeader } from '../../components/PageHeader';
 import { OsStatusBadge } from '../../components/OsStatusBadge';
 
 const PAGE = 30;
+const FINAL: OsStatusKey[] = ['entregue', 'recusada', 'cancelada'];
 const monthStart = (d: string) => `${d.slice(0, 7)}-01`;
 const monthEnd = (d: string) => addDays(`${addDays(`${d.slice(0, 7)}-28`, 4).slice(0, 7)}-01`, -1);
 
@@ -24,19 +25,28 @@ export function OrdersPage() {
   const staleOnly = params.get('parada') === '1';
   const from = params.get('de') ?? '';
   const to = params.get('ate') ?? '';
+  // Sem escolha explícita: só status de saída marcados (Entregue, Recusada, Cancelada) → período pela data de saída.
+  const onlyFinal = statuses.length > 0 && statuses.every((s) => FINAL.includes(s));
+  const periodBy: 'entrada' | 'saida' =
+    params.get('por') === 'saida' || params.get('por') === 'entrada'
+      ? (params.get('por') as 'entrada' | 'saida')
+      : onlyFinal
+        ? 'saida'
+        : 'entrada';
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
   const q = useDebounced(query, 250);
 
   const list = useQuery({
-    queryKey: ['orders', q, statuses.join(','), staleOnly, from, to, page],
+    queryKey: ['orders', q, statuses.join(','), staleOnly, from, to, periodBy, page],
     queryFn: () =>
       call('orders.list', {
         query: q,
         statuses: statuses.length ? statuses : undefined,
         staleOnly,
-        enteredFrom: from || undefined,
-        enteredTo: to || undefined,
+        periodFrom: from || undefined,
+        periodTo: to || undefined,
+        periodBy,
         limit: PAGE,
         offset: (page - 1) * PAGE,
       }),
@@ -90,10 +100,24 @@ export function OrdersPage() {
           autoFocus
         />
         <Group mb="sm" align="flex-end" gap="xs">
+          <SegmentedControl
+            aria-label="Período pela data de"
+            data={[
+              { value: 'entrada', label: 'Entrada' },
+              { value: 'saida', label: 'Saída' },
+            ]}
+            value={periodBy}
+            onChange={(v) => {
+              const p = new URLSearchParams(params);
+              p.set('por', v);
+              setParams(p, { replace: true });
+              setPage(1);
+            }}
+          />
           <TextInput
             type="date"
-            label="Entrada de"
-            aria-label="Entrada de"
+            label={periodBy === 'saida' ? 'Saída de' : 'Entrada de'}
+            aria-label="Período de"
             value={from}
             max={to || undefined}
             onChange={(e) => setPeriod(e.currentTarget.value, to)}
@@ -101,7 +125,7 @@ export function OrdersPage() {
           <TextInput
             type="date"
             label="Até"
-            aria-label="Entrada até"
+            aria-label="Período até"
             value={to}
             min={from || undefined}
             onChange={(e) => setPeriod(from, e.currentTarget.value)}
@@ -153,6 +177,7 @@ export function OrdersPage() {
                   <Table.Th>Cliente</Table.Th>
                   <Table.Th>Equipamento</Table.Th>
                   <Table.Th>Entrada</Table.Th>
+                  <Table.Th>Saída</Table.Th>
                   <Table.Th>Sem mudança</Table.Th>
                 </Table.Tr>
               </Table.Thead>
@@ -180,8 +205,9 @@ export function OrdersPage() {
                       </Text>
                     </Table.Td>
                     <Table.Td>{formatDateTime(o.enteredAt)}</Table.Td>
+                    <Table.Td>{o.leftAt ? formatDateTime(o.leftAt) : '—'}</Table.Td>
                     <Table.Td>
-                      {o.status === 'entregue' || o.status === 'recusada' || o.status === 'cancelada' ? (
+                      {FINAL.includes(o.status) ? (
                         '—'
                       ) : (
                         <Text size="sm" c={o.daysSinceChange >= 7 ? 'orange.8' : undefined} fw={o.daysSinceChange >= 7 ? 600 : undefined}>

@@ -111,6 +111,7 @@ export class ReportsService {
       status: f.status,
       methodKind: f.methodKind,
       category: f.category,
+      dateBy: f.dateBy,
     };
     const built = await this.build(repos, f, range);
     const summary = built.summary;
@@ -137,6 +138,7 @@ export class ReportsService {
     }
     if (f.methodKind) parts.push(`Forma: ${PAYMENT_KINDS[f.methodKind as keyof typeof PAYMENT_KINDS] ?? f.methodKind}`);
     if (f.category) parts.push(`Categoria: ${categoryLabel(f.category)}`);
+    if (f.kind === 'os') parts.push(f.dateBy === 'saida' ? 'Pela data de saída' : 'Pela data de entrada');
     return parts.join(' · ');
   }
 
@@ -294,6 +296,7 @@ export class ReportsService {
           rows.push({
             number: o.number,
             enteredAt: o.enteredAt,
+            leftAt: o.leftAt,
             customer: o.customer,
             equipment: eq(o),
             status: OS_LABEL[s(o.status)] ?? s(o.status),

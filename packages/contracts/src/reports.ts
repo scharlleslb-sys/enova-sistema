@@ -6,7 +6,16 @@ import { z } from 'zod';
  * A mesma tabela alimenta a tela, o PDF e a planilha (CSV).
  */
 
-export type ReportFilterKey = 'customer' | 'user' | 'osStatus' | 'warrantyStatus' | 'reportStatus' | 'method' | 'category' | 'groupBy';
+export type ReportFilterKey =
+  | 'customer'
+  | 'user'
+  | 'osStatus'
+  | 'warrantyStatus'
+  | 'reportStatus'
+  | 'method'
+  | 'category'
+  | 'groupBy'
+  | 'dateBy';
 
 export type ReportColumnType = 'text' | 'money' | 'int' | 'datetime' | 'day';
 
@@ -114,12 +123,13 @@ export const REPORTS = {
   },
   os: {
     title: 'Ordens de serviço',
-    description: 'OS que deram entrada no período, com total, pago e saldo.',
+    description: 'OS que deram entrada (ou saíram) no período, com total, pago e saldo.',
     group: 'operacional',
-    filters: ['customer', 'user', 'osStatus'],
+    filters: ['dateBy', 'customer', 'user', 'osStatus'],
     columns: [
       int('number', 'Nº', false),
       { key: 'enteredAt', label: 'Entrada', type: 'datetime' },
+      { key: 'leftAt', label: 'Saída', type: 'datetime' },
       text('customer', 'Cliente'),
       text('equipment', 'Equipamento'),
       text('status', 'Status'),
@@ -268,6 +278,8 @@ export const reportFilterSchema = z
     methodKind: z.string().min(1).max(40).nullish(),
     category: z.string().min(1).max(80).nullish(),
     groupBy: z.enum(['mes', 'dia']).nullish(),
+    /** OS: período pela data de entrada ou de saída (entrega, recusa ou cancelamento). */
+    dateBy: z.enum(['entrada', 'saida']).nullish(),
   })
   .refine((v) => v.from <= v.to, { message: 'A data inicial deve ser antes da final.', path: ['to'] });
 export type ReportFilter = z.infer<typeof reportFilterSchema>;

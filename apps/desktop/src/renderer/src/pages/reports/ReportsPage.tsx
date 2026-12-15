@@ -53,6 +53,7 @@ export function ReportsPage() {
   const [methodKind, setMethodKind] = useState<string | null>(null);
   const [category, setCategory] = useState<string | null>(null);
   const [groupBy, setGroupBy] = useState<'mes' | 'dia'>('mes');
+  const [dateBy, setDateBy] = useState<'entrada' | 'saida'>('entrada');
 
   const options = useQuery({ queryKey: ['reports', 'options'], queryFn: () => call('reports.options', {}), enabled: allowed.length > 0 });
   const def = kind ? REPORTS[kind] : null;
@@ -71,8 +72,9 @@ export function ReportsPage() {
       methodKind: d.includes('method') ? methodKind : null,
       category: d.includes('category') ? category : null,
       groupBy: d.includes('groupBy') ? groupBy : null,
+      dateBy: d.includes('dateBy') ? dateBy : null,
     };
-  }, [kind, from, to, customerId, userId, status, methodKind, category, groupBy]);
+  }, [kind, from, to, customerId, userId, status, methodKind, category, groupBy, dateBy]);
 
   const report = useQuery({ queryKey: ['reports', 'run', filter], queryFn: () => call('reports.run', filter!), enabled: !!filter });
   const pdf = useMutation({
@@ -164,8 +166,19 @@ export function ReportsPage() {
         <Text size="sm" c="dimmed" mt="xs">
           {def.description}
         </Text>
-        {(has('customer') || has('user') || statusData || has('method') || has('category') || has('groupBy')) && (
+        {(has('customer') || has('user') || statusData || has('method') || has('category') || has('groupBy') || has('dateBy')) && (
           <Group align="flex-end" wrap="wrap" mt="sm">
+            {has('dateBy') && (
+              <SegmentedControl
+                aria-label="Período pela data de"
+                data={[
+                  { value: 'entrada', label: 'Pela entrada' },
+                  { value: 'saida', label: 'Pela saída' },
+                ]}
+                value={dateBy}
+                onChange={(v) => setDateBy(v as 'entrada' | 'saida')}
+              />
+            )}
             {has('groupBy') && (
               <SegmentedControl
                 aria-label="Agrupar"

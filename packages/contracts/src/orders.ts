@@ -26,6 +26,8 @@ const optText = (max: number) =>
     .transform((v) => (v ? v : null));
 const id = z.string().uuid();
 
+const dayString = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Data inválida.');
+
 export const OS_STATUS_KEYS = OS_STATUSES.map((s) => s.key) as [OsStatusKey, ...OsStatusKey[]];
 export const osStatusSchema = z.enum(OS_STATUS_KEYS);
 
@@ -120,6 +122,8 @@ export interface OsListItemDTO {
   number: number;
   status: OsStatusKey;
   enteredAt: string;
+  /** Saída do equipamento: entrega, recusa ou cancelamento. */
+  leftAt: string | null;
   updatedAt: string;
   customerId: string;
   customerName: string;
@@ -201,15 +205,10 @@ export const orderSchemas = {
       equipmentId: id.optional(),
       /** Só OS abertas sem mudança de status há 7 dias ou mais. */
       staleOnly: z.boolean().optional(),
-      /** Período de entrada da OS (dias no horário de Brasília, AAAA-MM-DD). */
-      enteredFrom: z
-        .string()
-        .regex(/^\d{4}-\d{2}-\d{2}$/)
-        .optional(),
-      enteredTo: z
-        .string()
-        .regex(/^\d{4}-\d{2}-\d{2}$/)
-        .optional(),
+      /** Período (dias no horário de Brasília, AAAA-MM-DD) pela data de entrada ou de saída (entrega, recusa ou cancelamento). */
+      periodFrom: dayString.optional(),
+      periodTo: dayString.optional(),
+      periodBy: z.enum(['entrada', 'saida']).optional(),
       limit: z.number().int().min(1).max(200).default(50),
       offset: z.number().int().min(0).default(0),
     })

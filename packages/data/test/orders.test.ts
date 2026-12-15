@@ -248,14 +248,30 @@ describe('ordens de serviço', () => {
     expect(await s(undefined, ['aguardando_avaliacao'])).toEqual([1]);
     // Período de entrada (dias de Brasília): OS 2 entra às 23h de 14/12 em Brasília (02h de 15/12 em UTC)
     env.clock.advance(14 * 3600_000);
-    await env.orders.open(ctx, { ...openInput(c.id, e.id), confirmOpenOrder: true });
-    const p = (enteredFrom?: string, enteredTo?: string) =>
-      env.orders.list(ctx, { enteredFrom, enteredTo, limit: 50, offset: 0 }).then((r) => r.items.map((i) => i.number));
+    const os2 = await env.orders.open(ctx, { ...openInput(c.id, e.id), confirmOpenOrder: true });
+    const p = (periodFrom?: string, periodTo?: string, periodBy?: 'entrada' | 'saida') =>
+      env.orders.list(ctx, { periodFrom, periodTo, periodBy, limit: 50, offset: 0 }).then((r) => r.items.map((i) => i.number));
     expect(await p('2026-12-01', '2026-12-31')).toEqual([2, 1]);
     expect(await p('2026-12-14', '2026-12-14')).toEqual([2, 1]);
     expect(await p('2026-12-15')).toEqual([]);
     expect(await p('2026-11-01', '2026-11-30')).toEqual([]);
     expect(await p(undefined, '2026-12-13')).toEqual([]);
+    // Pela data de saída: OS 2 cancelada no dia 16 (entrou no dia 14); OS 1 ainda não saiu
+    env.clock.advance(2 * 86400_000);
+    await env.orders.changeStatus(
+      ctx,
+      schemas['orders.changeStatus'].parse({
+        id: os2.id,
+        version: (await env.orders.get(ctx, os2.id)).order.version,
+        to: 'cancelada',
+        note: 'Cliente desistiu.',
+      }),
+    );
+    expect(await p('2026-12-16', '2026-12-16', 'saida')).toEqual([2]);
+    expect(await p('2026-12-14', '2026-12-15', 'saida')).toEqual([]);
+    const listed = await env.orders.list(ctx, { limit: 50, offset: 0 });
+    expect(listed.items.find((i) => i.number === 2)!.leftAt).toBe('2026-12-17T02:00:00.000Z') // 23h do dia 16 em Brasília;
+    expect(listed.items.find((i) => i.number === 1)!.leftAt).toBeNull();
     const photos = await env.orders.addPhotos(ctx, { id: os.id, filePaths: ['/a.jpg'], category: 'avarias', description: null });
     expect(photos[0]!.serviceOrderId).toBe(os.id);
     expect((await env.orders.get(ctx, os.id)).photos).toHaveLength(1);

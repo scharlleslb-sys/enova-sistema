@@ -341,3 +341,8 @@ Igual à Etapa 1 (`pnpm dev`). A migration `0001_dados_empresa` é aplicada auto
 ### Ajustes 0.3.4 (2026-12-15)
 - Tela de OS: filtro pelo período de entrada (De/Até, Este mês, Mês passado, Todas as datas), guardado no endereço (`/os?de=AAAA-MM-DD&ate=AAAA-MM-DD`).
 - Início sem o quadro de alertas (pedido do Scharlles). Em Produtos, botão "Estoque baixo" substitui o atalho que vinha do alerta.
+
+### Ajustes 0.3.5 (2026-12-15)
+- Data de saída da OS (entrega, recusa ou cancelamento): coluna "Saída" na lista de OS e no relatório de OS.
+- Filtro de período da lista de OS e do relatório de OS pela entrada ou pela saída. Na lista, com só Entregue/Recusada/Cancelada marcados, o período vai pela saída sem precisar escolher.
+- Já contavam pela data de saída: "Entregues no mês" no Início, faturamento e custo das peças no Financeiro e no relatório Bruto x Líquido.
