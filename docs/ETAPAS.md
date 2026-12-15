@@ -320,4 +320,4 @@ Igual à Etapa 1 (`pnpm dev`). A migration `0001_dados_empresa` é aplicada auto
 ## Atualização automática (2026-12-15, aguardando aprovação)
 - Ao abrir (e a cada 6 horas) o ENOVA procura versão nova no repositório público `scharlleslb-sys/enova-atualizacoes`. Aparece um aviso com **Atualizar agora**; depois de baixar, **Reiniciar e instalar** faz um backup automático e instala por cima, sem tocar em `C:\ENOVA\Dados`.
 - Também em Configurações › Atualizações. Baixar e instalar exigem a permissão `configuracoes.editar`.
-- Para lançar uma versão: subir a versão em `apps/desktop/package.json` e enviar a etiqueta `vX.Y.Z`. O GitHub Actions gera o instalador e publica `ENOVA-Setup-X.Y.Z.exe`, `.blockmap` e `latest.yml` no repositório de atualizações (segredo `ENOVA_ATUALIZACOES_TOKEN`).
+- Para lançar uma versão: subir a versão em `apps/desktop/package.json` e enviar o código para a branch `lancamento`. Se essa versão ainda não foi publicada, o GitHub Actions gera o instalador e publica `ENOVA-Setup-X.Y.Z.exe`, `.blockmap` e `latest.yml` no repositório de atualizações (segredo `ENOVA_ATUALIZACOES_TOKEN`).

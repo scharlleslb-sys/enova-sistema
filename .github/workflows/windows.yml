@@ -3,7 +3,6 @@ name: Windows — testes e instalador
 on:
   push:
     branches: ['**']
-    tags: ['v*']
   pull_request:
   workflow_dispatch:
 
@@ -50,23 +49,28 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      - name: Conferir versão da etiqueta
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Conferir se esta versão já foi publicada
+        if: github.ref == 'refs/heads/lancamento'
         shell: bash
         run: |
           VERSION=$(node -p "require('./apps/desktop/package.json').version")
-          if [ "v$VERSION" != "$GITHUB_REF_NAME" ]; then
-            echo "A etiqueta $GITHUB_REF_NAME não bate com a versão $VERSION do apps/desktop/package.json"; exit 1
-          fi
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          CODE=$(curl -s -o /dev/null -w "%{http_code}" "https://github.com/scharlleslb-sys/enova-atualizacoes/releases/tag/v$VERSION")
+          if [ "$CODE" = "200" ]; then
+            echo "A versão $VERSION já está publicada. Suba a versão em apps/desktop/package.json para lançar outra."
+            echo "PUBLISH=no" >> "$GITHUB_ENV"
+          else
+            echo "PUBLISH=yes" >> "$GITHUB_ENV"
+          fi
 
       - name: Publicar atualização (repositório enova-atualizacoes)
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: github.ref == 'refs/heads/lancamento' && env.PUBLISH == 'yes'
         uses: softprops/action-gh-release@v2
         with:
           repository: scharlleslb-sys/enova-atualizacoes
           token: ${{ secrets.ENOVA_ATUALIZACOES_TOKEN }}
-          tag_name: ${{ github.ref_name }}
+          tag_name: v${{ env.VERSION }}
+          target_commitish: main
           name: ENOVA ${{ env.VERSION }}
           body: Versão ${{ env.VERSION }} do ENOVA.
           files: |
