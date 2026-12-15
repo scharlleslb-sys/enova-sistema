@@ -963,6 +963,17 @@ function osWhatsAppTemplates(d: OsDetailDTO, company: string | null, texts: Syst
     ...laudo,
     { key: 'abertura', label: 'Abertura da OS', text: fillTemplate(texts.waAbertura, vars) },
     { key: 'orcamento', label: 'Orçamento', text: fillTemplate(texts.waOrcamento, vars) },
+    ...(d.items.length
+      ? [
+          {
+            key: 'orcamento-pdf',
+            label: 'Orçamento (PDF)',
+            attachLabel: 'o PDF do orçamento',
+            attach: () => call('quotes.print', { orderId: o.id, reveal: true }),
+            text: fillTemplate(texts.waOrcamentoPdf, vars),
+          },
+        ]
+      : []),
     { key: 'retirada', label: 'Serviço concluído, pode retirar', text: fillTemplate(texts.waRetirada, vars) },
   ];
 }

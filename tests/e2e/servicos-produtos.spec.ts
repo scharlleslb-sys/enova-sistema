@@ -188,9 +188,13 @@ test('cadastro de serviços e produtos e lançamento na OS com descontos e total
   await page.getByRole('button', { name: 'WhatsApp' }).click();
   const wa = page.getByRole('dialog', { name: 'WhatsApp para Ana Souza' });
   await wa.getByLabel('Mensagem').click();
-  await page.getByRole('option', { name: 'Orçamento' }).click();
+  await page.getByRole('option', { name: 'Orçamento', exact: true }).click();
   await expect(wa.getByLabel('Texto')).toHaveValue(/O orçamento da OS nº 1 .*\n[\s\S]*Total: R\$\s200,00/);
   await page.screenshot({ path: 'test-results/55-whatsapp-orcamento.png' });
+  await wa.getByLabel('Mensagem').click();
+  await page.getByRole('option', { name: 'Orçamento (PDF)' }).click();
+  await expect(wa.getByLabel('Texto')).toHaveValue(/Segue em PDF o orçamento da OS nº 1/);
+  await expect(wa.getByText(/o PDF do orçamento/)).toBeVisible();
   await wa.getByRole('button', { name: 'Voltar' }).click();
 
   // produto avulso: fora do cadastro e do estoque, com os mesmos campos

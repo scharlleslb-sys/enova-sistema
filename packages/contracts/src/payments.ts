@@ -241,7 +241,7 @@ export const paymentSchemas = {
           message: 'Informe o motivo da recusa.',
         });
     }),
-  'quotes.print': z.object({ orderId: id }),
+  'quotes.print': z.object({ orderId: id, reveal: z.boolean().optional() }),
   'paymentMethods.list': z.object({ includeInactive: z.boolean().default(false) }).optional(),
   'paymentMethods.create': z.object({
     name: z.string().trim().min(2, 'Informe o nome da forma de pagamento.').max(60),

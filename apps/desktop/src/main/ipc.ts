@@ -267,7 +267,8 @@ function buildRegistry(): Registry {
       handle: async (input, { rt, ctx }) => {
         const issued = await rt.payments.printQuote(ctx, input.orderId);
         const filePath = rt.files.absolute(issued.relativePath);
-        await shell.openPath(filePath);
+        if (input.reveal) shell.showItemInFolder(filePath);
+        else await shell.openPath(filePath);
         return { filePath };
       },
     },

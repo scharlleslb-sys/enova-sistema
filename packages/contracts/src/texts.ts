@@ -63,6 +63,15 @@ export const SYSTEM_TEXTS = {
       'Olá, {cliente}! Aqui é da {empresa}.\n\nO orçamento da OS nº {os} ({equipamento}) ficou pronto:\n{itens}\n\nTotal: {total}\n\n{formas_pagamento}\n\nPodemos seguir com o serviço?',
     placeholders: [...OS_VARS, '{itens}', '{total}', '{formas_pagamento}'],
   },
+  waOrcamentoPdf: {
+    label: 'Orçamento (com o PDF)',
+    group: 'Mensagens de WhatsApp',
+    rich: false,
+    help: 'Mensagem do envio do orçamento em PDF. O PDF é gerado e a pasta abre para você arrastar o arquivo.',
+    default:
+      'Olá, {cliente}! Aqui é da {empresa}.\n\nSegue em PDF o orçamento da OS nº {os} ({equipamento}). Total: {total}.\n\nPodemos seguir com o serviço?',
+    placeholders: [...OS_VARS, '{total}', '{formas_pagamento}'],
+  },
   waRetirada: {
     label: 'Serviço concluído, pode retirar',
     group: 'Mensagens de WhatsApp',
