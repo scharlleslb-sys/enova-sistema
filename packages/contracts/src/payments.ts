@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { computeItem, type DiscountType, type OsTotalsDTO } from './catalog';
+import { isRichText, richTextToPlain, sanitizeRichText } from './richtext';
 
 /*
  * Contratos da Etapa 6: orçamento (descontos e aprovação) e pagamentos da OS.
@@ -195,12 +196,17 @@ export function financialSummary(totalCents: number, payments: Pick<PaymentDTO, 
 
 /** Formas de pagamento padrão do orçamento (vale enquanto a OS não tiver um texto próprio). */
 export const DEFAULT_PAYMENT_TERMS =
-  'À vista: PIX ou dinheiro.\n' +
-  'Cartão de crédito: em até 12x, com acréscimo das taxas da maquininha.\n' +
-  'Cartão de débito: com acréscimo da taxa da maquininha.\n' +
-  'Quando é preciso comprar peças, o valor das peças é pago antes, para fazer a compra.\n' +
-  'Com peças e serviço pagos no cartão de crédito, o valor total é pago antes, para dar andamento à compra das peças.\n' +
-  'Só serviço: pagamento na entrega (se preferir, pode pagar antes).';
+  '<p><strong>Formas de Pagamento — Enova Informática</strong></p>' +
+  '<ul>' +
+  '<li><p>À vista: PIX ou dinheiro.</p></li>' +
+  '<li><p>Cartão de débito ou crédito (até 12x): Com acréscimo das taxas da maquininha.</p></li>' +
+  '</ul>' +
+  '<p><strong>Condições de Pagamento:</strong></p>' +
+  '<ul>' +
+  '<li><p>Apenas mão de obra: Pago na retirada/entrega do equipamento (ou antecipado, se preferir).</p></li>' +
+  '<li><p>Serviços com troca de peças: O valor das peças deve ser pago antecipadamente para realizarmos a compra.</p></li>' +
+  '<li><p>Pagamento total no cartão (peças + serviço): O valor integral deve ser pago antecipadamente para darmos andamento ao pedido das peças.</p></li>' +
+  '</ul>';
 
 // ---------- Operações ----------
 
@@ -212,7 +218,12 @@ export const paymentSchemas = {
     products: discount,
     general: discount,
   }),
-  'quotes.setPaymentTerms': z.object({ orderId: id, version: z.number().int(), paymentTerms: optText(2000) }),
+  'quotes.setPaymentTerms': z.object({
+    orderId: id,
+    version: z.number().int(),
+    /** Texto formatado (mesmo editor do laudo) ou texto simples. */
+    paymentTerms: optText(20000).transform((v) => (v && isRichText(v) ? (richTextToPlain(v) ? sanitizeRichText(v) : null) : v)),
+  }),
   'quotes.decide': z
     .object({
       orderId: id,

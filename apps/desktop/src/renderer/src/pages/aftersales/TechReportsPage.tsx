@@ -28,11 +28,13 @@ import {
   techReportInputSchema,
   type TechReportDTO,
   type TechReportField,
+  fillTemplate,
 } from '@enova/contracts';
 import { call } from '../../lib/api';
 import { formatDateTime } from '../../lib/format';
 import { notify } from '../../lib/notify';
 import { useSession } from '../../lib/session';
+import { useSystemTexts } from '../../lib/texts';
 import { useDebounced } from '../../lib/useDebounced';
 import { PageHeader } from '../../components/PageHeader';
 import { WhatsAppButton } from '../../components/WhatsAppButton';
@@ -268,6 +270,7 @@ const toDraft = (r: TechReportDTO): Draft => ({
 export function TechReportPage() {
   const { id } = useParams();
   const { can, status } = useSession();
+  const texts = useSystemTexts();
   const qc = useQueryClient();
   const data = useQuery({ queryKey: ['techReports', 'one', id], queryFn: () => call('techReports.get', { id: id! }) });
   const r = data.data;
@@ -337,10 +340,16 @@ export function TechReportPage() {
                     label: 'Laudo técnico (PDF)',
                     attachLabel: 'o PDF do laudo',
                     attach: () => call('techReports.pdf', { id: r.id, reveal: true }),
-                    text:
-                      `Olá, ${r.customerName.split(' ')[0]}!${status?.branding.companyName ? ` Aqui é da ${status.branding.companyName}.` : ''}\n\n` +
-                      `Segue o laudo técnico nº ${r.number}${r.orderNumber ? ` da OS nº ${r.orderNumber}` : ''} (${r.equipmentLabel}), em PDF.\n\n` +
-                      `Qualquer dúvida, estamos à disposição.`,
+                    text: r.orderNumber
+                      ? fillTemplate(texts.waLaudo, {
+                          cliente: r.customerName.split(' ')[0],
+                          empresa: status?.branding.companyName ?? 'nossa assistência',
+                          os: String(r.orderNumber),
+                          equipamento: r.equipmentLabel,
+                        })
+                      : `Olá, ${r.customerName.split(' ')[0]}!${status?.branding.companyName ? ` Aqui é da ${status.branding.companyName}.` : ''}\n\n` +
+                        `Segue o laudo técnico nº ${r.number} (${r.equipmentLabel}), em PDF.\n\n` +
+                        `Qualquer dúvida, estamos à disposição.`,
                   },
                 ]}
               />

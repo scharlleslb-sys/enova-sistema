@@ -383,3 +383,8 @@ Igual à Etapa 1 (`pnpm dev`). A migration `0001_dados_empresa` é aplicada auto
 ### Ajustes 0.3.15 (2026-12-15)
 - Orçamento: campo "Formas de pagamento" (texto). Sai no PDF do orçamento e na mensagem de WhatsApp do orçamento. Texto padrão (DEFAULT_PAYMENT_TERMS) com as regras do Scharlles: à vista PIX/dinheiro; crédito até 12x e débito com acréscimo da maquininha; peças pagas antes; peças+serviço no crédito pago antes; só serviço na entrega (pode pagar antes). Pode mudar por OS; apagar volta ao padrão. Alteração fica no histórico.
 - Migration 0018: coluna service_orders.payment_terms.
+
+### Ajustes 0.3.16 (2026-12-15)
+- Configurações › Textos padrão (contracts/texts.ts, core/texts.ts, ops texts.get/texts.set): formas de pagamento do orçamento (formatado), aviso da taxa de avaliação (formatado), termo de garantia (mesma chave warranty.terms) e mensagens de WhatsApp (abertura, orçamento, retirada, laudo) com marcadores {cliente}, {empresa}, {os}, {equipamento}, {itens}, {total}, {formas_pagamento}, {data_entrada}, {defeito}, {taxa_avaliacao}, {valor_a_pagar}. "Voltar ao texto original" apaga o personalizado. Alterações na auditoria.
+- Formas de pagamento: texto novo do Scharlles, com formatação; no orçamento da OS usa o editor do laudo; no WhatsApp vira texto (• listas, *negrito*).
+- PDFs da OS com nome legível: OS-<nº>-<Nome>, Orcamento-OS-<nº>-<Nome>, Termo-Entrega-OS-<nº>-<Nome>, Recibo-<nº>-OS-<nº>-<Nome>, Garantia-<nº>-OS-<nº>-<Nome>, Laudo-OS-<nº>-<Nome>.

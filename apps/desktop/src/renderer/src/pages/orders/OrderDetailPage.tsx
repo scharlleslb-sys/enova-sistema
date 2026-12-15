@@ -42,7 +42,9 @@ import {
   FINANCIAL_STATUS_COLORS,
   STOCK_CONSUME_EVENTS,
   FINANCIAL_STATUSES,
-  EVALUATION_FEE_NOTICE,
+  fillTemplate,
+  richTextToWhatsApp,
+  type SystemTextsDTO,
   formatMoney,
   ACCESSORIES,
   CUSTOMER_KINDS,
@@ -62,6 +64,7 @@ import { call } from '../../lib/api';
 import { formatDateTime } from '../../lib/format';
 import { notify } from '../../lib/notify';
 import { useSession } from '../../lib/session';
+import { useSystemTexts } from '../../lib/texts';
 import { OsStatusBadge } from '../../components/OsStatusBadge';
 import { PhotosPanel } from '../equipment/PhotosPanel';
 import { ItemsPanel } from './ItemsPanel';
@@ -87,6 +90,7 @@ export function OrderDetailPage() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const session = useSession();
+  const texts = useSystemTexts();
   const detail = useQuery({
     queryKey: ['order', id],
     queryFn: () => call('orders.get', { id }),
@@ -155,7 +159,7 @@ export function OrderDetailPage() {
           <WhatsAppButton
             phone={d.customer.whatsapp ?? d.customer.phone}
             customerName={d.customer.name}
-            templates={osWhatsAppTemplates(d, session.status?.branding.companyName ?? null)}
+            templates={osWhatsAppTemplates(d, session.status?.branding.companyName ?? null, texts)}
             initialTemplate={
               o.status === 'aguardando_aprovacao'
                 ? 'orcamento'
@@ -926,13 +930,24 @@ function DeliveryModal({ detail, onClose, onDone }: { detail: OsDetailDTO; onClo
 }
 
 /** Mensagens prontas de WhatsApp com os dados da OS. */
-function osWhatsAppTemplates(d: OsDetailDTO, company: string | null): WhatsAppTemplate[] {
+function osWhatsAppTemplates(d: OsDetailDTO, company: string | null, texts: SystemTextsDTO): WhatsAppTemplate[] {
   const o = d.order;
-  const first = d.customer.name.split(' ')[0];
-  const from = company ? ` Aqui é da ${company}.` : '';
-  const eq = o.equipmentLabel;
-  const items = d.items.map((i) => `• ${i.name}${i.quantity > 1 ? ` (${i.quantity}x)` : ''}: ${formatMoney(i.totalCents)}`).join('\n');
   const balance = d.financial.balanceCents;
+  const vars = {
+    cliente: d.customer.name.split(' ')[0],
+    empresa: company ?? 'nossa assistência',
+    os: String(o.number),
+    equipamento: o.equipmentLabel,
+    data_entrada: formatDateTime(o.enteredAt),
+    defeito: o.reportedDefect,
+    taxa_avaliacao: richTextToWhatsApp(texts.taxaAvaliacao),
+    itens:
+      d.items.map((i) => `• ${i.name}${i.quantity > 1 ? ` (${i.quantity}x)` : ''}: ${formatMoney(i.totalCents)}`).join('\n') ||
+      '(sem itens lançados)',
+    total: formatMoney(d.quote.finalCents),
+    formas_pagamento: richTextToWhatsApp(d.quote.paymentTerms ?? texts.formasPagamento),
+    valor_a_pagar: balance > 0 ? `Valor a pagar na retirada: ${formatMoney(balance)}.` : '',
+  };
   const laudo: WhatsAppTemplate[] = o.diagnosis
     ? [
         {
@@ -940,35 +955,14 @@ function osWhatsAppTemplates(d: OsDetailDTO, company: string | null): WhatsAppTe
           label: 'Laudo técnico (PDF)',
           attachLabel: 'o PDF do laudo',
           attach: () => call('orders.printReport', { id: o.id, reveal: true }),
-          text: `Olá, ${first}!${from}\n\nSegue o laudo técnico da OS nº ${o.number} (${eq}), em PDF.\n\nQualquer dúvida, estamos à disposição.`,
+          text: fillTemplate(texts.waLaudo, vars),
         },
       ]
     : [];
   return [
     ...laudo,
-    {
-      key: 'abertura',
-      label: 'Abertura da OS',
-      text:
-        `Olá, ${first}!${from}\n\nRecebemos o seu equipamento ${eq} e abrimos a OS nº ${o.number} em ${formatDateTime(o.enteredAt)}.\n` +
-        `Defeito relatado: ${o.reportedDefect}\n\nAssim que a avaliação ficar pronta, enviamos o orçamento.\n${EVALUATION_FEE_NOTICE}`,
-    },
-    {
-      key: 'orcamento',
-      label: 'Orçamento',
-      text:
-        `Olá, ${first}!${from}\n\nO orçamento da OS nº ${o.number} (${eq}) ficou pronto:\n` +
-        `${items || '(sem itens lançados)'}\n\nTotal: ${formatMoney(d.quote.finalCents)}` +
-        (d.quote.paymentTerms ? `\n\nFormas de pagamento:\n${d.quote.paymentTerms}` : '') +
-        `\n\nPodemos seguir com o serviço?`,
-    },
-    {
-      key: 'retirada',
-      label: 'Serviço concluído, pode retirar',
-      text:
-        `Olá, ${first}!${from}\n\nO serviço da OS nº ${o.number} (${eq}) está concluído e o equipamento já pode ser retirado.` +
-        (balance > 0 ? `\nValor a pagar na retirada: ${formatMoney(balance)}.` : '') +
-        `\n\nObrigado pela preferência!`,
-    },
+    { key: 'abertura', label: 'Abertura da OS', text: fillTemplate(texts.waAbertura, vars) },
+    { key: 'orcamento', label: 'Orçamento', text: fillTemplate(texts.waOrcamento, vars) },
+    { key: 'retirada', label: 'Serviço concluído, pode retirar', text: fillTemplate(texts.waRetirada, vars) },
   ];
 }

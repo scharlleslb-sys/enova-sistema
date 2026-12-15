@@ -322,7 +322,7 @@ describe('ordens de serviço', () => {
     const { c, e } = await base(env, ctx);
     const os = await env.orders.open(ctx, openInput(c.id, e.id));
     const issued = await env.orders.print(ctx, os.id);
-    expect(issued.relativePath).toMatch(/^OrdensServico\/\d{4}\/os-/);
+    expect(issued.relativePath).toMatch(/^OrdensServico\/\d{4}\/OS-\d+-Jo(a|ã)o\.pdf$/);
     for (const t of [
       'Ordem de Serviço',
       'Nº 1',

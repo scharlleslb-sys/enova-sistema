@@ -18,18 +18,20 @@ import {
   type PaymentMethodDTO,
   type QuoteDiscounts,
   type QuoteDTO,
-  DEFAULT_PAYMENT_TERMS,
+  richTextToHtml,
+  richTextToPlain,
 } from '@enova/contracts';
 import { escapeHtml } from '@enova/documents';
 import type { ActorContext } from './context';
 import { AppError, errors } from './errors';
 import { newId, type Clock } from './ids';
+import { readText } from './texts';
 import type { AuditMeta, OrderRecord, PaymentMethodRecord, PaymentRecord, Repositories, UnitOfWork } from './ports';
 import { requirePermission } from './authorization';
 import { recordAudit } from './audit';
 import { toItemDTO } from './catalog';
 import { equipmentLabel } from './customers';
-import type { DocumentService } from './documents';
+import { firstNameForFile, type DocumentService } from './documents';
 import { assertCashAllowsPayment, cashOnPayment, cashOnReversal } from './cash';
 import { syncOrderStock } from './stock';
 
@@ -80,7 +82,7 @@ export function toQuoteDTO(o: OrderRecord, items: Pick<OsItemDTO, 'kind' | 'gros
     customerName: o.quoteCustomerName ?? null,
     channel: o.quoteChannel ?? null,
     note: o.quoteNote ?? null,
-    paymentTerms: o.paymentTerms ?? DEFAULT_PAYMENT_TERMS,
+    paymentTerms: o.paymentTerms ?? null,
     decidedTotalCents: o.quoteDecidedTotalCents ?? null,
   };
 }
@@ -191,13 +193,14 @@ export class PaymentService {
     return this.uow.run(async (repos) => {
       const o = await this.order(repos, input.orderId);
       // Texto igual ao padrão não precisa ser gravado: a OS continua seguindo o padrão.
-      const value = input.paymentTerms === DEFAULT_PAYMENT_TERMS ? null : input.paymentTerms;
+      const standard = await readText(repos.settings, 'formasPagamento');
+      const value = input.paymentTerms === standard ? null : input.paymentTerms;
       if ((o.paymentTerms ?? null) === value) return this.quoteOf(repos, o);
       const saved = await repos.orders.update(o.id, input.version, { paymentTerms: value }, meta(ctx, at));
       if (!saved) throw errors.conflict('Esta OS foi alterada por outra pessoa. Abra de novo e refaça a alteração.');
       await this.event(repos, ctx, at, o.id, 'orcamento', 'Alterou as formas de pagamento do orçamento.', {
-        before: o.paymentTerms ?? DEFAULT_PAYMENT_TERMS,
-        after: value ?? DEFAULT_PAYMENT_TERMS,
+        before: richTextToPlain(o.paymentTerms ?? standard),
+        after: richTextToPlain(value ?? standard),
       });
       return this.quoteOf(repos, saved);
     });
@@ -496,6 +499,8 @@ export class PaymentService {
   }
 
   private static readonly CSS = `<style>
+    .rich p{margin:0 0 4px}
+    .rich ul,.rich ol{margin:2px 0 4px 18px;padding:0}
     table.kv{border-collapse:collapse;width:100%}
     table.kv th{text-align:left;width:150px;color:#555;font-weight:600;padding:3px 6px;vertical-align:top}
     table.kv td{padding:3px 6px}
@@ -562,11 +567,12 @@ export class PaymentService {
           <tr class="grand"><th>Total final</th><td>${money(q.finalCents)}</td></tr>
         </table>
       </div>
-      ${q.paymentTerms ? `<div class="box"><h3>Formas de pagamento</h3><p>${escapeHtml(q.paymentTerms).replace(/\n/g, '<br/>')}</p></div>` : ''}
+      <div class="box rich">${richTextToHtml(q.paymentTerms ?? (await readText(this.uow.read.settings, 'formasPagamento')))}</div>
       ${decision}`;
     const issued = await this.documents.issue(ctx, {
       docType: 'orcamento',
       folder: 'Orcamentos',
+      fileName: `Orcamento-OS-${o.number}-${firstNameForFile(c.name)}`,
       title: 'Orçamento',
       subtitle: `OS nº ${o.number}`,
       bodyHtml,
@@ -616,6 +622,7 @@ export class PaymentService {
     const issued = await this.documents.issue(ctx, {
       docType: 'recibo',
       folder: 'Comprovantes',
+      fileName: `Recibo-${p.receiptNumber}-OS-${o.number}-${firstNameForFile(c.name)}`,
       title: 'Comprovante de pagamento',
       subtitle: `Nº ${p.receiptNumber}`,
       bodyHtml,

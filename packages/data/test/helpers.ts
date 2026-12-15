@@ -19,6 +19,7 @@ import {
   DashboardService,
   DocumentService,
   SettingsService,
+  TextsService,
   UserService,
   newId,
   type Clock,
@@ -138,6 +139,7 @@ export function setup(file = ':memory:') {
     deviceId,
     auth: new AuthService(uow, clock, deviceId),
     users: new UserService(uow, clock),
+    texts: new TextsService(uow, clock),
     settings: new SettingsService(uow, clock),
     audit: new AuditService(uow),
   };

@@ -33,33 +33,38 @@ import { call } from '../../lib/api';
 import { formatDateTime } from '../../lib/format';
 import { notify } from '../../lib/notify';
 import { useSession } from '../../lib/session';
+import { useSystemTexts } from '../../lib/texts';
+import { RichTextField, toEditorHtml } from '../../components/RichTextField';
 
 /** Formas/condições de pagamento do orçamento: saem no PDF e na mensagem de WhatsApp do orçamento. */
 function PaymentTermsField({ detail, editable, onSaved }: { detail: OsDetailDTO; editable: boolean; onSaved(): void }) {
-  const saved = detail.quote.paymentTerms ?? '';
-  const [text, setText] = useState(saved);
-  useEffect(() => setText(saved), [saved, detail.order.version]);
+  const texts = useSystemTexts();
+  const saved = toEditorHtml(detail.quote.paymentTerms ?? texts.formasPagamento);
+  const [html, setHtml] = useState(saved);
+  useEffect(() => setHtml(saved), [saved, detail.order.version]);
   const save = useMutation({
     mutationFn: () =>
-      call('quotes.setPaymentTerms', { orderId: detail.order.id, version: detail.order.version, paymentTerms: text || null }),
+      call('quotes.setPaymentTerms', { orderId: detail.order.id, version: detail.order.version, paymentTerms: html || null }),
     onSuccess: () => (onSaved(), notify.ok('Formas de pagamento salvas.')),
     onError: notify.error,
   });
   return (
     <Stack gap={6} mt="md" pt="sm" style={{ borderTop: '1px solid var(--mantine-color-gray-3)' }}>
-      <Textarea
+      <RichTextField
         label="Formas de pagamento"
-        description="Sai no PDF e no WhatsApp do orçamento. Pode mudar só para esta OS; apagar tudo e salvar volta ao texto padrão."
-        autosize
-        minRows={2}
-        maxLength={2000}
+        description={
+          detail.quote.paymentTerms
+            ? 'Texto próprio desta OS. Sai no PDF e no WhatsApp do orçamento. Apagar tudo e salvar volta ao texto padrão.'
+            : 'Texto padrão (muda em Configurações › Textos padrão). Pode ajustar só para esta OS. Sai no PDF e no WhatsApp do orçamento.'
+        }
+        value={html}
+        onChange={setHtml}
         readOnly={!editable}
-        value={text}
-        onChange={(e) => setText(e.currentTarget.value)}
+        resetKey={`${detail.order.version}-${saved}`}
       />
       {editable && (
         <Group justify="flex-end">
-          <Button size="xs" onClick={() => save.mutate()} disabled={text.trim() === saved} loading={save.isPending}>
+          <Button size="xs" onClick={() => save.mutate()} disabled={html === saved} loading={save.isPending}>
             Salvar formas de pagamento
           </Button>
         </Group>

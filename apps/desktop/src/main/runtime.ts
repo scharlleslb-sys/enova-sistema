@@ -18,6 +18,7 @@ import {
   ReportsService,
   DocumentService,
   SettingsService,
+  TextsService,
   UserService,
   newId,
   systemClock,
@@ -49,6 +50,7 @@ export interface Runtime {
   auth: AuthService;
   users: UserService;
   settings: SettingsService;
+  texts: TextsService;
   audit: AuditService;
   company: CompanyService;
   documents: DocumentService;
@@ -143,6 +145,7 @@ export async function startRuntime(dataDir: string): Promise<Runtime> {
     auth: new AuthService(uow, clock, deviceId),
     users: new UserService(uow, clock),
     settings: new SettingsService(uow, clock),
+    texts: new TextsService(uow, clock),
     audit: new AuditService(uow),
     close: () => opened.close(),
   };

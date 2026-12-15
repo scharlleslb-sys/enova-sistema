@@ -30,7 +30,6 @@ import {
   type OsStatusKey,
   type ParsedInput,
   type PhotoDTO,
-  EVALUATION_FEE_NOTICE,
   addDays,
   localDayStart,
 } from '@enova/contracts';
@@ -43,6 +42,7 @@ import { can, requirePermission } from './authorization';
 import { recordAudit } from './audit';
 import { equipmentLabel, toCustomerDTO, toEquipmentDTO, toInspectionDTO, type EquipmentService } from './customers';
 import { firstNameForFile, type DocumentService } from './documents';
+import { readText } from './texts';
 import { STALE_DAYS } from './dashboard';
 import { toItemDTO } from './catalog';
 import { toPaymentDTO, toQuoteDTO } from './payments';
@@ -690,6 +690,7 @@ export class OrderService {
     const issued = await this.documents.issue(ctx, {
       docType: 'termo-entrega',
       folder: 'OrdensServico',
+      fileName: `Termo-Entrega-OS-${o.number}-${firstNameForFile(d.customer.name)}`,
       title: 'Termo de entrega do equipamento',
       subtitle: `OS nº ${o.number}`,
       bodyHtml,
@@ -812,11 +813,12 @@ export class OrderService {
       ${itemsHtml}
       ${d.photos.length ? `<p>${d.photos.length} fotografia(s) registrada(s) na entrada.</p>` : ''}
       ${o.notes ? `<p><strong>Observações:</strong> ${escapeHtml(o.notes)}</p>` : ''}
-      <div class="box"><h3>Taxa de avaliação</h3><p>${escapeHtml(EVALUATION_FEE_NOTICE)}</p></div>`;
+      <div class="box"><h3>Taxa de avaliação</h3><div class="rich">${richTextToHtml(await readText(this.uow.read.settings, 'taxaAvaliacao'))}</div></div>`;
 
     const issued = await this.documents.issue(ctx, {
       docType: 'os',
       folder: 'OrdensServico',
+      fileName: `OS-${o.number}-${firstNameForFile(c.name)}`,
       title: 'Ordem de Serviço',
       subtitle: `Nº ${o.number}`,
       bodyHtml,

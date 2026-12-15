@@ -723,6 +723,9 @@ export class AftersalesService {
     return this.documents.issue(ctx, {
       docType: 'garantia',
       folder: 'Garantias',
+      fileName: w.orderNumber
+        ? `Garantia-${w.number}-OS-${w.orderNumber}-${firstNameForFile(c.name)}`
+        : `Garantia-${w.number}-${firstNameForFile(c.name)}`,
       title: 'Comprovante de garantia',
       subtitle: `Nº ${w.number}`,
       bodyHtml,

@@ -70,6 +70,19 @@ test('financeiro: taxa do cartão, compra a prazo, conta vencida no painel, paga
   await expect(page.getByText('Taxa de "Cartão de crédito" atualizada.')).toBeVisible();
   await expect(page.getByRole('row', { name: /Cartão de crédito .*2,99% .*30 dia\(s\) útil\(eis\) depois/ })).toBeVisible();
 
+  // Textos padrão: editar a mensagem de orçamento e voltar ao original
+  await page.getByRole('tab', { name: 'Textos padrão' }).click();
+  await expect(page.getByText('Formas de pagamento do orçamento', { exact: true }).first()).toBeVisible();
+  const waOrc = page.getByRole('textbox', { name: 'Orçamento', exact: true });
+  await waOrc.fill('Olá, {cliente}! Total da OS {os}: {total}.');
+  await waOrc.locator('xpath=ancestor::div[contains(@class,"mantine-Card-root")]').getByRole('button', { name: 'Salvar' }).click();
+  await expect(page.getByText('Texto salvo.')).toBeVisible();
+  await expect(page.getByText('Personalizado')).toBeVisible();
+  await page.screenshot({ path: 'test-results/62-textos-padrao.png', fullPage: true });
+  await page.getByRole('button', { name: 'Voltar ao texto original' }).click();
+  await expect(page.getByText('Texto original restaurado.')).toBeVisible();
+  await expect(page.getByText('Personalizado')).toHaveCount(0);
+
   // Fornecedor e produto
   await page.getByLabel('Estoque').first().click();
   await page.getByRole('tab', { name: 'Fornecedores' }).click();

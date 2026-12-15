@@ -6,6 +6,7 @@ export * from './ports';
 export * from './authorization';
 export * from './audit';
 export * from './settings';
+export * from './texts';
 export * from './users';
 export * from './auth';
 export * from './company';

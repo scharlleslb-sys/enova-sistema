@@ -8,6 +8,7 @@ import { stockSchemas, type StockOutputs } from './stock';
 import { financeSchemas, type FinanceOutputs } from './finance';
 import { aftersalesSchemas, type AftersalesOutputs } from './aftersales';
 import { reportsSchemas, type ReportsOutputs } from './reports';
+import { textsSchemas, type TextsOutputs } from './texts';
 import { ALL_PERMISSIONS, type Permission, type Role } from './permissions';
 import type { OsStatusKey } from './os-status';
 import { isHexColor, isValidCnpj, isValidCpf, onlyDigits, UFS } from './validators';
@@ -257,6 +258,7 @@ export const schemas = {
   ...financeSchemas,
   ...aftersalesSchemas,
   ...reportsSchemas,
+  ...textsSchemas,
 } as const;
 
 export type OperationName = keyof typeof schemas;
@@ -484,7 +486,8 @@ export interface OperationOutputs
     StockOutputs,
     FinanceOutputs,
     AftersalesOutputs,
-    ReportsOutputs {
+    ReportsOutputs,
+    TextsOutputs {
   'company.get': CompanyDTO;
   'company.update': CompanyDTO;
   'company.setAsset': CompanyDTO;

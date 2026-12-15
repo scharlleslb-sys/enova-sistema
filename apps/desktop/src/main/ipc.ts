@@ -176,6 +176,8 @@ function buildRegistry(): Registry {
         rt.audit.list(ctx, { limit: input?.limit ?? 100, offset: input?.offset ?? 0, userId: input?.userId, action: input?.action }),
     },
     'settings.getSecurity': { access: 'session', handle: (_i, { rt, ctx }) => rt.settings.getSecurity(ctx) },
+    'texts.get': { access: 'session', handle: (_i, { rt, ctx }) => rt.texts.get(ctx) },
+    'texts.set': { access: 'session', handle: (input, { rt, ctx }) => rt.texts.set(ctx, input) },
     'settings.updateSecurity': { access: 'session', handle: (input, { rt, ctx }) => rt.settings.updateSecurity(ctx, input) },
     'company.get': { access: 'session', handle: (_i, { rt, ctx }) => rt.company.get(ctx) },
     'company.update': { access: 'session', handle: (input, { rt, ctx }) => rt.company.update(ctx, input) },

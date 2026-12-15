@@ -105,6 +105,29 @@ export function richTextToPlain(s: string | null | undefined): string {
     .trim();
 }
 
+/** Texto para mensagem de WhatsApp: listas com "•", negrito com *asteriscos*, sem as outras marcações. */
+export function richTextToWhatsApp(s: string | null | undefined): string {
+  if (!s) return '';
+  if (!isRichText(s)) return s;
+  return sanitizeRichText(s)
+    .replace(/<\/?(strong|b)>/gi, '*')
+    .replace(/<\/?(em|i)>/gi, '_')
+    .replace(/<li[^>]*>/gi, '• ')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(p|li)>/gi, '\n')
+    .replace(/<[^>]*>/g, '')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&amp;/g, '&')
+    .replace(/\*\s*\*/g, '')
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{2,}/g, '\n')
+    .trim();
+}
+
 /** HTML pronto para documento: texto formatado limpo ou texto simples com quebras de linha. */
 export function richTextToHtml(s: string | null | undefined): string {
   if (!s) return '';

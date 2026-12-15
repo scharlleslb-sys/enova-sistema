@@ -13,3 +13,4 @@ export * from './stock';
 export * from './finance';
 export * from './aftersales';
 export * from './reports';
+export * from './texts';
