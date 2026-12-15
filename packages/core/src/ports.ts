@@ -853,6 +853,8 @@ export interface FileStorage {
   importPhoto(sourcePath: string, folder: string, baseName: string): Promise<StoredImage & { thumbPath: string }>;
   /** Grava um arquivo gerado (ex.: PDF) e devolve o hash. */
   writeFile(relativePath: string, content: Uint8Array): Promise<{ sha256: string }>;
+  /** Diz se já existe um arquivo nesse caminho da pasta de dados. */
+  exists(relativePath: string): Promise<boolean>;
   /** Copia um documento (PDF, Word...) sem alterar; recusa tipo não aceito ou arquivo grande demais. */
   importFile(
     sourcePath: string,

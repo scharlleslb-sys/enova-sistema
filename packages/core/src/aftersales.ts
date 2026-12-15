@@ -39,7 +39,7 @@ import type {
 } from './ports';
 import { requirePermission } from './authorization';
 import { recordAudit } from './audit';
-import type { DocumentService } from './documents';
+import { firstNameForFile, type DocumentService } from './documents';
 import { equipmentLabel, type EquipmentService } from './customers';
 
 /*
@@ -123,7 +123,9 @@ const multiline = (v: string | null) => escapeHtml(v ?? '').replace(/\n/g, '<br/
 
 function peopleHtml(c: CustomerRecord, e: EquipmentRecord | null) {
   const row = (k: string, v: string | null | undefined) => (v ? `<tr><th>${escapeHtml(k)}</th><td>${escapeHtml(v)}</td></tr>` : '');
-  const address = [[c.street, c.number].filter(Boolean).join(', '), c.district, [c.city, c.state].filter(Boolean).join('/')].filter(Boolean).join(' · ');
+  const address = [[c.street, c.number].filter(Boolean).join(', '), c.district, [c.city, c.state].filter(Boolean).join('/')]
+    .filter(Boolean)
+    .join(' · ');
   return `<div class="cols">
     <div class="box"><h3>Cliente</h3><table class="kv">${row('Nome', c.name)}${row(c.kind === 'pj' ? 'CNPJ' : 'CPF', c.document ? formatDocument(c.document) : null)}${row(
       'Telefone',
@@ -233,7 +235,14 @@ export class AftersalesService {
     return this.reportDTO(this.uow.read, r);
   }
 
-  private async insertReport(repos: Repositories, ctx: ActorContext, at: Date, data: TechReportInput, requestId: string | null, origin: string) {
+  private async insertReport(
+    repos: Repositories,
+    ctx: ActorContext,
+    at: Date,
+    data: TechReportInput,
+    requestId: string | null,
+    origin: string,
+  ) {
     await this.checkReport(repos, data);
     const r = await repos.techReports.insert(
       { ...data, id: newId(), number: await repos.techReports.nextNumber(), createdByName: ctx.userName, requestId },
@@ -299,7 +308,7 @@ export class AftersalesService {
         recommendations: null,
         opinion: null,
         photoIds: photos.slice(0, 24).map((p) => p.id),
-        technicianName: ctx.userName ?? "Técnico",
+        technicianName: ctx.userName ?? 'Técnico',
       };
       return this.reportDTO(repos, await this.insertReport(repos, ctx, at, data, null, ` a partir da OS nº ${o.number}`));
     });
@@ -332,7 +341,8 @@ export class AftersalesService {
     return this.uow.run(async (repos) => {
       const r = await repos.techReports.findById(input.id);
       if (!r) throw errors.notFound('Laudo');
-      if (r.status !== 'rascunho') throw errors.invalidState(`O laudo nº ${r.number} já foi ${r.status === 'emitido' ? 'emitido' : 'cancelado'}.`);
+      if (r.status !== 'rascunho')
+        throw errors.invalidState(`O laudo nº ${r.number} já foi ${r.status === 'emitido' ? 'emitido' : 'cancelado'}.`);
       if (!r.diagnosis || !r.opinion) throw errors.validation('Preencha pelo menos o diagnóstico e o parecer técnico antes de emitir.');
       const saved = await repos.techReports.issue(r.id, input.version, ctx.userName, meta(ctx, at));
       if (!saved) throw errors.conflict('Este laudo foi alterado por outra pessoa. Abra de novo.');
@@ -406,7 +416,10 @@ export class AftersalesService {
       const p = await repos.photos.findById(pid);
       if (!p) continue;
       const src = await this.files.readDataUrl(p.relativePath, p.mimeType);
-      if (src) figures.push(`<figure class="photo"><img src="${src}" alt=""/>${p.description ? `<figcaption>${escapeHtml(p.description)}</figcaption>` : ''}</figure>`);
+      if (src)
+        figures.push(
+          `<figure class="photo"><img src="${src}" alt=""/>${p.description ? `<figcaption>${escapeHtml(p.description)}</figcaption>` : ''}</figure>`,
+        );
     }
     const bodyHtml = `<style>${docCss}</style>
       <p>Laudo nº <strong>${r.number}</strong> · Emitido em ${escapeHtml(brDateTime.format(r.issuedAt!))}${r.orderNumber ? ` · Referente à OS nº ${r.orderNumber}` : ''}</p>
@@ -418,6 +431,7 @@ export class AftersalesService {
     return this.documents.issue(ctx, {
       docType: 'laudo-tecnico',
       folder: 'Laudos',
+      fileName: r.orderNumber ? `Laudo-OS-${r.orderNumber}-${firstNameForFile(c.name)}` : `Laudo-${r.number}-${firstNameForFile(c.name)}`,
       title: 'Laudo técnico',
       subtitle: `Nº ${r.number}`,
       bodyHtml,
@@ -630,7 +644,14 @@ export class AftersalesService {
       const w = (await repos.warranties.findById(c.warrantyId))!;
       await repos.warranties.updateClaim(
         c.id,
-        { analysis: input.analysis, verdict: input.verdict, resolution: input.resolution, status: 'concluida', concludedAt: at, concludedByName: ctx.userName },
+        {
+          analysis: input.analysis,
+          verdict: input.verdict,
+          resolution: input.resolution,
+          status: 'concluida',
+          concludedAt: at,
+          concludedByName: ctx.userName,
+        },
         meta(ctx, at),
       );
       await repos.warranties.setState(

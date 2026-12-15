@@ -68,6 +68,9 @@ export class MemoryFiles implements FileStorage {
     this.files.set(relativePath, content);
     return { sha256: createHash('sha256').update(content).digest('hex') };
   }
+  async exists(relativePath: string) {
+    return this.files.has(relativePath);
+  }
   async importFile(sourcePath: string, folder: string, baseName: string) {
     const ext = sourcePath.slice(sourcePath.lastIndexOf('.')).toLowerCase();
     const mimeType = ATTACHMENT_TYPES[ext];

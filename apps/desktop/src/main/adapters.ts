@@ -132,6 +132,15 @@ export class DataFolderStorage implements FileStorage {
     return { sha256: createHash('sha256').update(content).digest('hex') };
   }
 
+  async exists(relativePath: string): Promise<boolean> {
+    try {
+      await stat(this.resolve(relativePath));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   async importFile(sourcePath: string, folder: string, baseName: string) {
     const ext = extname(sourcePath).toLowerCase();
     const mimeType = ATTACHMENT_TYPES[ext];

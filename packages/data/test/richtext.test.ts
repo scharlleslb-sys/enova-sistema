@@ -69,7 +69,10 @@ describe('laudo técnico com formatação', () => {
     expect(html.indexOf('Avaliação visual e estado físico')).toBeLessThan(html.indexOf('Laudo técnico'));
 
     // Laudo técnico em PDF próprio
-    await env.orders.printReport(ctx, os.id);
+    const f1 = await env.orders.printReport(ctx, os.id);
+    // Nome do arquivo: Laudo-OS-<nº>-<primeiro nome>; de novo ganha "-2"
+    expect(f1.relativePath).toMatch(new RegExp(`^Laudos/\\d{4}/Laudo-OS-${os.number}-Ana\\.pdf$`));
+    expect((await env.orders.printReport(ctx, os.id)).relativePath).toMatch(new RegExp(`Laudo-OS-${os.number}-Ana-2\\.pdf$`));
     const laudo = env.pdf.last!;
     expect(laudo).toContain('<strong>CI de carga</strong>');
     expect(laudo).toContain('OS nº <strong>' + os.number + '</strong>');

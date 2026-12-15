@@ -42,7 +42,7 @@ import type { AttachmentRecord, AuditMeta, FileStorage, OrderPatch, OrderRecord,
 import { can, requirePermission } from './authorization';
 import { recordAudit } from './audit';
 import { equipmentLabel, toCustomerDTO, toEquipmentDTO, toInspectionDTO, type EquipmentService } from './customers';
-import type { DocumentService } from './documents';
+import { firstNameForFile, type DocumentService } from './documents';
 import { STALE_DAYS } from './dashboard';
 import { toItemDTO } from './catalog';
 import { toPaymentDTO, toQuoteDTO } from './payments';
@@ -857,6 +857,7 @@ export class OrderService {
     const issued = await this.documents.issue(ctx, {
       docType: 'laudo',
       folder: 'Laudos',
+      fileName: `Laudo-OS-${o.number}-${firstNameForFile(d.customer.name)}`,
       title: 'Laudo técnico',
       subtitle: `OS nº ${o.number}`,
       bodyHtml,

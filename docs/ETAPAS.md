@@ -373,3 +373,6 @@ Igual à Etapa 1 (`pnpm dev`). A migration `0001_dados_empresa` é aplicada auto
 ### Ajustes 0.3.12 (2026-12-15)
 - Editor de texto formatado (laudo técnico, laudos avulsos, parecer): cor da letra (10 cores), realce/marca-texto (6 cores), alinhamento (esquerda, centro, direita, justificado). O PDF mantém a formatação.
 - Limpeza do HTML (contracts/richtext.ts) aceita só cores #hex/rgb, realce em <mark> e text-align em parágrafos.
+
+### Ajustes 0.3.13 (2026-12-15)
+- PDF do laudo salvo como Laudo-OS-<nº da OS>-<primeiro nome do cliente>.pdf (sem acentos), na pasta Laudos/<ano>. Laudo avulso sem OS: Laudo-<nº do laudo>-<nome>.pdf. Se o arquivo já existir, ganha "-2", "-3"... (o PDF anterior nunca é sobrescrito).

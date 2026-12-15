@@ -14,7 +14,27 @@ export interface IssueRequest extends Omit<DocumentContent, 'issuedAt'> {
   folder: string;
   entity?: string | null;
   entityId?: string | null;
+  /** Nome do arquivo sem ".pdf" (ex.: "Laudo-OS-585-Marieli"). Sem ele, usa tipo + id. Se já existir, ganha "-2", "-3"... */
+  fileName?: string;
 }
+
+/** Primeiro nome sem acentos e só com letras/números, em "Maiúscula" (ex.: "MARIELI DA SILVA" → "Marieli"). */
+export function firstNameForFile(name: string | null | undefined): string {
+  const first = (name ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .split(/\s+/)[0]!
+    .replace(/[^A-Za-z0-9]/g, '');
+  return first ? first[0]!.toUpperCase() + first.slice(1).toLowerCase() : 'Cliente';
+}
+
+const safeFileName = (s: string) =>
+  s
+    .replace(/[^A-Za-z0-9._-]+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '')
+    .slice(0, 120);
 
 export interface IssuedDocument {
   id: string;
@@ -56,7 +76,13 @@ export class DocumentService {
     const snapshot = await this.company.snapshot();
     const html = await this.renderHtml(snapshot, { ...req, issuedAt: at.toISOString() });
     const bytes = await this.pdf.render(html);
-    const relativePath = `${req.folder}/${at.getUTCFullYear()}/${req.docType}-${id}.pdf`;
+    const dir = `${req.folder}/${at.getUTCFullYear()}`;
+    let relativePath = `${dir}/${req.docType}-${id}.pdf`;
+    const base = req.fileName ? safeFileName(req.fileName) : '';
+    if (base) {
+      relativePath = `${dir}/${base}.pdf`;
+      for (let n = 2; (await this.files.exists(relativePath)) && n < 1000; n++) relativePath = `${dir}/${base}-${n}.pdf`;
+    }
     const { sha256 } = await this.files.writeFile(relativePath, bytes);
     await this.uow.run(async (repos) => {
       await repos.documents.insert({
