@@ -241,6 +241,7 @@ export function OrderDetailPage() {
               .map((f) => (
                 <Field key={f} label={EQUIPMENT_CONFIG_LABELS[f]} value={d.equipment[f]} />
               ))}
+            {d.equipment.password && <Field label="Senha do equipamento" value={d.equipment.password} />}
           </SimpleGrid>
         </Card>
       </SimpleGrid>

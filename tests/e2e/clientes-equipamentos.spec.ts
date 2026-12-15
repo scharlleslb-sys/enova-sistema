@@ -126,10 +126,12 @@ test('clientes, duplicidade, equipamentos por tipo, fotos, avaliação visual, r
   await tb(dlg, 'Número de série').fill('NX-123');
   await tb(dlg, 'Processador').fill('Intel Core i5');
   await tb(dlg, 'Placa de vídeo').fill('RTX 3050');
+  await tb(dlg, 'Senha do equipamento').fill('1234abc');
   await page.screenshot({ path: 'test-results/22-equipamento-form.png' });
   await dlg.getByRole('button', { name: 'Salvar' }).click();
   await expect(page.getByRole('heading', { name: 'Acer Nitro 5' })).toBeVisible();
   await expect(page.getByText('RTX 3050')).toBeVisible();
+  await expect(page.getByText('1234abc')).toBeVisible();
 
   // 5. Fotos: escolher duas, categoria e descrição
   await stubDialogs(app, [foto1, foto2]);

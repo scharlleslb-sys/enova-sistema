@@ -271,6 +271,8 @@ export const equipment = sqliteTable(
     gpu: text('gpu'),
     storage: text('storage'),
     os: text('os'),
+    /** Senha de acesso do equipamento (Windows, PIN), para o técnico. Não sai em documentos. */
+    password: text('password'),
     notes: text('notes'),
     /** Marca, modelo, série e TAG normalizados para pesquisa. */
     searchText: text('search_text').notNull(),

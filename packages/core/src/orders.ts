@@ -808,12 +808,13 @@ export class OrderService {
       }</p>
       ${parts.peopleHtml}
       ${parts.defectHtml}
+      <div class="box"><h3>Taxa de avaliação</h3><div class="rich">${richTextToHtml(await readText(this.uow.read.settings, 'taxaAvaliacao'))}</div></div>
+      <div class="box rich">${richTextToHtml(await readText(this.uow.read.settings, 'condicoesAbertura'))}</div>
       ${parts.inspectionHtml}
       ${o.diagnosis ? `<div class="box"><h3>Laudo técnico</h3><div class="rich">${richTextToHtml(o.diagnosis)}</div></div>` : ''}
       ${itemsHtml}
       ${d.photos.length ? `<p>${d.photos.length} fotografia(s) registrada(s) na entrada.</p>` : ''}
-      ${o.notes ? `<p><strong>Observações:</strong> ${escapeHtml(o.notes)}</p>` : ''}
-      <div class="box"><h3>Taxa de avaliação</h3><div class="rich">${richTextToHtml(await readText(this.uow.read.settings, 'taxaAvaliacao'))}</div></div>`;
+      ${o.notes ? `<p><strong>Observações:</strong> ${escapeHtml(o.notes)}</p>` : ''}`;
 
     const issued = await this.documents.issue(ctx, {
       docType: 'os',

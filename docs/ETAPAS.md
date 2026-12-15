@@ -397,3 +397,7 @@ Igual à Etapa 1 (`pnpm dev`). A migration `0001_dados_empresa` é aplicada auto
 
 ### Ajustes 0.3.19 (2026-12-15)
 - Mensagem "Perguntar sobre a aprovação do orçamento" sem o valor (Scharlles às vezes manda mais de um orçamento): só nº da OS e equipamento.
+
+### Ajuste 0.3.20 (2026-12-15)
+- Equipamento: campo "Senha do equipamento" (depois do sistema operacional); aparece no cadastro e na OS, nunca em PDF.
+- Via de abertura da OS: defeito relatado → taxa de avaliação → condições (novo texto padrão "Condições da via de abertura", com formatação, em Configurações › Textos padrão).

@@ -134,6 +134,13 @@
       "when": 1797358985292,
       "tag": "0018_formas_pagamento_orcamento",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "6",
+      "when": 1797365808711,
+      "tag": "0019_senha_equipamento",
+      "breakpoints": true
     }
   ]
 }

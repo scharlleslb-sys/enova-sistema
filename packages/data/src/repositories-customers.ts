@@ -178,6 +178,7 @@ class SqliteEquipmentRepository implements EquipmentRepository {
       gpu: r.gpu,
       storage: r.storage,
       os: r.os,
+      password: r.password,
       notes: r.notes,
       createdAt: new Date(r.createdAt),
       updatedAt: new Date(r.updatedAt),

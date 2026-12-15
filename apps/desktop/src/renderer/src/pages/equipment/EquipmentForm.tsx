@@ -27,6 +27,7 @@ interface Values {
   gpu: string;
   storage: string;
   os: string;
+  password: string;
   notes: string;
 }
 
@@ -45,6 +46,7 @@ function toValues(e?: EquipmentDTO | null, customerId?: string | null): Values {
     gpu: s(e?.gpu),
     storage: s(e?.storage),
     os: s(e?.os),
+    password: s(e?.password),
     notes: s(e?.notes),
   };
 }
@@ -182,11 +184,17 @@ export function EquipmentFormModal({
             <TextInput label="Número de série" {...form.getInputProps('serialNumber')} />
             <TextInput label="TAG ou identificação" {...form.getInputProps('tag')} />
           </SimpleGrid>
-          {fields.length > 0 && (
+          {!!form.values.type && (
             <SimpleGrid cols={{ base: 2, md: 3 }}>
               {fields.map((f) => (
                 <TextInput key={f} label={EQUIPMENT_CONFIG_LABELS[f]} placeholder={PLACEHOLDERS[f]} {...form.getInputProps(f)} />
               ))}
+              <TextInput
+                label="Senha do equipamento"
+                placeholder="Senha ou PIN (não sai em documentos)"
+                autoComplete="off"
+                {...form.getInputProps('password')}
+              />
             </SimpleGrid>
           )}
           <Textarea label="Observações" autosize minRows={2} {...form.getInputProps('notes')} />

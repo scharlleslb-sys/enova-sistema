@@ -117,6 +117,7 @@ export function EquipmentDetailPage() {
           {EQUIPMENT_CONFIG_FIELDS[e.type].map((f) => (
             <Field key={f} label={EQUIPMENT_CONFIG_LABELS[f]} value={e[f]} />
           ))}
+          {e.password && <Field label="Senha do equipamento" value={e.password} />}
         </SimpleGrid>
         {e.notes && (
           <Text size="sm" mt="md">

@@ -69,6 +69,7 @@ const EQUIPMENT_FIELDS: Record<keyof EquipmentInput, string> = {
   gpu: 'placa de vídeo',
   storage: 'armazenamento',
   os: 'sistema operacional',
+  password: 'senha do equipamento',
   notes: 'observações',
 };
 

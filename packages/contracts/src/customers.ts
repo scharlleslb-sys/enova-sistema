@@ -132,6 +132,8 @@ export const equipmentInputSchema = z
     gpu: optText(120),
     storage: optText(120),
     os: optText(80),
+    /** Senha do equipamento (para o técnico testar). Não sai em PDF. */
+    password: optText(120),
     notes: optText(4000),
   })
   .transform((v) => {

@@ -29,7 +29,7 @@ async function base(env: Env, ctx: Ctx) {
   );
   const e = await env.equipment.create(
     ctx,
-    equipmentInputSchema.parse({ customerId: c.id, type: 'notebook', brand: 'Dell', model: 'Inspiron 15' }),
+    equipmentInputSchema.parse({ customerId: c.id, type: 'notebook', brand: 'Dell', model: 'Inspiron 15', password: 'senha123' }),
   );
   return { c, e };
 }
@@ -331,8 +331,18 @@ describe('ordens de serviço', () => {
       'Sinais de líquido ou umidade (teclado)',
       'Carregador',
       'Aguardando avaliação',
+      'Condições de execução',
     ])
       expect(env.pdf.last).toContain(t);
+    const html = env.pdf.last!;
+    const defect = html.indexOf('Defeito relatado pelo cliente');
+    const fee = html.indexOf('Taxa de avaliação');
+    const terms = html.indexOf('Condições para deixar o equipamento');
+    expect(defect).toBeGreaterThan(-1);
+    expect(fee).toBeGreaterThan(defect);
+    expect(terms).toBeGreaterThan(fee);
+    expect(html).not.toContain('senha123');
+    expect((await env.equipment.get(ctx, e.id)).equipment.password).toBe('senha123');
   });
 });
 
