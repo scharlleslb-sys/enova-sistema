@@ -438,6 +438,27 @@ export interface Repositories {
   techReports: TechReportRepository;
   warranties: WarrantyRepository;
   reports: ReportQueries;
+  attachments: AttachmentRepository;
+}
+
+export interface AttachmentRecord {
+  id: string;
+  serviceOrderId: string;
+  fileName: string;
+  relativePath: string;
+  mimeType: string;
+  sizeBytes: number;
+  sha256: string;
+  description: string | null;
+  createdByName: string | null;
+  createdAt: Date;
+}
+
+export interface AttachmentRepository {
+  insert(r: Omit<AttachmentRecord, 'createdAt'>, meta: AuditMeta): Promise<AttachmentRecord>;
+  findById(id: string): Promise<AttachmentRecord | null>;
+  listByOrder(orderId: string): Promise<AttachmentRecord[]>;
+  softDelete(id: string, meta: AuditMeta): Promise<boolean>;
 }
 
 // ---------- Etapa 10: consultas dos relatórios ----------
@@ -816,6 +837,12 @@ export interface FileStorage {
   importPhoto(sourcePath: string, folder: string, baseName: string): Promise<StoredImage & { thumbPath: string }>;
   /** Grava um arquivo gerado (ex.: PDF) e devolve o hash. */
   writeFile(relativePath: string, content: Uint8Array): Promise<{ sha256: string }>;
+  /** Copia um documento (PDF, Word...) sem alterar; recusa tipo não aceito ou arquivo grande demais. */
+  importFile(
+    sourcePath: string,
+    folder: string,
+    baseName: string,
+  ): Promise<{ relativePath: string; fileName: string; mimeType: string; sizeBytes: number; sha256: string }>;
 }
 
 export interface CepLookup {
@@ -1099,7 +1126,10 @@ export interface WarrantyRepository {
   /** Garantias ativas que vencem entre hoje e o dia informado (inclusive). */
   countExpiring(today: string, until: string): Promise<number>;
   countOpenClaims(): Promise<number>;
-  insertClaim(r: Pick<WarrantyClaimRecord, 'id' | 'warrantyId' | 'openedAt' | 'openedByName' | 'complaint'>, meta: AuditMeta): Promise<WarrantyClaimRecord>;
+  insertClaim(
+    r: Pick<WarrantyClaimRecord, 'id' | 'warrantyId' | 'openedAt' | 'openedByName' | 'complaint'>,
+    meta: AuditMeta,
+  ): Promise<WarrantyClaimRecord>;
   findClaim(id: string): Promise<WarrantyClaimRecord | null>;
   listClaims(warrantyId: string): Promise<WarrantyClaimRecord[]>;
   updateClaim(

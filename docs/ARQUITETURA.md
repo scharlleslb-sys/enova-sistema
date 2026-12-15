@@ -243,6 +243,9 @@ Modelo completo planejado (próximas etapas): ver seção "Modelagem inicial do 
 - Solicitação de garantia: problema relatado → análise → parecer procedente/improcedente (opcionalmente encerra a garantia).
 - Painel: alerta de garantias vencendo em 7 dias e de solicitações em análise.
 
+## 6.9.1 Anexos da OS
+- Tabela `order_attachments` (migration 0011): só caminho e metadados; o arquivo é copiado sem alteração para `OrdensServico/Anexos/AAAA/OS-N/` (`FileStorage.importFile`, tipos em `ATTACHMENT_TYPES`, até 50 MB). Remover é exclusão lógica (o arquivo fica).
+
 ## 6.10 Relatórios
 - Catálogo único em `packages/contracts/src/reports.ts` (`REPORTS`): título, grupo (financeiro/operacional → permissões `relatorios.financeiros` / `relatorios.operacionais`), filtros aceitos e colunas. A mesma tabela alimenta a tela, o PDF e a planilha.
 - Consultas só de leitura em `packages/data/src/repositories-reports.ts` (SQL agregado). Relatórios financeiros (total que entrou, lançamentos, despesas) reusam `ledgerBetween` do Financeiro, então batem com o resumo financeiro.

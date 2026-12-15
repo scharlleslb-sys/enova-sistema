@@ -253,6 +253,41 @@ describe('ordens de serviço', () => {
     expect(await code(env.equipment.remove(ctx, e.id))).toBe('INVALID_STATE');
   });
 
+  it('anexa PDF e documentos à OS, abre, remove com histórico e recusa outros tipos', async () => {
+    const env = setup();
+    const { ctx } = await withAdmin(env);
+    const { c, e } = await base(env, ctx);
+    const os = await env.orders.open(ctx, openInput(c.id, e.id));
+    const added = await env.orders.addAttachments(
+      ctx,
+      schemas['orders.addAttachments'].parse({
+        id: os.id,
+        filePaths: ['C:\\Docs\\Nota fiscal.pdf', '/tmp/orcamento.docx'],
+        description: 'Peça comprada',
+      }),
+    );
+    expect(added.map((a) => [a.fileName, a.mimeType])).toEqual([
+      ['Nota fiscal.pdf', 'application/pdf'],
+      ['orcamento.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
+    ]);
+    const path = await env.orders.attachmentPath(ctx, added[0]!.id);
+    expect(path).toMatch(/^OrdensServico\/Anexos\/2026\/OS-1\/.+\.pdf$/);
+    expect(env.files.files.has(path)).toBe(true);
+    expect(
+      await code(env.orders.addAttachments(ctx, schemas['orders.addAttachments'].parse({ id: os.id, filePaths: ['/tmp/virus.exe'] }))),
+    ).toBe('VALIDATION');
+
+    await env.orders.removeAttachment(ctx, added[1]!.id);
+    const d = await env.orders.get(ctx, os.id);
+    expect(d.attachments.map((a) => a.fileName)).toEqual(['Nota fiscal.pdf']);
+    expect(d.events.map((x) => x.summary)).toEqual(
+      expect.arrayContaining(['Anexou Nota fiscal.pdf, orcamento.docx. Peça comprada', 'Removeu o anexo orcamento.docx.']),
+    );
+    const emp = await employee(env, ctx, ['os.visualizar']);
+    expect(await code(env.orders.removeAttachment(emp, added[0]!.id))).toBe('FORBIDDEN');
+    expect(await env.orders.attachmentPath(emp, added[0]!.id)).toBe(path);
+  });
+
   it('PDF da OS com dados da entrada', async () => {
     const env = setup();
     const { ctx } = await withAdmin(env);

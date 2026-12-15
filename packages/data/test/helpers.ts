@@ -1,6 +1,8 @@
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
+import { ATTACHMENT_TYPES } from '@enova/contracts';
 import {
+  errors,
   AuditService,
   AuthService,
   CompanyService,
@@ -66,6 +68,16 @@ export class MemoryFiles implements FileStorage {
     this.files.set(relativePath, content);
     return { sha256: createHash('sha256').update(content).digest('hex') };
   }
+  async importFile(sourcePath: string, folder: string, baseName: string) {
+    const ext = sourcePath.slice(sourcePath.lastIndexOf('.')).toLowerCase();
+    const mimeType = ATTACHMENT_TYPES[ext];
+    if (!mimeType) throw errors.validation('Anexe arquivos PDF, Word (DOC/DOCX), Excel (XLS/XLSX), ODT ou TXT.');
+    const bytes = new TextEncoder().encode(`arquivo:${sourcePath}`);
+    const relativePath = `${folder}/${baseName}${ext}`;
+    this.files.set(relativePath, bytes);
+    const fileName = sourcePath.split(/[\\/]/).pop()!;
+    return { relativePath, fileName, mimeType, sizeBytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') };
+  }
 }
 
 export class HtmlAsPdf implements PdfRenderer {
@@ -102,7 +114,7 @@ export function setup(file = ':memory:') {
   return {
     customers: new CustomerService(uow, clock),
     equipment,
-    orders: new OrderService(uow, clock, equipment, documents),
+    orders: new OrderService(uow, clock, equipment, documents, files),
     catalog: new CatalogService(uow, clock, files),
     payments: new PaymentService(uow, clock, documents),
     cash: new CashService(uow, clock, documents),

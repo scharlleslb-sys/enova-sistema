@@ -93,6 +93,7 @@ export const OS_EVENT_KINDS = {
   pagamento: 'Pagamento',
   estorno: 'Estorno',
   estoque: 'Estoque',
+  anexo: 'Anexos',
   caixa: 'Saída do caixa',
 } as const;
 export type OsEventKind = keyof typeof OS_EVENT_KINDS;
@@ -140,12 +141,35 @@ export interface OsDTO extends OsListItemDTO {
   statusChangedAt: string;
 }
 
+/** Tipos de arquivo aceitos como anexo da OS (além das fotos). */
+export const ATTACHMENT_TYPES: Record<string, string> = {
+  '.pdf': 'application/pdf',
+  '.doc': 'application/msword',
+  '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  '.xls': 'application/vnd.ms-excel',
+  '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  '.odt': 'application/vnd.oasis.opendocument.text',
+  '.txt': 'text/plain',
+};
+export const MAX_ATTACHMENT_BYTES = 50 * 1024 * 1024;
+
+export interface AttachmentDTO {
+  id: string;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  description: string | null;
+  createdAt: string;
+  createdByName: string | null;
+}
+
 export interface OsDetailDTO {
   order: OsDTO;
   customer: CustomerDTO;
   equipment: EquipmentDTO;
   inspection: InspectionDTO | null;
   photos: PhotoDTO[];
+  attachments: AttachmentDTO[];
   events: OsEventDTO[];
   /** Próximos status permitidos para esta OS. */
   nextStatuses: OsStatusKey[];
@@ -212,6 +236,13 @@ export const orderSchemas = {
     category: z.enum(['completo', 'tampa_carcaca', 'tela', 'teclado', 'base', 'conectores', 'avarias', 'outros']),
     description: optText(500),
   }),
+  'orders.addAttachments': z.object({
+    id,
+    filePaths: z.array(z.string().min(1)).min(1, 'Escolha ao menos um arquivo.').max(20, 'Envie no máximo 20 arquivos por vez.'),
+    description: optText(500),
+  }),
+  'orders.removeAttachment': z.object({ id }),
+  'orders.openAttachment': z.object({ id }),
   /** Reabrir OS entregue ou cancelada, com motivo. */
   'orders.reopen': z.object({
     id,
@@ -244,6 +275,9 @@ export interface OrderOutputs {
   'orders.changeStatus': OsDTO;
   'orders.reopen': OsDTO;
   'orders.addPhotos': PhotoDTO[];
+  'orders.addAttachments': AttachmentDTO[];
+  'orders.removeAttachment': { ok: true };
+  'orders.openAttachment': { filePath: string };
   'orders.print': { filePath: string };
   'orders.deliveryTerm': { filePath: string };
   'orders.printReport': { filePath: string };

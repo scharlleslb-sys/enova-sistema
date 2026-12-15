@@ -125,7 +125,7 @@ export async function startRuntime(dataDir: string): Promise<Runtime> {
     documents,
     customers: new CustomerService(uow, clock),
     equipment,
-    orders: new OrderService(uow, clock, equipment, documents),
+    orders: new OrderService(uow, clock, equipment, documents, files),
     catalog: new CatalogService(uow, clock, files),
     payments: new PaymentService(uow, clock, documents),
     cash: new CashService(uow, clock, documents),

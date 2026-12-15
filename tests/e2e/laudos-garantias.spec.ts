@@ -1,5 +1,5 @@
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from '@playwright/test';
-import { copyFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -74,6 +74,20 @@ test('laudos e garantias: laudo pela OS, emissão trava o laudo, garantia avulsa
   await page.getByRole('button', { name: 'Continuar' }).click();
   await page.getByRole('button', { name: 'Abrir OS' }).click();
   await expect(page.getByRole('heading', { name: 'OS nº 1' })).toBeVisible();
+
+  // Anexo em PDF na OS
+  const pdfPath = join(base, 'Nota fiscal.pdf');
+  writeFileSync(pdfPath, '%PDF-1.4\n%teste\n');
+  await stubDialogs(app, [pdfPath]);
+  await page.getByRole('tab', { name: /^Anexos/ }).click();
+  await page.getByRole('button', { name: 'Anexar PDF ou documento' }).click();
+  await page.getByRole('dialog', { name: 'Anexar documentos' }).getByRole('button', { name: 'Anexar 1 arquivo(s)' }).click();
+  await expect(page.getByText('1 arquivo(s) anexado(s) à OS.')).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Anexos (1)' })).toBeVisible();
+  await page.getByRole('button', { name: 'Abrir Nota fiscal.pdf' }).click();
+  await expect
+    .poll(async () => (await app.evaluate(() => (globalThis as Record<string, unknown>).__opened as string[])).at(-1))
+    .toMatch(/OS-1.*\.pdf$/);
 
   // Entrega: parecer técnico, valores e termo de entrega
   for (const st of ['Em avaliação', 'Serviço em andamento', 'Serviço concluído', 'Pronta para retirada']) {

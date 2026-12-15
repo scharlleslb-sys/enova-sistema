@@ -314,3 +314,4 @@ Igual à Etapa 1 (`pnpm dev`). A migration `0001_dados_empresa` é aplicada auto
 - Arquivos: `packages/contracts/src/reports.ts`, `packages/core/src/reports.ts`, `packages/data/src/repositories-reports.ts`, `apps/desktop/src/renderer/src/pages/reports/ReportsPage.tsx`.
 - Testes: `packages/data/test/reports.test.ts` e a parte final de `tests/e2e/laudos-garantias.spec.ts`.
 - Ajuste pedido: na saída do caixa dá para escolher a OS em aberto a que ela se refere (ou nenhuma); fica no histórico da OS.
+- Ajuste pedido: a OS aceita anexos em PDF, Word, Excel, ODT e TXT (aba Anexos), guardados em `OrdensServico/Anexos/` (entram no backup), com abrir, remover e registro no histórico.

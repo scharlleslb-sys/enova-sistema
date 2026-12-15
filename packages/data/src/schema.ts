@@ -324,6 +324,23 @@ export const photos = sqliteTable(
   (t) => [index('photos_equipment_idx').on(t.equipmentId), index('photos_order_idx').on(t.serviceOrderId)],
 );
 
+/** Anexos da OS (PDF, Word, Excel, texto). O arquivo fica na pasta de dados; aqui só o caminho e os metadados. */
+export const orderAttachments = sqliteTable(
+  'order_attachments',
+  {
+    ...common(),
+    serviceOrderId: text('service_order_id').notNull(),
+    fileName: text('file_name').notNull(),
+    relativePath: text('relative_path').notNull(),
+    mimeType: text('mime_type').notNull(),
+    sizeBytes: integer('size_bytes').notNull(),
+    sha256: text('sha256').notNull(),
+    description: text('description'),
+    createdByName: text('created_by_name'),
+  },
+  (t) => [index('order_attachments_order_idx').on(t.serviceOrderId)],
+);
+
 // ---------------- Etapa 4: Ordens de Serviço ----------------
 
 /**

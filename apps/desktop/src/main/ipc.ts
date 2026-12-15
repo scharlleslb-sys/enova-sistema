@@ -1,7 +1,7 @@
 import { app, dialog, ipcMain, shell, type BrowserWindow } from 'electron';
 import { cp, readdir, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { z } from 'zod';
 import { schemas, type ErrorPayload, type OperationName, type OperationOutput, type ParsedInput, type Result } from '@enova/contracts';
 import { AppError, errors, newId, recordAudit, requirePermission, type ActorContext } from '@enova/core';
@@ -169,6 +169,17 @@ function buildRegistry(): Registry {
     'orders.updateTexts': { access: 'session', handle: (input, { rt, ctx }) => rt.orders.updateTexts(ctx, input) },
     'orders.changeStatus': { access: 'session', handle: (input, { rt, ctx }) => rt.orders.changeStatus(ctx, input) },
     'orders.addPhotos': { access: 'session', handle: (input, { rt, ctx }) => rt.orders.addPhotos(ctx, input) },
+    'orders.addAttachments': { access: 'session', handle: (input, { rt, ctx }) => rt.orders.addAttachments(ctx, input) },
+    'orders.removeAttachment': { access: 'session', handle: (input, { rt, ctx }) => rt.orders.removeAttachment(ctx, input.id) },
+    'orders.openAttachment': {
+      access: 'session',
+      handle: async (input, { rt, ctx }) => {
+        const filePath = rt.files.absolute(await rt.orders.attachmentPath(ctx, input.id));
+        const err = await shell.openPath(filePath);
+        if (err) throw errors.invalidState(`O Windows não conseguiu abrir o arquivo: ${err}`);
+        return { filePath };
+      },
+    },
     'orders.addItem': { access: 'session', handle: (input, { rt, ctx }) => rt.catalog.addItem(ctx, input) },
     'orders.updateItem': { access: 'session', handle: (input, { rt, ctx }) => rt.catalog.updateItem(ctx, input) },
     'orders.removeItem': { access: 'session', handle: (input, { rt, ctx }) => rt.catalog.removeItem(ctx, input.id) },
@@ -537,6 +548,18 @@ export function registerIpc(getRuntime: () => Runtime, store: SessionStore, getW
           const previews = [];
           for (const p of r.filePaths) previews.push(await previewImage(p, 320));
           return { ok: true, data: previews };
+        }
+        case 'chooseDocuments': {
+          const r = await dialog.showOpenDialog(win!, {
+            properties: ['openFile', 'multiSelections'],
+            title: 'Anexar documentos',
+            filters: [{ name: 'PDF, Word, Excel ou texto', extensions: ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'odt', 'txt'] }],
+          });
+          if (r.canceled || !r.filePaths.length) return { ok: true, data: [] };
+          if (r.filePaths.length > 20) throw errors.validation('Escolha no máximo 20 arquivos por vez.');
+          const files = [];
+          for (const p of r.filePaths) files.push({ path: p, name: basename(p), sizeBytes: (await stat(p)).size });
+          return { ok: true, data: files };
         }
         case 'openPath': {
           const target = typeof arg === 'string' && arg ? arg : rt.dataDir;

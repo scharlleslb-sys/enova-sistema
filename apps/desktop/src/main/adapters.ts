@@ -2,8 +2,8 @@ import { BrowserWindow, nativeImage, net } from 'electron';
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { dirname, extname, join, normalize, sep } from 'node:path';
-import type { CepDTO } from '@enova/contracts';
+import { basename, dirname, extname, join, normalize, sep } from 'node:path';
+import { ATTACHMENT_TYPES, MAX_ATTACHMENT_BYTES, type CepDTO } from '@enova/contracts';
 import { errors, type CepLookup, type FileStorage, type PdfRenderer, type StoredImage } from '@enova/core';
 import { newId } from '@enova/core';
 
@@ -130,6 +130,27 @@ export class DataFolderStorage implements FileStorage {
     await mkdir(dirname(full), { recursive: true });
     await writeFile(full, content);
     return { sha256: createHash('sha256').update(content).digest('hex') };
+  }
+
+  async importFile(sourcePath: string, folder: string, baseName: string) {
+    const ext = extname(sourcePath).toLowerCase();
+    const mimeType = ATTACHMENT_TYPES[ext];
+    if (!mimeType) throw errors.validation('Anexe arquivos PDF, Word (DOC/DOCX), Excel (XLS/XLSX), ODT ou TXT.');
+    const info = await stat(sourcePath);
+    if (info.size > MAX_ATTACHMENT_BYTES)
+      throw errors.validation(`O arquivo ${basename(sourcePath)} passa de 50 MB. Use um arquivo menor.`);
+    const bytes = await readFile(sourcePath);
+    const relativePath = `${folder}/${baseName}${ext}`;
+    const full = this.resolve(relativePath);
+    await mkdir(dirname(full), { recursive: true });
+    await writeFile(full, bytes);
+    return {
+      relativePath,
+      fileName: basename(sourcePath),
+      mimeType,
+      sizeBytes: bytes.length,
+      sha256: createHash('sha256').update(bytes).digest('hex'),
+    };
   }
 
   absolute(relativePath: string): string {

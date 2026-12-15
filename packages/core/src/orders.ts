@@ -20,6 +20,7 @@ import {
   OS_STATUS_BY_KEY,
   OS_STATUS_KEYS,
   OS_TRANSITIONS,
+  type AttachmentDTO,
   type OsCountsDTO,
   type OsDetailDTO,
   type OsDTO,
@@ -34,7 +35,7 @@ import { escapeHtml } from '@enova/documents';
 import type { ActorContext } from './context';
 import { AppError, errors } from './errors';
 import { newId, type Clock } from './ids';
-import type { AuditMeta, OrderPatch, OrderRecord, OrderRow, Repositories, UnitOfWork } from './ports';
+import type { AttachmentRecord, AuditMeta, FileStorage, OrderPatch, OrderRecord, OrderRow, Repositories, UnitOfWork } from './ports';
 import { can, requirePermission } from './authorization';
 import { recordAudit } from './audit';
 import { equipmentLabel, toCustomerDTO, toEquipmentDTO, toInspectionDTO, type EquipmentService } from './customers';
@@ -79,12 +80,25 @@ function rowLabel(r: OrderRow) {
   });
 }
 
+export function toAttachmentDTO(a: AttachmentRecord): AttachmentDTO {
+  return {
+    id: a.id,
+    fileName: a.fileName,
+    mimeType: a.mimeType,
+    sizeBytes: a.sizeBytes,
+    description: a.description,
+    createdAt: a.createdAt.toISOString(),
+    createdByName: a.createdByName,
+  };
+}
+
 export class OrderService {
   constructor(
     private readonly uow: UnitOfWork,
     private readonly clock: Clock,
     private readonly equipment: EquipmentService,
     private readonly documents: DocumentService,
+    private readonly files: FileStorage,
   ) {}
 
   private listItem(r: OrderRow, now: Date): OsListItemDTO {
@@ -208,6 +222,7 @@ export class OrderService {
     if (!customer || !eq) throw errors.invalidState('Cliente ou equipamento desta OS não encontrado.');
     const inspection = await repos.inspections.findByOrder(id);
     const photos: PhotoDTO[] = await Promise.all((await repos.photos.listByOrder(id)).map((p) => this.equipment.photoDTO(p)));
+    const attachments = (await repos.attachments.listByOrder(id)).map(toAttachmentDTO);
     const events: OsEventDTO[] = (await repos.orders.listEvents(id)).map((e) => ({
       id: e.id,
       at: e.at.toISOString(),
@@ -226,6 +241,7 @@ export class OrderService {
       equipment: toEquipmentDTO(eq),
       inspection: inspection ? toInspectionDTO(inspection) : null,
       photos,
+      attachments,
       events,
       nextStatuses: this.nextStatuses(ctx, r.status),
       items,
@@ -349,6 +365,68 @@ export class OrderService {
     );
     await this.uow.run((repos) => this.event(repos, ctx, this.clock.now(), r.id, 'fotos', `Adicionou ${photos.length} foto(s).`));
     return photos;
+  }
+
+  // ---------------- Anexos (PDF, Word, Excel, texto) ----------------
+
+  async addAttachments(ctx: ActorContext, input: ParsedInput<'orders.addAttachments'>): Promise<AttachmentDTO[]> {
+    requirePermission(ctx, 'os.editar');
+    const r = await this.mustGet(this.uow.read, input.id);
+    const at = this.clock.now();
+    const stored: ({ id: string } & Awaited<ReturnType<FileStorage['importFile']>>)[] = [];
+    for (const path of input.filePaths) {
+      const id = newId();
+      stored.push({ id, ...(await this.files.importFile(path, `OrdensServico/Anexos/${at.getUTCFullYear()}/OS-${r.number}`, id)) });
+    }
+    return this.uow.run(async (repos) => {
+      const saved = [];
+      for (const f of stored)
+        saved.push(
+          await repos.attachments.insert(
+            {
+              id: f.id,
+              serviceOrderId: r.id,
+              fileName: f.fileName,
+              relativePath: f.relativePath,
+              mimeType: f.mimeType,
+              sizeBytes: f.sizeBytes,
+              sha256: f.sha256,
+              description: input.description,
+              createdByName: ctx.userName,
+            },
+            meta(ctx, at),
+          ),
+        );
+      await this.event(
+        repos,
+        ctx,
+        at,
+        r.id,
+        'anexo',
+        `Anexou ${saved.map((a) => a.fileName).join(', ')}.${input.description ? ` ${input.description}` : ''}`,
+      );
+      return saved.map(toAttachmentDTO);
+    });
+  }
+
+  async removeAttachment(ctx: ActorContext, id: string) {
+    requirePermission(ctx, 'os.editar');
+    const at = this.clock.now();
+    return this.uow.run(async (repos) => {
+      const a = await repos.attachments.findById(id);
+      if (!a) throw errors.notFound('Anexo');
+      await repos.attachments.softDelete(id, meta(ctx, at));
+      await this.event(repos, ctx, at, a.serviceOrderId, 'anexo', `Removeu o anexo ${a.fileName}.`);
+      return { ok: true as const };
+    });
+  }
+
+  /** Caminho do anexo dentro da pasta de dados (o aplicativo abre com o programa padrão do Windows). */
+  async attachmentPath(ctx: ActorContext, id: string) {
+    requirePermission(ctx, 'os.visualizar');
+    const a = await this.uow.read.attachments.findById(id);
+    if (!a) throw errors.notFound('Anexo');
+    return a.relativePath;
   }
 
   // ---------------- Alterações ----------------

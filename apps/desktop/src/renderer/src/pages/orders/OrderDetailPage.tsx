@@ -31,6 +31,7 @@ import {
   IconFileTypePdf,
   IconHistory,
   IconCash,
+  IconPaperclip,
   IconPhoto,
   IconReceipt,
   IconTool,
@@ -65,6 +66,7 @@ import { QuotePanel } from './QuotePanel';
 import { PaymentsPanel } from './PaymentsPanel';
 import { RichTextField, toEditorHtml } from '../../components/RichTextField';
 import { MoneyInput } from '../../components/MoneyInput';
+import { AttachmentsPanel } from './AttachmentsPanel';
 
 function Field({ label, value }: { label: string; value: string | null | undefined }) {
   return (
@@ -241,6 +243,9 @@ export function OrderDetailPage() {
           <Tabs.Tab value="fotos" leftSection={<IconPhoto size={16} />}>
             Fotos ({d.photos.length})
           </Tabs.Tab>
+          <Tabs.Tab value="anexos" leftSection={<IconPaperclip size={16} />}>
+            Anexos ({d.attachments.length})
+          </Tabs.Tab>
           <Tabs.Tab value="historico" leftSection={<IconHistory size={16} />}>
             Histórico ({d.events.length})
           </Tabs.Tab>
@@ -267,6 +272,9 @@ export function OrderDetailPage() {
         </Tabs.Panel>
         <Tabs.Panel value="fotos">
           <PhotosPanel equipmentId={d.equipment.id} orderId={o.id} photos={d.photos} editable={!final && session.can('os.editar')} />
+        </Tabs.Panel>
+        <Tabs.Panel value="anexos">
+          <AttachmentsPanel orderId={o.id} attachments={d.attachments} editable={session.can('os.editar')} />
         </Tabs.Panel>
         <Tabs.Panel value="historico">
           <EventsCard detail={d} />
