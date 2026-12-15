@@ -376,3 +376,6 @@ Igual à Etapa 1 (`pnpm dev`). A migration `0001_dados_empresa` é aplicada auto
 
 ### Ajustes 0.3.13 (2026-12-15)
 - PDF do laudo salvo como Laudo-OS-<nº da OS>-<primeiro nome do cliente>.pdf (sem acentos), na pasta Laudos/<ano>. Laudo avulso sem OS: Laudo-<nº do laudo>-<nome>.pdf. Se o arquivo já existir, ganha "-2", "-3"... (o PDF anterior nunca é sobrescrito).
+
+### Ajustes 0.3.14 (2026-12-15)
+- PDF do laudo da OS sem o quadro de serviços e peças (pedido do Scharlles): só identificação, defeito, avaliação visual e laudo.

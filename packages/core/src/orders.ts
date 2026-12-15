@@ -829,7 +829,7 @@ export class OrderService {
     return issued;
   }
 
-  /** Laudo técnico em PDF: identificação, defeito, avaliação visual, laudo formatado e itens lançados (sem valores). */
+  /** Laudo técnico em PDF: identificação, defeito, avaliação visual e laudo formatado (sem serviços, peças nem valores). */
   async printReport(ctx: ActorContext, id: string) {
     requirePermission(ctx, 'os.visualizar');
     const d = await this.get(ctx, id);
@@ -837,23 +837,12 @@ export class OrderService {
     if (!o.diagnosis || !richTextToPlain(o.diagnosis).trim())
       throw errors.invalidState('Escreva e salve o laudo técnico antes de gerar o PDF.');
     const parts = this.docParts(d);
-    const list = (kind: 'servico' | 'produto', title: string) => {
-      const items = d.items.filter((i) => i.kind === kind);
-      if (!items.length) return '';
-      return `<h3>${title}</h3><ul>${items
-        .map(
-          (i) => `<li>${escapeHtml(i.name)}${i.quantity > 1 ? ` (${i.quantity})` : ''}${i.detail ? ` · ${escapeHtml(i.detail)}` : ''}</li>`,
-        )
-        .join('')}</ul>`;
-    };
-    const itemsHtml = list('servico', 'Serviços previstos ou realizados') + list('produto', 'Peças e produtos');
     const bodyHtml = `<style>${parts.css}</style>
       <p>OS nº <strong>${o.number}</strong> · Entrada: ${escapeHtml(brDateTime.format(new Date(o.enteredAt)))}</p>
       ${parts.peopleHtml}
       ${parts.defectHtml}
       ${parts.inspectionHtml}
-      <div class="box"><h3>Laudo técnico</h3><div class="rich">${richTextToHtml(o.diagnosis)}</div></div>
-      ${itemsHtml ? `<div class="box">${itemsHtml}</div>` : ''}`;
+      <div class="box"><h3>Laudo técnico</h3><div class="rich">${richTextToHtml(o.diagnosis)}</div></div>`;
     const issued = await this.documents.issue(ctx, {
       docType: 'laudo',
       folder: 'Laudos',
