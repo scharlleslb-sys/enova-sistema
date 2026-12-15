@@ -78,7 +78,7 @@ export const SYSTEM_TEXTS = {
     rich: false,
     help: 'Para lembrar o cliente do orçamento que ainda não foi respondido.',
     default:
-      'Olá, {cliente}! Aqui é da {empresa}.\n\nPassando para saber se você conseguiu ver o orçamento da OS nº {os} ({equipamento}), no valor de {total}.\n\n' +
+      'Olá, {cliente}! Aqui é da {empresa}.\n\nPassando para saber se você conseguiu ver o orçamento da OS nº {os} ({equipamento}).\n\n' +
       'Podemos seguir com o serviço? Se tiver qualquer dúvida sobre o orçamento ou as formas de pagamento, é só me chamar por aqui.',
     placeholders: [...OS_VARS, '{total}', '{formas_pagamento}'],
   },

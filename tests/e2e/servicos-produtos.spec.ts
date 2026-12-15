@@ -197,7 +197,7 @@ test('cadastro de serviços e produtos e lançamento na OS com descontos e total
   await expect(wa.getByText(/o PDF do orçamento/)).toBeVisible();
   await wa.getByLabel('Mensagem').click();
   await page.getByRole('option', { name: 'Perguntar sobre a aprovação do orçamento' }).click();
-  await expect(wa.getByLabel('Texto')).toHaveValue(/se você conseguiu ver o orçamento da OS nº 1 .*no valor de R\$\s200,00/);
+  await expect(wa.getByLabel('Texto')).toHaveValue(/se você conseguiu ver o orçamento da OS nº 1 \([^)]*\)\.\n/);
   await wa.getByRole('button', { name: 'Voltar' }).click();
 
   // produto avulso: fora do cadastro e do estoque, com os mesmos campos

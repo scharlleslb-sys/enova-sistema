@@ -394,3 +394,6 @@ Igual à Etapa 1 (`pnpm dev`). A migration `0001_dados_empresa` é aplicada auto
 
 ### Ajustes 0.3.18 (2026-12-15)
 - WhatsApp da OS: mensagem "Perguntar sobre a aprovação do orçamento" (texto pronto, editável em Textos padrão: waAprovacao).
+
+### Ajustes 0.3.19 (2026-12-15)
+- Mensagem "Perguntar sobre a aprovação do orçamento" sem o valor (Scharlles às vezes manda mais de um orçamento): só nº da OS e equipamento.
