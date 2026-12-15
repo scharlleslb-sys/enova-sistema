@@ -486,6 +486,58 @@ describe('financeiro: custo das peças usadas', () => {
   });
 });
 
+describe('produto avulso na OS', () => {
+  it('não mexe no estoque, aparece no orçamento e o custo digitado entra no custo das peças', async () => {
+    const env = setup();
+    const { ctx } = await withAdmin(env);
+    const m = await methods(env, ctx);
+    const a = await orderWithService(env, ctx, 60000, 'Ana Prado');
+    const item = await env.catalog.addItem(
+      ctx,
+      schemas['orders.addItem'].parse({
+        orderId: a.id,
+        kind: 'produto',
+        loose: { name: 'Fonte 65W', detail: 'Genérica', warrantyDays: 90, unitCostCents: 5000 },
+        values: { quantity: 2, unitPriceCents: 10000 },
+      }),
+    );
+    expect(item).toMatchObject({ catalogId: null, name: 'Fonte 65W', unitCostCents: 5000, totalCents: 20000, warrantyDays: 90 });
+    // Sem produto e sem cadastro: precisa de um ou de outro
+    expect(() => schemas['orders.addItem'].parse({ orderId: a.id, kind: 'produto', values: { quantity: 1, unitPriceCents: 1 } })).toThrow();
+    expect(() =>
+      schemas['orders.addItem'].parse({ orderId: a.id, kind: 'servico', loose: { name: 'X' }, values: { quantity: 1, unitPriceCents: 1 } }),
+    ).toThrow();
+
+    // Alterar o custo do avulso fica no histórico
+    const upd = await env.catalog.updateItem(
+      ctx,
+      schemas['orders.updateItem'].parse({
+        id: item.id,
+        version: item.version,
+        values: { quantity: 2, unitPriceCents: 10000 },
+        loose: { name: 'Fonte 65W', detail: 'Genérica', warrantyDays: 90, unitCostCents: 6000 },
+      }),
+    );
+    expect(upd.unitCostCents).toBe(6000);
+
+    await approve(env, ctx, a.id);
+    await pay(env, ctx, a.id, m.pix.id, 80000);
+    await go(env, ctx, a.id, 'em_avaliacao');
+    await go(env, ctx, a.id, 'servico_em_andamento');
+    await go(env, ctx, a.id, 'servico_concluido');
+    await go(env, ctx, a.id, 'pronta_para_retirada');
+    await go(env, ctx, a.id, 'entregue');
+
+    const d = await env.orders.get(ctx, a.id);
+    expect(d.events.some((e) => e.summary.startsWith('Incluiu produto avulso: 2 × Fonte 65W'))).toBe(true);
+    expect(d.events.some((e) => e.summary === 'Alterou produto "Fonte 65W".')).toBe(true);
+    const ov = await env.stock.overview(ctx, schemas['stock.overview'].parse({}));
+    expect(ov.items).toHaveLength(0);
+    const o = await overview(env, ctx);
+    expect(o.billing).toMatchObject({ totalCents: 80000, productsCents: 20000, partsCostCents: 12000, orders: 1 });
+  });
+});
+
 describe('OS recusada com taxa de avaliação', () => {
   it('a taxa vira o valor da OS, pode ser recebida e conta no faturamento; sem taxa não gera valor', async () => {
     const env = setup();

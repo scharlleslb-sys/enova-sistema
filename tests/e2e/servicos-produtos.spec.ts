@@ -193,6 +193,36 @@ test('cadastro de serviços e produtos e lançamento na OS com descontos e total
   await page.screenshot({ path: 'test-results/55-whatsapp-orcamento.png' });
   await wa.getByRole('button', { name: 'Voltar' }).click();
 
+  // produto avulso: fora do cadastro e do estoque, com os mesmos campos
+  await page.getByRole('button', { name: 'Produto avulso' }).click();
+  dlg = page.getByRole('dialog', { name: 'Adicionar produto avulso' });
+  await dlg.getByLabel(/^Produto/).fill('Fonte 65W');
+  await dlg.getByLabel('Marca / modelo').fill('Genérica');
+  await dlg.getByLabel('Garantia (dias)').fill('90');
+  await dlg.getByLabel('Custo unitário').fill('30');
+  await dlg.getByLabel(/^Valor unitário/).fill('50');
+  await dlg.getByLabel('Número de série').fill('FT-1');
+  await dlg.getByRole('button', { name: 'Adicionar' }).click();
+  await expect(page.getByText('Produto avulso incluído na OS.')).toBeVisible();
+  await expect(page.getByLabel('Total da OS')).toHaveText('R$ 250,00');
+  await expect(page.getByText('Avulso', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Alterar Fonte 65W' }).click();
+  dlg = page.getByRole('dialog', { name: 'Alterar Fonte 65W' });
+  await expect(dlg.getByLabel('Custo unitário')).toHaveValue('R$ 30,00');
+  await dlg.getByRole('button', { name: 'Cancelar' }).click();
+  await page.screenshot({ path: 'test-results/56-produto-avulso.png' });
+
+  // observações internas: só para técnicos
+  await page.getByRole('tab', { name: /Defeito e laudo/ }).click();
+  await page.getByLabel('Observações internas (só técnicos)').fill('Conferir dobradiça antes de entregar');
+  await page.getByRole('button', { name: 'Salvar observações internas' }).click();
+  await expect(page.getByText('Observações internas salvas.')).toBeVisible();
+  await page.screenshot({ path: 'test-results/57-observacoes-internas.png' });
+  await page
+    .getByRole('tab', { name: /Itens|Orçamento/ })
+    .first()
+    .click();
+
   // histórico registra tudo
   await page.getByRole('tab', { name: /Histórico/ }).click();
   await expect(page.getByText(/^Incluiu serviço: 1 × Instalação de SSD a R\$ 70,00/)).toBeVisible();

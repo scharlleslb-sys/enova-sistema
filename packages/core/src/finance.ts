@@ -277,10 +277,13 @@ export async function concludedOrdersCost(repos: Repositories, start: Date, end:
     let partsCostCents = 0;
     const used = await repos.stockMovements.partsCostByOrder(o.id);
     if (used.movements) partsCostCents = used.costCents;
-    else
-      for (const i of items)
-        if (i.kind === 'produto')
-          partsCostCents += i.quantity * (i.unitCostCents ?? (await repos.products.findById(i.catalogId))?.costCents ?? 0);
+    for (const i of items) {
+      if (i.kind !== 'produto') continue;
+      // Produto avulso: custo digitado na OS (nunca passa pelo estoque).
+      if (!i.catalogId) partsCostCents += i.quantity * (i.unitCostCents ?? 0);
+      else if (!used.movements)
+        partsCostCents += i.quantity * (i.unitCostCents ?? (await repos.products.findById(i.catalogId))?.costCents ?? 0);
+    }
     // Desconto geral fica com os serviços para que serviços + produtos = total.
     if (o.status === 'recusada') {
       // Só a taxa de avaliação: sem peças e sem produtos.

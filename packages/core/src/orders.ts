@@ -128,6 +128,7 @@ export class OrderService {
       version: r.version,
       diagnosis: r.diagnosis,
       notes: r.notes,
+      internalNotes: r.internalNotes ?? null,
       concludedAt: r.concludedAt?.toISOString() ?? null,
       deliveredAt: r.deliveredAt?.toISOString() ?? null,
       deliveredTo: r.deliveredTo,
@@ -473,6 +474,23 @@ export class OrderService {
         );
       if ((before.notes ?? null) !== input.notes)
         await this.event(repos, ctx, at, input.id, 'observacao', 'Alterou as observações.', { before: before.notes, after: input.notes });
+      return this.dto((await repos.orders.findById(input.id))!, at);
+    });
+  }
+
+  /** Observações internas dos técnicos: podem ser escritas em qualquer status e nunca saem para o cliente. */
+  async updateInternalNotes(ctx: ActorContext, input: ParsedInput<'orders.updateInternalNotes'>): Promise<OsDTO> {
+    requirePermission(ctx, 'os.editar');
+    const at = this.clock.now();
+    return this.uow.run(async (repos) => {
+      const before = await this.mustGet(repos, input.id);
+      if ((before.internalNotes ?? null) === input.internalNotes) return this.dto((await repos.orders.findById(input.id))!, at);
+      const saved = await repos.orders.update(input.id, input.version, { internalNotes: input.internalNotes }, meta(ctx, at));
+      if (!saved) throw errors.conflict('Esta OS foi alterada por outra pessoa enquanto você editava. Abra de novo e refaça a alteração.');
+      await this.event(repos, ctx, at, input.id, 'observacao', 'Alterou as observações internas.', {
+        before: before.internalNotes ?? null,
+        after: input.internalNotes,
+      });
       return this.dto((await repos.orders.findById(input.id))!, at);
     });
   }

@@ -225,6 +225,7 @@ function buildRegistry(): Registry {
     'orders.get': { access: 'session', handle: (input, { rt, ctx }) => rt.orders.get(ctx, input.id) },
     'orders.open': { access: 'session', handle: (input, { rt, ctx }) => rt.orders.open(ctx, input) },
     'orders.updateTexts': { access: 'session', handle: (input, { rt, ctx }) => rt.orders.updateTexts(ctx, input) },
+    'orders.updateInternalNotes': { access: 'session', handle: (input, { rt, ctx }) => rt.orders.updateInternalNotes(ctx, input) },
     'orders.changeStatus': { access: 'session', handle: (input, { rt, ctx }) => rt.orders.changeStatus(ctx, input) },
     'orders.addPhotos': { access: 'session', handle: (input, { rt, ctx }) => rt.orders.addPhotos(ctx, input) },
     'orders.addAttachments': { access: 'session', handle: (input, { rt, ctx }) => rt.orders.addAttachments(ctx, input) },

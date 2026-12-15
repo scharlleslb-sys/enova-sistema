@@ -130,11 +130,12 @@ export async function syncOrderStock(repos: Repositories, ctx: ActorContext, at:
   if (!consumedAt && !blocked && (force || reachedConsumeEvent(o, event))) consumedAt = at;
   const consume = !!consumedAt && !blocked;
 
-  const items = (await repos.orderItems.listByOrder(o.id)).filter((i) => i.kind === 'produto');
+  // Produto avulso (sem cadastro) não mexe no estoque.
+  const items = (await repos.orderItems.listByOrder(o.id)).filter((i) => i.kind === 'produto' && i.catalogId);
   const done = await repos.stockMovements.consumedByOrder(o.id);
   const doneByItem = new Map(done.map((d) => [d.orderItemId, d]));
   const targets = new Map<string, { productId: string; qty: number }>();
-  for (const i of items) targets.set(i.id, { productId: i.catalogId, qty: consume ? i.quantity : 0 });
+  for (const i of items) targets.set(i.id, { productId: i.catalogId!, qty: consume ? i.quantity : 0 });
   for (const d of done) if (!targets.has(d.orderItemId)) targets.set(d.orderItemId, { productId: d.productId, qty: 0 });
 
   let moved = 0;

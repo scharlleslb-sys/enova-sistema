@@ -303,6 +303,8 @@ export interface OrderRecord extends Partial<OrderQuoteFields> {
   reportedDefect: string;
   diagnosis: string | null;
   notes: string | null;
+  /** Só para técnicos: nunca sai em PDF, relatório ou WhatsApp. */
+  internalNotes?: string | null;
   concludedAt: Date | null;
   deliveredAt: Date | null;
   deliveredTo: string | null;
@@ -353,6 +355,7 @@ export type OrderPatch = Partial<
     | 'reportedDefect'
     | 'diagnosis'
     | 'notes'
+    | 'internalNotes'
     | 'concludedAt'
     | 'deliveredAt'
     | 'deliveredTo'
@@ -797,7 +800,8 @@ export interface OrderItemRecord extends OsItemValues {
   id: string;
   orderId: string;
   kind: ItemKind;
-  catalogId: string;
+  /** null = produto avulso (não vem do cadastro, não mexe no estoque). */
+  catalogId: string | null;
   name: string;
   category: string | null;
   detail: string | null;
@@ -814,7 +818,9 @@ export interface OrderItemRecord extends OsItemValues {
   createdByName: string | null;
 }
 
-export type OrderItemPatch = OsItemValues & Pick<OrderItemRecord, 'grossCents' | 'discountCents' | 'totalCents'>;
+export type OrderItemPatch = OsItemValues &
+  Pick<OrderItemRecord, 'grossCents' | 'discountCents' | 'totalCents'> &
+  Partial<Pick<OrderItemRecord, 'name' | 'category' | 'detail' | 'warrantyDays' | 'unitCostCents'>>;
 
 export interface OrderItemRepository {
   insert(r: Omit<OrderItemRecord, 'version' | 'createdAt' | 'createdBy' | 'createdByName'>, meta: AuditMeta): Promise<OrderItemRecord>;

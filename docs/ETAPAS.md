@@ -364,3 +364,8 @@ Igual à Etapa 1 (`pnpm dev`). A migration `0001_dados_empresa` é aplicada auto
 ### Ajustes 0.3.10 (2026-12-15)
 - Correção: a tela da OS quebrava quando o cliente não tinha WhatsApp nem telefone (o instalador da 0.3.9 não foi publicado por isso).
 - Laudo pelo WhatsApp (tela do laudo emitido e OS com laudo): gera o PDF, mostra o arquivo selecionado na pasta para arrastar para a conversa e abre o WhatsApp com a mensagem.
+
+### Ajustes 0.3.11 (2026-12-15)
+- Produto avulso na OS: botão "Produto avulso" no orçamento. Não vem do cadastro e não mexe no estoque; tem nome, marca/modelo, categoria, garantia, custo, quantidade, valor, desconto, tipo de uso, série e observações. O custo digitado entra no custo das peças (líquido) quando a OS é entregue.
+- Observações internas na OS (aba Defeito e laudo): só para técnicos, editáveis em qualquer status, com registro no histórico. Não saem em PDF, relatório, termo nem mensagem de WhatsApp.
+- Migration 0017: coluna service_orders.internal_notes.

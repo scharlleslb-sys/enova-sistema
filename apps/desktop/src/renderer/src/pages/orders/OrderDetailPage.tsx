@@ -267,6 +267,7 @@ export function OrderDetailPage() {
         </Tabs.List>
         <Tabs.Panel value="atendimento">
           <TextsCard detail={d} final={final} onSaved={refresh} />
+          <InternalNotesCard detail={d} onSaved={refresh} />
         </Tabs.Panel>
         <Tabs.Panel value="itens">
           {d.stock.hasProducts && <StockStatus detail={d} onChange={refresh} />}
@@ -480,6 +481,47 @@ function TextsCard({ detail, final, onSaved }: { detail: OsDetailDTO; final: boo
             </Button>
           )}
         </Group>
+      </Stack>
+    </Card>
+  );
+}
+
+/** Observações só para técnicos: nunca saem em PDF, relatório, termo ou mensagem de WhatsApp. */
+function InternalNotesCard({ detail, onSaved }: { detail: OsDetailDTO; onSaved(): void }) {
+  const session = useSession();
+  const o = detail.order;
+  const editable = session.can('os.editar');
+  const [text, setText] = useState(o.internalNotes ?? '');
+  useEffect(() => setText(o.internalNotes ?? ''), [o.version, o.internalNotes]);
+  const dirty = text.trim() !== (o.internalNotes ?? '');
+  const save = useMutation({
+    mutationFn: () => call('orders.updateInternalNotes', { id: o.id, version: o.version, internalNotes: text || null }),
+    onSuccess: () => {
+      notify.ok('Observações internas salvas.');
+      onSaved();
+    },
+    onError: notify.error,
+  });
+  return (
+    <Card mt="md" withBorder style={{ borderColor: 'var(--mantine-color-yellow-5)' }} bg="yellow.0">
+      <Stack gap="xs">
+        <Textarea
+          label="Observações internas (só técnicos)"
+          description="Não aparecem para o cliente: ficam fora de PDFs, relatórios, termos e mensagens de WhatsApp."
+          autosize
+          minRows={2}
+          maxLength={4000}
+          readOnly={!editable}
+          value={text}
+          onChange={(e) => setText(e.currentTarget.value)}
+        />
+        {editable && (
+          <Group justify="flex-end">
+            <Button onClick={() => save.mutate()} disabled={!dirty} loading={save.isPending}>
+              Salvar observações internas
+            </Button>
+          </Group>
+        )}
       </Stack>
     </Card>
   );

@@ -152,11 +152,28 @@ const itemValues = z
   });
 export type OsItemValues = z.output<typeof itemValues>;
 
+/** Produto avulso: não vem do cadastro e não mexe no estoque. Os dados são digitados na própria OS. */
+export const looseProductSchema = z.object({
+  name: z.string().trim().min(1, 'Informe o nome do produto.').max(160),
+  detail: optText(160),
+  category: optText(80),
+  warrantyDays: optInt(3650),
+  /** Custo unitário: entra no custo das peças (líquido) quando a OS é entregue. */
+  unitCostCents: cents('Custo inválido.')
+    .nullable()
+    .optional()
+    .transform((v) => v ?? null),
+});
+export type LooseProductInput = z.output<typeof looseProductSchema>;
+
 export interface OsItemDTO extends OsItemValues {
   id: string;
   orderId: string;
   kind: ItemKind;
-  catalogId: string;
+  /** Cadastro de origem; null = produto avulso (fora do estoque). */
+  catalogId: string | null;
+  /** Custo unitário guardado no item (produto avulso ou OS importada). */
+  unitCostCents?: number | null;
   /** Nome e dados copiados do cadastro no momento da inclusão (o cadastro pode mudar ou ser inativado). */
   name: string;
   category: string | null;
@@ -226,8 +243,20 @@ export const catalogSchemas = {
   'products.setPhoto': z.object({ id, filePath: z.string().min(1) }),
   'products.removePhoto': z.object({ id }),
   'products.photo': z.object({ id }),
-  'orders.addItem': z.object({ orderId: id, kind: z.enum(['servico', 'produto']), catalogId: id, values: itemValues }),
-  'orders.updateItem': z.object({ id, version: z.number().int(), values: itemValues }),
+  'orders.addItem': z
+    .object({
+      orderId: id,
+      kind: z.enum(['servico', 'produto']),
+      catalogId: id.nullable().optional(),
+      loose: looseProductSchema.optional(),
+      values: itemValues,
+    })
+    .superRefine((v, ctx) => {
+      if (v.loose && v.kind !== 'produto') ctx.addIssue({ code: 'custom', path: ['loose'], message: 'Só produto pode ser avulso.' });
+      if (!v.loose && !v.catalogId)
+        ctx.addIssue({ code: 'custom', path: ['catalogId'], message: `Escolha o ${v.kind === 'servico' ? 'serviço' : 'produto'}.` });
+    }),
+  'orders.updateItem': z.object({ id, version: z.number().int(), values: itemValues, loose: looseProductSchema.optional() }),
   'orders.removeItem': z.object({ id }),
 } as const;
 

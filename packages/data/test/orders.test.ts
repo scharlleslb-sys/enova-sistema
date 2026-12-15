@@ -270,7 +270,7 @@ describe('ordens de serviço', () => {
     expect(await p('2026-12-16', '2026-12-16', 'saida')).toEqual([2]);
     expect(await p('2026-12-14', '2026-12-15', 'saida')).toEqual([]);
     const listed = await env.orders.list(ctx, { limit: 50, offset: 0 });
-    expect(listed.items.find((i) => i.number === 2)!.leftAt).toBe('2026-12-17T02:00:00.000Z') // 23h do dia 16 em Brasília;
+    expect(listed.items.find((i) => i.number === 2)!.leftAt).toBe('2026-12-17T02:00:00.000Z'); // 23h do dia 16 em Brasília;
     expect(listed.items.find((i) => i.number === 1)!.leftAt).toBeNull();
     const photos = await env.orders.addPhotos(ctx, { id: os.id, filePaths: ['/a.jpg'], category: 'avarias', description: null });
     expect(photos[0]!.serviceOrderId).toBe(os.id);
@@ -333,6 +333,29 @@ describe('ordens de serviço', () => {
       'Aguardando avaliação',
     ])
       expect(env.pdf.last).toContain(t);
+  });
+});
+
+describe('observações internas da OS', () => {
+  it('salva, registra no histórico e não cria versão quando o texto não muda', async () => {
+    const env = setup();
+    const { ctx } = await withAdmin(env);
+    const { c, e } = await base(env, ctx);
+    const os = await env.orders.open(ctx, openInput(c.id, e.id));
+    const saved = await env.orders.updateInternalNotes(
+      ctx,
+      schemas['orders.updateInternalNotes'].parse({ id: os.id, version: os.version, internalNotes: 'Cliente difícil, conferir tela' }),
+    );
+    expect(saved.internalNotes).toBe('Cliente difícil, conferir tela');
+    const d = await env.orders.get(ctx, os.id);
+    expect(d.order.internalNotes).toBe('Cliente difícil, conferir tela');
+    expect(d.events.some((x) => x.summary === 'Alterou as observações internas.')).toBe(true);
+    // Mesmo texto: não gera versão nova nem histórico
+    const again = await env.orders.updateInternalNotes(
+      ctx,
+      schemas['orders.updateInternalNotes'].parse({ id: os.id, version: saved.version, internalNotes: 'Cliente difícil, conferir tela' }),
+    );
+    expect(again.version).toBe(saved.version);
   });
 });
 

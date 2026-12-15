@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import {
   ActionIcon,
+  Badge,
   Button,
   Card,
   Group,
@@ -58,6 +59,7 @@ export function ItemsPanel({
   const [editing, setEditing] = useState<{
     kind: ItemKind;
     item: OsItemDTO | null;
+    loose?: boolean;
   } | null>(null);
   const remove = useMutation({
     mutationFn: (id: string) => call('orders.removeItem', { id }),
@@ -78,9 +80,22 @@ export function ItemsPanel({
             <Text fw={600}>{title}</Text>
           </Group>
           {editable && (
-            <Button size="xs" leftSection={<IconPlus size={14} />} onClick={() => setEditing({ kind, item: null })}>
-              Adicionar {kind === 'servico' ? 'serviço' : 'produto'}
-            </Button>
+            <Group gap="xs">
+              {kind === 'produto' && (
+                <Button
+                  size="xs"
+                  variant="light"
+                  leftSection={<IconPlus size={14} />}
+                  onClick={() => setEditing({ kind, item: null, loose: true })}
+                  title="Produto que não está no cadastro e não mexe no estoque"
+                >
+                  Produto avulso
+                </Button>
+              )}
+              <Button size="xs" leftSection={<IconPlus size={14} />} onClick={() => setEditing({ kind, item: null })}>
+                Adicionar {kind === 'servico' ? 'serviço' : 'produto'}
+              </Button>
+            </Group>
           )}
         </Group>
         {!list.length ? (
@@ -111,9 +126,16 @@ export function ItemsPanel({
               {list.map((i) => (
                 <Table.Tr key={i.id}>
                   <Table.Td>
-                    <Text size="sm" fw={500}>
-                      {i.name}
-                    </Text>
+                    <Group gap={6} wrap="nowrap">
+                      <Text size="sm" fw={500}>
+                        {i.name}
+                      </Text>
+                      {isLoose(i) && (
+                        <Badge size="xs" variant="light" color="orange">
+                          Avulso
+                        </Badge>
+                      )}
+                    </Group>
                     <Text size="xs" c="dimmed">
                       {[i.detail, i.usage ? PRODUCT_USAGES[i.usage] : null, i.serialNumber ? `Série ${i.serialNumber}` : null, i.notes]
                         .filter(Boolean)
@@ -123,7 +145,7 @@ export function ItemsPanel({
                   <Table.Td ta="right">{i.quantity}</Table.Td>
                   <Table.Td ta="right">
                     {formatMoney(i.unitPriceCents)}
-                    {i.unitPriceCents !== i.catalogPriceCents && (
+                    {!isLoose(i) && i.unitPriceCents !== i.catalogPriceCents && (
                       <Text size="xs" c="dimmed">
                         cadastro {formatMoney(i.catalogPriceCents)}
                       </Text>
@@ -144,7 +166,11 @@ export function ItemsPanel({
                     <Table.Td>
                       <Group gap={2} wrap="nowrap">
                         <Tooltip label="Alterar">
-                          <ActionIcon variant="subtle" onClick={() => setEditing({ kind, item: i })} aria-label={`Alterar ${i.name}`}>
+                          <ActionIcon
+                            variant="subtle"
+                            onClick={() => setEditing({ kind, item: i, loose: isLoose(i) })}
+                            aria-label={`Alterar ${i.name}`}
+                          >
                             <IconEdit size={16} />
                           </ActionIcon>
                         </Tooltip>
@@ -212,11 +238,31 @@ export function ItemsPanel({
         </Card>
       )}
       {editing && (
-        <ItemModal orderId={orderId} kind={editing.kind} item={editing.item} onClose={() => setEditing(null)} onSaved={onChange} />
+        <ItemModal
+          orderId={orderId}
+          kind={editing.kind}
+          item={editing.item}
+          loose={!!editing.loose}
+          onClose={() => setEditing(null)}
+          onSaved={onChange}
+        />
       )}
     </Stack>
   );
 }
+
+/** Produto avulso: digitado na OS, sem cadastro e sem estoque. */
+const isLoose = (i: OsItemDTO) => i.kind === 'produto' && !i.catalogId;
+
+const money = {
+  prefix: 'R$ ',
+  decimalSeparator: ',',
+  thousandSeparator: '.',
+  decimalScale: 2,
+  fixedDecimalScale: true,
+  hideControls: true,
+  allowNegative: false,
+} as const;
 
 interface CatalogOption {
   value: string;
@@ -229,12 +275,14 @@ function ItemModal({
   orderId,
   kind,
   item,
+  loose,
   onClose,
   onSaved,
 }: {
   orderId: string;
   kind: ItemKind;
   item: OsItemDTO | null;
+  loose: boolean;
   onClose(): void;
   onSaved(): void;
 }) {
@@ -248,6 +296,11 @@ function ItemModal({
   const [notes, setNotes] = useState(item?.notes ?? '');
   const [usage, setUsage] = useState<ProductUsage | null>(item?.usage ?? null);
   const [serial, setSerial] = useState(item?.serialNumber ?? '');
+  const [lName, setLName] = useState(item?.name ?? '');
+  const [lDetail, setLDetail] = useState(item?.detail ?? '');
+  const [lCategory, setLCategory] = useState(item?.category ?? '');
+  const [lWarranty, setLWarranty] = useState<number | null>(item ? item.warrantyDays : null);
+  const [lCost, setLCost] = useState<number | null>(item?.unitCostCents ?? null);
   const canSee = can(kind === 'servico' ? 'servicos.visualizar' : 'produtos.visualizar');
   const canCreate = can(kind === 'servico' ? 'servicos.cadastrar' : 'produtos.cadastrar');
   const [creating, setCreating] = useState(false);
@@ -259,7 +312,7 @@ function ItemModal({
 
   const options = useQuery({
     queryKey: [kind === 'servico' ? 'services' : 'products', 'pick'],
-    enabled: !item && canSee,
+    enabled: !item && !loose && canSee,
     queryFn: async (): Promise<CatalogOption[]> =>
       kind === 'servico'
         ? (
@@ -301,20 +354,25 @@ function ItemModal({
         usage: kind === 'produto' ? usage : null,
         serialNumber: kind === 'produto' ? serial || null : null,
       };
+      const looseData = loose
+        ? { name: lName, detail: lDetail || null, category: lCategory || null, warrantyDays: lWarranty, unitCostCents: lCost }
+        : undefined;
       if (item) {
         const input = schemas['orders.updateItem'].safeParse({
           id: item.id,
           version: item.version,
           values,
+          loose: looseData,
         });
         if (!input.success) throw new Error(input.error.issues[0]?.message);
         return call('orders.updateItem', input.data);
       }
-      if (!catalogId) throw new Error(`Escolha o ${kind === 'servico' ? 'serviço' : 'produto'}.`);
+      if (!loose && !catalogId) throw new Error(`Escolha o ${kind === 'servico' ? 'serviço' : 'produto'}.`);
       const input = schemas['orders.addItem'].safeParse({
         orderId,
         kind,
-        catalogId,
+        catalogId: loose ? null : catalogId,
+        loose: looseData,
         values,
       });
       if (!input.success) throw new Error(input.error.issues[0]?.message);
@@ -325,17 +383,60 @@ function ItemModal({
       void qc.invalidateQueries({
         queryKey: [kind === 'servico' ? 'services' : 'products'],
       });
-      notify.ok(item ? 'Item alterado.' : `${ITEM_KINDS[kind]} incluído na OS.`);
+      notify.ok(item ? 'Item alterado.' : loose ? 'Produto avulso incluído na OS.' : `${ITEM_KINDS[kind]} incluído na OS.`);
       onClose();
     },
     onError: notify.error,
   });
 
-  const title = item ? `Alterar ${item.name}` : kind === 'servico' ? 'Adicionar serviço' : 'Adicionar produto';
+  const title = item
+    ? `Alterar ${item.name}`
+    : loose
+      ? 'Adicionar produto avulso'
+      : kind === 'servico'
+        ? 'Adicionar serviço'
+        : 'Adicionar produto';
   return (
     <Modal opened onClose={onClose} title={title} size="lg" centered>
       <Stack>
+        {loose && (
+          <>
+            <Text size="xs" c="dimmed">
+              Produto avulso não vem do cadastro e não mexe no estoque. O custo informado entra no custo das peças quando a OS é entregue.
+            </Text>
+            <SimpleGrid cols={2}>
+              <TextInput
+                label="Produto"
+                withAsterisk
+                maxLength={160}
+                value={lName}
+                onChange={(e) => setLName(e.currentTarget.value)}
+                data-autofocus
+              />
+              <TextInput label="Marca / modelo" maxLength={160} value={lDetail} onChange={(e) => setLDetail(e.currentTarget.value)} />
+            </SimpleGrid>
+            <SimpleGrid cols={3}>
+              <TextInput label="Categoria" maxLength={80} value={lCategory} onChange={(e) => setLCategory(e.currentTarget.value)} />
+              <NumberInput
+                label="Garantia (dias)"
+                min={0}
+                max={3650}
+                allowDecimal={false}
+                allowNegative={false}
+                value={lWarranty ?? ''}
+                onChange={(x) => setLWarranty(x === '' ? null : Number(x))}
+              />
+              <NumberInput
+                label="Custo unitário"
+                {...money}
+                value={lCost == null ? '' : lCost / 100}
+                onChange={(x) => setLCost(x === '' ? null : Math.round(Number(x) * 100))}
+              />
+            </SimpleGrid>
+          </>
+        )}
         {!item &&
+          !loose &&
           (canSee ? (
             <Group align="flex-end" gap="xs" wrap="nowrap">
               <Select

@@ -1,0 +1,1 @@
+ALTER TABLE `service_orders` ADD `internal_notes` text;

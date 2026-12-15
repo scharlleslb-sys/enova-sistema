@@ -384,6 +384,8 @@ export const serviceOrders = sqliteTable(
     reportedDefect: text('reported_defect').notNull(),
     diagnosis: text('diagnosis'),
     notes: text('notes'),
+    /** Observações internas: só para técnicos, nunca saem em PDF, relatório ou WhatsApp. */
+    internalNotes: text('internal_notes'),
     concludedAt: text('concluded_at'),
     deliveredAt: text('delivered_at'),
     deliveredTo: text('delivered_to'),

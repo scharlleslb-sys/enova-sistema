@@ -39,6 +39,7 @@ class SqliteOrderRepository implements OrderRepository {
       reportedDefect: r.reportedDefect,
       diagnosis: r.diagnosis,
       notes: r.notes,
+      internalNotes: r.internalNotes,
       concludedAt: date(r.concludedAt),
       deliveredAt: date(r.deliveredAt),
       deliveredTo: r.deliveredTo,

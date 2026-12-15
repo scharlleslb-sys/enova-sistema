@@ -121,7 +121,7 @@ test('abertura guiada da OS, status, diagnóstico, impressão, cancelamento e pa
   await page.keyboard.type('.');
   await expect(laudo.locator('strong')).toHaveText('linha de 19V');
   await page.screenshot({ path: 'test-results/45-laudo.png' });
-  await page.getByRole('button', { name: 'Salvar' }).click();
+  await page.getByRole('button', { name: 'Salvar', exact: true }).click();
   await expect(page.getByText('OS atualizada.')).toBeVisible();
   await page.getByRole('button', { name: 'Laudo em PDF' }).click();
   await expect(page.getByText('Laudo em PDF gerado e aberto.')).toBeVisible();

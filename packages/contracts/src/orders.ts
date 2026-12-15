@@ -140,6 +140,8 @@ export interface OsDTO extends OsListItemDTO {
   version: number;
   diagnosis: string | null;
   notes: string | null;
+  /** Observações internas (só técnicos). Não usar em PDF, relatório nem mensagem ao cliente. */
+  internalNotes: string | null;
   concludedAt: string | null;
   deliveredAt: string | null;
   deliveredTo: string | null;
@@ -224,6 +226,7 @@ export const orderSchemas = {
     diagnosis: optText(20000).transform((v) => (v && isRichText(v) ? (richTextToPlain(v) ? sanitizeRichText(v) : null) : v)),
     notes: optText(4000),
   }),
+  'orders.updateInternalNotes': z.object({ id, version: z.number().int(), internalNotes: optText(4000) }),
   'orders.changeStatus': z
     .object({
       id,
@@ -289,6 +292,7 @@ export interface OrderOutputs {
   'orders.get': OsDetailDTO;
   'orders.open': OsDTO;
   'orders.updateTexts': OsDTO;
+  'orders.updateInternalNotes': OsDTO;
   'orders.changeStatus': OsDTO;
   'orders.reopen': OsDTO;
   'orders.addPhotos': PhotoDTO[];

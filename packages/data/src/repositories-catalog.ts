@@ -333,7 +333,7 @@ class SqliteOrderItemRepository implements OrderItemRepository {
       id: r.id,
       orderId: r.orderId,
       kind: r.kind,
-      catalogId: (r.kind === 'servico' ? r.serviceId : r.productId)!,
+      catalogId: r.kind === 'servico' ? r.serviceId : r.productId,
       name: r.name,
       category: r.category,
       detail: r.detail,

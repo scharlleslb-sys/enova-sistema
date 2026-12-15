@@ -425,7 +425,10 @@ export class CatalogService {
     return o;
   }
 
-  private static describe(kind: ItemKind, v: OsItemValues & { name: string }) {
+  private static describe(
+    kind: ItemKind,
+    v: OsItemValues & { name: string; catalogId?: string | null; unitCostCents?: number | null; warrantyDays?: number | null },
+  ) {
     const c = computeItem(v.quantity, v.unitPriceCents, v.discountType, v.discountValue);
     const parts = [`${v.quantity} × ${v.name} a ${formatMoney(v.unitPriceCents)}`];
     if (c.discountCents) parts.push(`desconto ${formatMoney(c.discountCents)}`);
@@ -433,6 +436,10 @@ export class CatalogService {
     if (kind === 'produto' && v.usage) parts.push(PRODUCT_USAGES[v.usage].toLowerCase());
     if (v.serialNumber) parts.push(`série ${v.serialNumber}`);
     if (v.notes) parts.push(v.notes);
+    if (kind === 'produto' && v.catalogId === null) {
+      if (v.unitCostCents != null) parts.push(`custo ${formatMoney(v.unitCostCents)}`);
+      if (v.warrantyDays != null) parts.push(`garantia ${v.warrantyDays} dia(s)`);
+    }
     return parts.join('; ');
   }
 
@@ -445,9 +452,11 @@ export class CatalogService {
         ...input.values,
         ...(input.kind === 'servico' ? { usage: null, serialNumber: null } : {}),
       };
-      let snap: Pick<OrderItemRecord, 'name' | 'category' | 'detail' | 'warrantyDays' | 'catalogPriceCents'>;
-      if (input.kind === 'servico') {
-        const s = await repos.services.findById(input.catalogId);
+      let snap: Pick<OrderItemRecord, 'name' | 'category' | 'detail' | 'warrantyDays' | 'catalogPriceCents' | 'unitCostCents'>;
+      if (input.loose) {
+        snap = { ...input.loose, catalogPriceCents: v.unitPriceCents };
+      } else if (input.kind === 'servico') {
+        const s = await repos.services.findById(input.catalogId!);
         if (!s) throw errors.notFound('Serviço');
         if (!s.active) throw errors.invalidState(`O serviço "${s.name}" está inativo.`);
         snap = {
@@ -458,7 +467,7 @@ export class CatalogService {
           catalogPriceCents: s.priceCents,
         };
       } else {
-        const p = await repos.products.findById(input.catalogId);
+        const p = await repos.products.findById(input.catalogId!);
         if (!p) throw errors.notFound('Produto');
         if (!p.active) throw errors.invalidState(`O produto "${p.name}" está inativo.`);
         snap = {
@@ -475,18 +484,16 @@ export class CatalogService {
           id: newId(),
           orderId: o.id,
           kind: input.kind,
-          catalogId: input.catalogId,
+          catalogId: input.loose ? null : input.catalogId!,
           ...snap,
           ...v,
           ...c,
         },
         meta(ctx, at),
       );
-      const text = CatalogService.describe(input.kind, {
-        ...v,
-        name: snap.name,
-      });
-      await this.event(repos, ctx, at, o.id, `Incluiu ${ITEM_KINDS[input.kind].toLowerCase()}: ${text}.`);
+      const text = CatalogService.describe(input.kind, { ...v, ...snap, catalogId: input.loose ? null : input.catalogId! });
+      const what = input.loose ? 'produto avulso' : ITEM_KINDS[input.kind].toLowerCase();
+      await this.event(repos, ctx, at, o.id, `Incluiu ${what}: ${text}.`);
       await recordAudit(repos, ctx, at, {
         action: 'os.item_incluir',
         entity: 'service_orders',
@@ -510,8 +517,10 @@ export class CatalogService {
         ...input.values,
         ...(before.kind === 'servico' ? { usage: null, serialNumber: null } : {}),
       };
+      if (input.loose && (before.kind !== 'produto' || before.catalogId))
+        throw errors.invalidState('Só o produto avulso permite mudar nome, garantia e custo na OS.');
       const c = computeItem(v.quantity, v.unitPriceCents, v.discountType, v.discountValue);
-      const saved = await repos.orderItems.update(input.id, input.version, { ...v, ...c }, meta(ctx, at));
+      const saved = await repos.orderItems.update(input.id, input.version, { ...v, ...c, ...(input.loose ?? {}) }, meta(ctx, at));
       if (!saved) throw errors.conflict('Este item foi alterado por outra pessoa. Abra a OS de novo e refaça a alteração.');
       const b = CatalogService.describe(before.kind, before);
       const a = CatalogService.describe(saved.kind, saved);
