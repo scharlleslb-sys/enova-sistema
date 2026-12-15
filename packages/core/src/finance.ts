@@ -271,7 +271,8 @@ export async function concludedOrdersCost(repos: Repositories, start: Date, end:
     if (used.movements) partsCostCents = used.costCents;
     else
       for (const i of items)
-        if (i.kind === 'produto') partsCostCents += i.quantity * ((await repos.products.findById(i.catalogId))?.costCents ?? 0);
+        if (i.kind === 'produto')
+          partsCostCents += i.quantity * (i.unitCostCents ?? (await repos.products.findById(i.catalogId))?.costCents ?? 0);
     // Desconto geral fica com os serviços para que serviços + produtos = total.
     out.push({ order: o, finalCents: q.finalCents, productsCents: q.productsTotalCents - q.productsGroupDiscountCents, partsCostCents });
   }

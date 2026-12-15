@@ -798,6 +798,8 @@ export interface OrderItemRecord extends OsItemValues {
   grossCents: number;
   discountCents: number;
   totalCents: number;
+  /** Custo unitário guardado no item (OS importadas); sem ele vale o custo do estoque/cadastro. */
+  unitCostCents?: number | null;
   version: number;
   createdAt: Date;
   createdBy: string | null;

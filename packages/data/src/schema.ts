@@ -546,6 +546,8 @@ export const serviceOrderItems = sqliteTable(
     notes: text('notes'),
     usage: text('usage', { enum: ['instalacao', 'substituicao', 'adicao'] }),
     serialNumber: text('serial_number'),
+    /** Custo unitário da peça quando não há movimentação de estoque (ex.: OS importada do SHOficina). */
+    unitCostCents: integer('unit_cost_cents'),
   },
   (t) => [
     index('os_items_order_idx').on(t.orderId),

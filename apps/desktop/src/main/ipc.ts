@@ -13,6 +13,7 @@ import { writeConfig } from './config';
 import { previewImage } from './adapters';
 import { log } from './log';
 import { checkForUpdates, downloadUpdate, installUpdate, updateStatus } from './updater';
+import { previewShImport, runShImport } from './shoficina';
 
 type Access = 'public' | 'session';
 
@@ -45,6 +46,30 @@ function buildRegistry(): Registry {
       handle: (_i, { ctx }) => {
         requirePermission(ctx, 'configuracoes.editar');
         return downloadUpdate();
+      },
+    },
+    'importer.preview': {
+      access: 'session',
+      handle: async (i, { rt, ctx }) => {
+        if (ctx.role !== 'admin') throw errors.forbidden();
+        return previewShImport(rt, i.path);
+      },
+    },
+    'importer.run': {
+      access: 'session',
+      handle: async (i, { rt, ctx }) => {
+        if (ctx.role !== 'admin') throw errors.forbidden();
+        return runShImport(rt, ctx, i.path, i.wipeTestData, () =>
+          runBackup(rt, ctx, 'manual', join(rt.dataDir, 'Backups'), 'Automático antes de importar do SHOficina'),
+        );
+      },
+    },
+    'importer.openReport': {
+      access: 'session',
+      handle: async (i, { rt }) => {
+        if (!i.path.startsWith(rt.dataDir)) throw errors.forbidden();
+        await shell.openPath(i.path);
+        return { ok: true as const };
       },
     },
     'updates.install': {
@@ -581,6 +606,14 @@ export function registerIpc(getRuntime: () => Runtime, store: SessionStore, getW
           const previews = [];
           for (const p of r.filePaths) previews.push(await previewImage(p, 320));
           return { ok: true, data: previews };
+        }
+        case 'chooseShBackup': {
+          const r = await dialog.showOpenDialog(win!, {
+            properties: ['openFile'],
+            title: 'Escolher o backup do SHOficina',
+            filters: [{ name: 'Backup do SHOficina (.zip) ou Dados.MDB', extensions: ['zip', 'mdb'] }],
+          });
+          return { ok: true, data: r.canceled || !r.filePaths.length ? null : r.filePaths[0] };
         }
         case 'chooseDocuments': {
           const r = await dialog.showOpenDialog(win!, {

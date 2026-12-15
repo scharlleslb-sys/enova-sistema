@@ -20,6 +20,7 @@ import { useForm } from '@mantine/form';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   IconRefresh,
+  IconFileImport,
   IconAlertTriangle,
   IconBuildingStore,
   IconCreditCard,
@@ -32,6 +33,7 @@ import {
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { CompanyTab } from './settings/CompanyTab';
 import { PaymentMethodsTab } from './settings/PaymentMethodsTab';
+import { ShImportTab } from './settings/ShImportTab';
 import type { BackupInspectDTO, SecuritySettingsDTO } from '@enova/contracts';
 import { call, desktop } from '../lib/api';
 import { formatBytes, formatDateTime } from '../lib/format';
@@ -41,7 +43,7 @@ import { UpdatesCard } from '../components/Updates';
 import { PageHeader } from '../components/PageHeader';
 
 export function SettingsPage() {
-  const { can } = useSession();
+  const { can, session } = useSession();
   const tabs = [
     can('configuracoes.visualizar') && { value: 'empresa', label: 'Dados da Empresa', icon: IconBuildingStore },
     can('configuracoes.visualizar') && { value: 'pagamentos', label: 'Formas de pagamento', icon: IconCreditCard },
@@ -50,6 +52,7 @@ export function SettingsPage() {
     can('configuracoes.visualizar') && { value: 'dados', label: 'Pasta de dados', icon: IconFolder },
     can('auditoria.visualizar') && { value: 'historico', label: 'Histórico de atividades', icon: IconHistory },
     { value: 'atualizacoes', label: 'Atualizações', icon: IconRefresh },
+    session?.user.role === 'admin' && { value: 'shoficina', label: 'Importar do SHOficina', icon: IconFileImport },
   ].filter(Boolean) as { value: string; label: string; icon: typeof IconFolder }[];
   const params = useParams();
   const navigate = useNavigate();
@@ -90,6 +93,9 @@ export function SettingsPage() {
         </Tabs.Panel>
         <Tabs.Panel value="historico">
           <AuditTab />
+        </Tabs.Panel>
+        <Tabs.Panel value="shoficina">
+          <ShImportTab />
         </Tabs.Panel>
         <Tabs.Panel value="atualizacoes">
           <UpdatesCard />

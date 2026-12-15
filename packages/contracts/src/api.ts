@@ -153,6 +153,9 @@ export const schemas = {
   'updates.check': z.object({}).optional(),
   'updates.download': z.object({}).optional(),
   'updates.install': z.object({}).optional(),
+  'importer.preview': z.object({ path: z.string().min(1, 'Escolha o backup do SHOficina.') }),
+  'importer.run': z.object({ path: z.string().min(1, 'Escolha o backup do SHOficina.'), wipeTestData: z.boolean().default(false) }),
+  'importer.openReport': z.object({ path: z.string().min(1) }),
   'system.setupAdmin': z.object({
     name: trimmed(2, 120, 'Informe o nome.'),
     username: usernameSchema,
@@ -263,6 +266,30 @@ export type ParsedInput<N extends OperationName> = z.output<(typeof schemas)[N]>
 // ---------- Tipos de saída ----------
 
 /** Atualização automática do programa (a pasta de dados nunca é tocada). */
+/** Prévia da importação do SHOficina (nada é gravado). */
+export interface ShPreviewDTO {
+  counts: { label: string; source: number; willImport: number; note?: string }[];
+  money: { label: string; cents: number }[];
+  duplicates: string[];
+  notImported: { label: string; quantity: number; reason: string }[];
+  openOrders: { number: number; status: string; customer: string; balanceCents: number }[];
+  existing: { customers: number; orders: number; alreadyImported: number };
+  photos: number;
+  attachments: number;
+}
+
+export interface ShImportResultDTO {
+  created: { label: string; quantity: number }[];
+  skipped: { label: string; quantity: number; reason: string }[];
+  warnings: string[];
+  filesCopied: number;
+  filesFailed: string[];
+  lastOrderNumber: number;
+  backupPath: string;
+  reportPath: string | null;
+  wiped: boolean;
+}
+
 export interface UpdateStatusDTO {
   state: 'disabled' | 'idle' | 'checking' | 'up_to_date' | 'available' | 'downloading' | 'downloaded' | 'error';
   currentVersion: string;
@@ -470,6 +497,9 @@ export interface OperationOutputs
   'updates.check': UpdateStatusDTO;
   'updates.download': UpdateStatusDTO;
   'updates.install': { ok: boolean; backupPath: string | null };
+  'importer.preview': ShPreviewDTO;
+  'importer.run': ShImportResultDTO;
+  'importer.openReport': { ok: true };
   'system.setupAdmin': SessionDTO;
   'auth.login': SessionDTO;
   'auth.logout': { ok: true };

@@ -349,6 +349,7 @@ class SqliteOrderItemRepository implements OrderItemRepository {
       notes: r.notes,
       usage: r.usage,
       serialNumber: r.serialNumber,
+      unitCostCents: r.unitCostCents,
       version: r.version,
       createdAt: new Date(r.createdAt),
       createdBy: r.createdBy,
