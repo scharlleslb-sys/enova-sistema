@@ -1,7 +1,9 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { cashForecast } from '@enova/core';
 import { importShOficina, parseShFileName, previewShOficina, wipeBusinessData, type ShSnapshot } from '../src';
-import { setup, withAdmin } from './helpers';
+import { MIGRATIONS, setup, withAdmin } from './helpers';
 
 // Datas como o leitor do Access devolve: hora local de São Paulo marcada como UTC.
 const d = (s: string) => new Date(`${s}Z`);
@@ -173,6 +175,11 @@ describe('importação do SHOficina', () => {
     // Próxima OS continua do maior número
     expect(sql.prepare("select last_value from sequences where name = 'os'").get()).toEqual({ last_value: 13 });
 
+    // Abrir o caixa depois da importação não puxa os recebimentos antigos (caixa começa zerado)
+    await env.cash.open(ctx, { openingCashCents: 0, note: null });
+    expect(sql.prepare('select count(*) n from cash_movements').get()).toEqual({ n: 0 });
+    expect(sql.prepare('select count(*) n from payments where cash_session_id is not null').get()).toEqual({ n: 0 });
+
     const again = importShOficina(env.opened, snap, ictx);
     expect(again.created).toEqual([]);
     expect(sql.prepare('select count(*) n from service_orders').get()).toEqual({ n: 4 });
@@ -192,5 +199,24 @@ describe('importação do SHOficina', () => {
     expect(() =>
       sql.prepare("insert into service_order_events (id, order_id, at, kind, summary, device_id) values ('a','b','c','d','e','f')").run(),
     ).toThrow();
+  });
+});
+
+describe('correção do caixa em bancos já importados', () => {
+  it('a migration 0013 tira os recebimentos do SHOficina de um caixa aberto', async () => {
+    const env = setup();
+    const { ctx } = await withAdmin(env);
+    importShOficina(env.opened, snapshot(), { userId: ctx.userId, userName: ctx.userName, deviceId: env.deviceId, now: new Date() });
+    const sql = env.opened.sqlite;
+    // Simula o que a versão 0.3.0 fazia: a abertura puxava os recebimentos importados.
+    sql.exec("UPDATE payments SET legacy_id = NULL WHERE legacy_id LIKE 'sh:%'");
+    await env.cash.open(ctx, { openingCashCents: 0, note: null });
+    expect((sql.prepare('select count(*) n from cash_movements').get() as { n: number }).n).toBe(2);
+    sql.exec("UPDATE payments SET legacy_id = 'sh:conta:' || receipt_number");
+    const migration = readFileSync(join(MIGRATIONS, '0013_caixa_sem_historico.sql'), 'utf8');
+    for (const stmt of migration.split('--> statement-breakpoint')) sql.exec(stmt);
+    expect(sql.prepare('select count(*) n from cash_movements').get()).toEqual({ n: 0 });
+    expect(sql.prepare('select count(*) n from payments where cash_session_id is not null').get()).toEqual({ n: 0 });
+    expect(() => sql.prepare('delete from cash_sessions').run()).toThrow();
   });
 });

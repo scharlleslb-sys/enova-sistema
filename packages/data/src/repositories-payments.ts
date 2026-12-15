@@ -217,7 +217,8 @@ class SqlitePaymentRepository implements PaymentRepository {
     return this.db
       .select()
       .from(payments)
-      .where(and(isNull(payments.cashSessionId), eq(payments.status, 'valido')))
+      // Recebimentos importados de outro sistema (legacy_id) nunca entram no caixa.
+      .where(and(isNull(payments.cashSessionId), eq(payments.status, 'valido'), isNull(payments.legacyId)))
       .orderBy(asc(payments.paidAt), asc(payments.receiptNumber))
       .all()
       .map((r) => this.map(r));
