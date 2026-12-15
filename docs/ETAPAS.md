@@ -391,3 +391,6 @@ Igual à Etapa 1 (`pnpm dev`). A migration `0001_dados_empresa` é aplicada auto
 
 ### Ajustes 0.3.17 (2026-12-15)
 - WhatsApp da OS: mensagem "Orçamento (PDF)" gera o PDF do orçamento e abre a pasta com ele selecionado, como no laudo. Texto editável em Textos padrão (waOrcamentoPdf).
+
+### Ajustes 0.3.18 (2026-12-15)
+- WhatsApp da OS: mensagem "Perguntar sobre a aprovação do orçamento" (texto pronto, editável em Textos padrão: waAprovacao).

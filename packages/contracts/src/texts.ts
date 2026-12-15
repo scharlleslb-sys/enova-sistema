@@ -72,6 +72,16 @@ export const SYSTEM_TEXTS = {
       'Olá, {cliente}! Aqui é da {empresa}.\n\nSegue em PDF o orçamento da OS nº {os} ({equipamento}). Total: {total}.\n\nPodemos seguir com o serviço?',
     placeholders: [...OS_VARS, '{total}', '{formas_pagamento}'],
   },
+  waAprovacao: {
+    label: 'Perguntar sobre a aprovação do orçamento',
+    group: 'Mensagens de WhatsApp',
+    rich: false,
+    help: 'Para lembrar o cliente do orçamento que ainda não foi respondido.',
+    default:
+      'Olá, {cliente}! Aqui é da {empresa}.\n\nPassando para saber se você conseguiu ver o orçamento da OS nº {os} ({equipamento}), no valor de {total}.\n\n' +
+      'Podemos seguir com o serviço? Se tiver qualquer dúvida sobre o orçamento ou as formas de pagamento, é só me chamar por aqui.',
+    placeholders: [...OS_VARS, '{total}', '{formas_pagamento}'],
+  },
   waRetirada: {
     label: 'Serviço concluído, pode retirar',
     group: 'Mensagens de WhatsApp',

@@ -972,6 +972,7 @@ function osWhatsAppTemplates(d: OsDetailDTO, company: string | null, texts: Syst
             attach: () => call('quotes.print', { orderId: o.id, reveal: true }),
             text: fillTemplate(texts.waOrcamentoPdf, vars),
           },
+          { key: 'aprovacao', label: 'Perguntar sobre a aprovação do orçamento', text: fillTemplate(texts.waAprovacao, vars) },
         ]
       : []),
     { key: 'retirada', label: 'Serviço concluído, pode retirar', text: fillTemplate(texts.waRetirada, vars) },
