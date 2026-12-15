@@ -346,3 +346,6 @@ Igual à Etapa 1 (`pnpm dev`). A migration `0001_dados_empresa` é aplicada auto
 - Data de saída da OS (entrega, recusa ou cancelamento): coluna "Saída" na lista de OS e no relatório de OS.
 - Filtro de período da lista de OS e do relatório de OS pela entrada ou pela saída. Na lista, com só Entregue/Recusada/Cancelada marcados, o período vai pela saída sem precisar escolher.
 - Já contavam pela data de saída: "Entregues no mês" no Início, faturamento e custo das peças no Financeiro e no relatório Bruto x Líquido.
+
+### Ajustes 0.3.6 (2026-12-15)
+- Orçamento recusado com o equipamento aguardando retirada: "Aguardando aprovação" pode ir para "Cliente avisado", e "Cliente avisado" / "Pronta para retirada" podem ir para "Recusada" (com a taxa de avaliação) quando o cliente busca.

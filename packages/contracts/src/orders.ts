@@ -54,17 +54,18 @@ export const OPEN_STATUSES: OsStatusKey[] = [
  * Segue o fluxo oficial, com voltas permitidas onde o dia a dia exige
  * (ex.: peça chegou → volta para "Serviço em andamento"; teste falhou → volta para o serviço).
  * Entregue, Recusada (orçamento recusado, equipamento devolvido sem reparo) e Cancelada são finais.
+ * OS recusada aguardando retirada pode ficar em "Cliente avisado" e virar Recusada quando o cliente busca.
  */
 export const OS_TRANSITIONS: Record<OsStatusKey, OsStatusKey[]> = {
   aguardando_avaliacao: ['em_avaliacao', 'cancelada'],
   em_avaliacao: ['aguardando_aprovacao', 'servico_em_andamento', 'aguardando_peca', 'recusada', 'cancelada'],
-  aguardando_aprovacao: ['servico_em_andamento', 'em_avaliacao', 'recusada', 'cancelada'],
+  aguardando_aprovacao: ['servico_em_andamento', 'em_avaliacao', 'cliente_avisado', 'recusada', 'cancelada'],
   servico_em_andamento: ['aguardando_peca', 'em_testes', 'servico_concluido', 'cancelada'],
   aguardando_peca: ['servico_em_andamento', 'cancelada'],
   em_testes: ['servico_concluido', 'servico_em_andamento', 'cancelada'],
   servico_concluido: ['cliente_avisado', 'pronta_para_retirada', 'em_testes'],
-  cliente_avisado: ['pronta_para_retirada', 'entregue'],
-  pronta_para_retirada: ['entregue', 'cliente_avisado'],
+  cliente_avisado: ['pronta_para_retirada', 'entregue', 'recusada'],
+  pronta_para_retirada: ['entregue', 'cliente_avisado', 'recusada'],
   entregue: [],
   recusada: [],
   cancelada: [],
