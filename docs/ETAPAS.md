@@ -297,7 +297,7 @@ Igual à Etapa 1 (`pnpm dev`). A migration `0001_dados_empresa` é aplicada auto
 ### Pendente
 - Relatório do total que entrou no mês: Etapa 10 (Relatórios), como pedido.
 
-## Etapa 9 — Laudos técnicos e garantias (2026-12-14, aguardando aprovação)
+## Etapa 9 — Laudos técnicos e garantias (concluída em 2026-12-15)
 - Menu **Laudos**: lista com filtros, novo laudo avulso, editor do rascunho, emissão (trava o laudo), cancelamento com motivo e PDF.
 - Menu **Garantias**: lista por situação (vigente, vencendo, vencida, em análise, encerrada), garantia avulsa, edição, termos padrão, solicitações com análise e parecer, encerramento e comprovante em PDF.
 - Garantias geradas automaticamente na entrega da OS.
@@ -306,7 +306,7 @@ Igual à Etapa 1 (`pnpm dev`). A migration `0001_dados_empresa` é aplicada auto
 - Arquivos: `packages/contracts/src/aftersales.ts`, `packages/core/src/aftersales.ts`, `packages/data/src/repositories-aftersales.ts`, migration `0009_laudos_garantias.sql`, `apps/desktop/src/renderer/src/pages/aftersales/*`.
 - Testes: `packages/data/test/aftersales.test.ts`, `tests/e2e/laudos-garantias.spec.ts`.
 
-## Etapa 10 — Relatórios e documentos (2026-12-14, aguardando aprovação)
+## Etapa 10 — Relatórios e documentos (concluída em 2026-12-15)
 - Menu **Relatórios** com 14 relatórios: Total Bruto x Líquido (tudo que entrou, tudo que saiu e o líquido do mês), lançamentos financeiros, pagamentos das OS, despesas, caixa, ordens de serviço, clientes, equipamentos, serviços executados, produtos vendidos (com custo e lucro), estoque, garantias, laudos e produtividade por funcionário.
 - Filtros conforme o relatório: período (atalhos este mês, mês passado, este ano), cliente, funcionário, situação, forma de pagamento, categoria e agrupamento.
 - Exportação em PDF e planilha (Excel/CSV).
