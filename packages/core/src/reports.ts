@@ -83,7 +83,7 @@ export class ReportsService {
     const opts = (o: Record<string, string>) => Object.entries(o).map(([value, label]) => ({ value, label }));
     const list = (xs: string[]) => xs.map((x) => ({ value: x, label: x }));
     const income = { os: categoryLabel('os'), ...INCOME_CATEGORIES, entrada_avulsa: categoryLabel('entrada_avulsa') };
-    const expense = { ...EXPENSE_CATEGORIES, outro: categoryLabel('outro') };
+    const expense = { ...EXPENSE_CATEGORIES, compra_os: categoryLabel('compra_os'), outro: categoryLabel('outro') };
     const products = list(await q.productCategories());
     return {
       users: await q.users(),

@@ -125,7 +125,26 @@ describe('relatórios', () => {
         pay: { via: 'conta', methodId: m.pix.id },
       }),
     );
+    // Compra de peça no caixa para uma OS: é custo da OS e sai do líquido; compra sem OS vira estoque
+    await env.cash.open(ctx, schemas['cash.open'].parse({ openingCashCents: 20000 }));
+    const a = (await env.orders.list(ctx, { limit: 50, offset: 0 })).items.find((o) => o.number === 2)!; // OS em aberto
+    const mv = (orderId: string | null, amountCents: number) =>
+      env.cash.addMovement(
+        ctx,
+        schemas['cash.addMovement'].parse({
+          requestId: randomUUID(),
+          kind: 'saida',
+          category: 'compra',
+          amountCents,
+          methodId: m.dinheiro.id,
+          description: 'Cabo',
+          orderId,
+        }),
+      );
+    await mv(a.id, 3000);
+    await mv(null, 4000);
     const rep = await run(env, ctx, 'entradas');
+    expect(rep.rows).toEqual(expect.arrayContaining([expect.objectContaining({ category: 'Peças compradas para OS', outgo: 3000 })]));
     expect(rep.title).toBe('Total Bruto x Líquido');
     expect(rep.rows.filter((r) => r.type === 'Entrada').map((r) => r.income)).toEqual([100000, 15000]);
     expect(rep.rows.filter((r) => r.type === 'Saída').map((r) => [r.category, r.outgo])).toEqual(
@@ -134,11 +153,12 @@ describe('relatórios', () => {
         ['Energia elétrica', 10000],
       ]),
     );
-    expect(rep.totals).toMatchObject({ income: 115000, outgo: 30000 });
+    expect(rep.totals).toMatchObject({ income: 115000, outgo: 33000 });
     const val = (label: RegExp) => rep.summary.find((x) => label.test(x.label))?.value.replace(/\s/g, ' ');
     expect(val(/^Total bruto/)).toBe('R$ 1.150,00');
-    expect(val(/^Total de saídas/)).toBe('R$ 300,00');
-    expect(val(/^Total líquido/)).toBe('R$ 850,00'); // 1.150 − peças 200 − luz 100
+    expect(val(/^Total de saídas/)).toBe('R$ 330,00');
+    expect(val(/^Total líquido/)).toBe('R$ 820,00'); // 1.150 − peças 200 − luz 100 − peça comprada para a OS 30
+    expect(val(/^Compras de peças pagas/)).toBe('R$ 40,00');
     const vazio = await run(env, ctx, 'entradas', { from: '2026-11-01', to: '2026-11-30' });
     expect(vazio.rows).toEqual([]);
     expect(vazio.totals).toBeNull();

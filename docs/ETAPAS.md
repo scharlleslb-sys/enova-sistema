@@ -315,3 +315,4 @@ Igual à Etapa 1 (`pnpm dev`). A migration `0001_dados_empresa` é aplicada auto
 - Testes: `packages/data/test/reports.test.ts` e a parte final de `tests/e2e/laudos-garantias.spec.ts`.
 - Ajuste pedido: na saída do caixa dá para escolher a OS em aberto a que ela se refere (ou nenhuma); fica no histórico da OS.
 - Ajuste pedido: a OS aceita anexos em PDF, Word, Excel, ODT e TXT (aba Anexos), guardados em `OrdensServico/Anexos/` (entram no backup), com abrir, remover e registro no histórico.
+- Correção: saída do caixa do tipo "Compra de peças" ligada a uma OS entra no líquido como "Peças compradas para OS" (não vira estoque); compra sem OS continua fora do líquido.\n

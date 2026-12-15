@@ -74,6 +74,7 @@ export function categoryLabel(key: string): string {
     ...INCOME_CATEGORIES,
     os: 'Ordens de serviço',
     entrada_avulsa: 'Entradas avulsas do caixa',
+    compra_os: 'Peças compradas para OS',
     outro: 'Outras saídas',
     retirada: 'Retiradas',
   };

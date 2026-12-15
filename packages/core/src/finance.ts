@@ -193,13 +193,22 @@ export async function ledgerBetween(repos: Repositories, from: Date, to: Date): 
   for (const m of movs) {
     if (!sessions.has(m.sessionId)) sessions.set(m.sessionId, (await repos.cashSessions.findById(m.sessionId))?.number ?? 0);
     const bill = m.billId ? linked.get(m.billId) : undefined;
-    const category = bill ? bill.category : m.kind === 'entrada_manual' ? 'entrada_avulsa' : (m.category ?? 'outro');
+    // Compra feita para uma OS específica não vira estoque: é custo daquela OS e entra no líquido.
+    const category = bill
+      ? bill.category
+      : m.kind === 'entrada_manual'
+        ? 'entrada_avulsa'
+        : m.orderId && m.category === 'compra'
+          ? 'compra_os'
+          : (m.category ?? 'outro');
     const type = m.kind === 'entrada_manual' ? 'receita' : category === 'retirada' ? 'retirada' : 'despesa';
     out.push({
       at: m.occurredAt.toISOString(),
       type,
       origin: bill ? 'conta' : 'caixa',
-      originLabel: bill ? `${billLabel(bill)} (caixa nº ${sessions.get(m.sessionId)})` : `Caixa nº ${sessions.get(m.sessionId)}`,
+      originLabel: bill
+        ? `${billLabel(bill)} (caixa nº ${sessions.get(m.sessionId)})`
+        : `Caixa nº ${sessions.get(m.sessionId)}${m.orderNumber != null ? ` · OS nº ${m.orderNumber}` : ''}`,
       description: bill
         ? [bill.description, bill.supplierName ?? bill.customerName].filter(Boolean).join(' · ')
         : (m.description ?? (m.kind === 'saida' && m.category ? CASH_OUT_CATEGORIES[m.category] : 'Entrada avulsa')),
