@@ -3,7 +3,7 @@ import { Alert, Button, Card, Chip, Group, Loader, Pagination, Table, Text, Text
 import { useQuery } from '@tanstack/react-query';
 import { IconPlus, IconSearch } from '@tabler/icons-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { OS_STATUSES, formatPhone, type OsStatusKey } from '@enova/contracts';
+import { OS_STATUSES, addDays, formatPhone, localDay, type OsStatusKey } from '@enova/contracts';
 import { call } from '../../lib/api';
 import { formatDateTime } from '../../lib/format';
 import { useSession } from '../../lib/session';
@@ -12,6 +12,8 @@ import { PageHeader } from '../../components/PageHeader';
 import { OsStatusBadge } from '../../components/OsStatusBadge';
 
 const PAGE = 30;
+const monthStart = (d: string) => `${d.slice(0, 7)}-01`;
+const monthEnd = (d: string) => addDays(`${addDays(`${d.slice(0, 7)}-28`, 4).slice(0, 7)}-01`, -1);
 
 /** Lista de OS. Os filtros ficam no endereço (/os?status=a,b&parada=1) para os cartões do Início abrirem já filtrado. */
 export function OrdersPage() {
@@ -20,17 +22,21 @@ export function OrdersPage() {
   const [params, setParams] = useSearchParams();
   const statuses = (params.get('status')?.split(',').filter(Boolean) ?? []) as OsStatusKey[];
   const staleOnly = params.get('parada') === '1';
+  const from = params.get('de') ?? '';
+  const to = params.get('ate') ?? '';
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
   const q = useDebounced(query, 250);
 
   const list = useQuery({
-    queryKey: ['orders', q, statuses.join(','), staleOnly, page],
+    queryKey: ['orders', q, statuses.join(','), staleOnly, from, to, page],
     queryFn: () =>
       call('orders.list', {
         query: q,
         statuses: statuses.length ? statuses : undefined,
         staleOnly,
+        enteredFrom: from || undefined,
+        enteredTo: to || undefined,
         limit: PAGE,
         offset: (page - 1) * PAGE,
       }),
@@ -44,6 +50,18 @@ export function OrdersPage() {
     setParams(p, { replace: true });
     setPage(1);
   };
+
+  const setPeriod = (f: string, t: string) => {
+    const p = new URLSearchParams(params);
+    if (f) p.set('de', f);
+    else p.delete('de');
+    if (t) p.set('ate', t);
+    else p.delete('ate');
+    setParams(p, { replace: true });
+    setPage(1);
+  };
+  const t0 = localDay(new Date());
+  const lastMonth = addDays(monthStart(t0), -1);
 
   return (
     <>
@@ -71,6 +89,40 @@ export function OrdersPage() {
           mb="sm"
           autoFocus
         />
+        <Group mb="sm" align="flex-end" gap="xs">
+          <TextInput
+            type="date"
+            label="Entrada de"
+            aria-label="Entrada de"
+            value={from}
+            max={to || undefined}
+            onChange={(e) => setPeriod(e.currentTarget.value, to)}
+          />
+          <TextInput
+            type="date"
+            label="Até"
+            aria-label="Entrada até"
+            value={to}
+            min={from || undefined}
+            onChange={(e) => setPeriod(from, e.currentTarget.value)}
+          />
+          <Button variant="default" onClick={() => setPeriod(monthStart(t0), monthEnd(t0))}>
+            Este mês
+          </Button>
+          <Button variant="default" onClick={() => setPeriod(monthStart(lastMonth), lastMonth)}>
+            Mês passado
+          </Button>
+          {(from || to) && (
+            <Button variant="subtle" onClick={() => setPeriod('', '')}>
+              Todas as datas
+            </Button>
+          )}
+          {(from || to) && list.data && (
+            <Text size="sm" c="dimmed" pb={8}>
+              {list.data.total} OS no período
+            </Text>
+          )}
+        </Group>
         <Chip.Group multiple value={statuses} onChange={setStatuses}>
           <Group gap={6} mb="md">
             {OS_STATUSES.map((s) => (

@@ -1,30 +1,21 @@
-import { Alert, Badge, Button, Card, Group, Loader, SimpleGrid, Stack, Text, Title, UnstyledButton } from '@mantine/core';
+import { Badge, Button, Card, Group, Loader, SimpleGrid, Stack, Text, Title, UnstyledButton } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import {
-  IconAlertTriangle,
   IconChevronRight,
-  IconCircleCheck,
   IconClipboardList,
   IconCashRegister,
   IconReportMoney,
   IconPlus,
   IconDatabase,
-  IconInfoCircle,
   IconShieldCheck,
   IconUser,
 } from '@tabler/icons-react';
 import { useNavigate } from 'react-router-dom';
-import { formatMoney, OS_STATUSES, type DashboardAlertDTO, type DashboardSummaryDTO } from '@enova/contracts';
+import { formatMoney, OS_STATUSES, type DashboardSummaryDTO } from '@enova/contracts';
 import { call } from '../lib/api';
 import { formatDateTime } from '../lib/format';
 import { useSession } from '../lib/session';
 import { PageHeader } from '../components/PageHeader';
-
-const ALERT_STYLE: Record<DashboardAlertDTO['level'], { color: string; icon: typeof IconInfoCircle }> = {
-  critical: { color: 'red', icon: IconAlertTriangle },
-  warning: { color: 'orange', icon: IconAlertTriangle },
-  info: { color: 'blue', icon: IconInfoCircle },
-};
 
 function formatHours(h: number | null): string {
   if (h === null) return '—';
@@ -215,48 +206,6 @@ export function HomePage() {
           ) : undefined
         }
       />
-
-      <Card mb="lg">
-        <Group gap="xs" mb="sm">
-          <IconAlertTriangle size={20} />
-          <Title order={5}>Alertas</Title>
-        </Group>
-        {summary.isLoading ? (
-          <Loader size="sm" />
-        ) : summary.isError ? (
-          <Text size="sm" c="red">
-            Não foi possível carregar os alertas.
-          </Text>
-        ) : summary.data!.alerts.length === 0 ? (
-          <Group gap="xs">
-            <IconCircleCheck size={18} color="var(--mantine-color-enova-7)" />
-            <Text size="sm">Nenhum alerta no momento.</Text>
-          </Group>
-        ) : (
-          <Stack gap="xs">
-            {summary.data!.alerts.map((a, i) => {
-              const st = ALERT_STYLE[a.level];
-              return (
-                <Alert
-                  key={i}
-                  color={st.color}
-                  icon={<st.icon size={18} />}
-                  title={a.title}
-                  className={a.to ? 'enova-alert-link' : undefined}
-                  onClick={a.to ? () => navigate(a.to!) : undefined}
-                  role={a.to ? 'link' : undefined}
-                  aria-label={a.title}
-                >
-                  <Group justify="space-between" wrap="nowrap">
-                    <Text size="sm">{a.message}</Text>
-                    {a.to && <IconChevronRight size={16} />}
-                  </Group>
-                </Alert>
-              );
-            })}
-          </Stack>
-        )}
-      </Card>
 
       {summary.data?.os && <OrdersOverview os={summary.data.os} />}
       {summary.data?.cash && <CashOverview cash={summary.data.cash} />}

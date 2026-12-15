@@ -390,6 +390,8 @@ export interface OrderRepository {
     customerId?: string;
     equipmentId?: string;
     staleBefore?: Date;
+    enteredFrom?: Date;
+    enteredBefore?: Date;
     limit: number;
     offset: number;
   }): Promise<{ items: OrderRow[]; total: number }>;

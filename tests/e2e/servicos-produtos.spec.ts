@@ -100,13 +100,12 @@ test('cadastro de serviços e produtos e lançamento na OS com descontos e total
   await page.screenshot({ path: 'test-results/51-produto.png' });
   await dlg.getByRole('button', { name: 'Salvar' }).click();
   await expect(page.getByText('Produto cadastrado.')).toBeVisible();
-  await expect(page.getByText('Estoque baixo')).toBeVisible();
+  await expect(page.getByRole('cell').getByText('Estoque baixo')).toBeVisible();
   await page.getByRole('textbox', { name: 'Pesquisar produto' }).fill('ssd480');
   await expect(page.getByRole('cell', { name: /SSD 480GB/ })).toBeVisible();
 
-  // alerta no Início leva à lista filtrada
-  await page.getByLabel('Início').first().click();
-  await page.getByRole('link', { name: '1 produto(s) no estoque mínimo ou abaixo' }).click();
+  // botão "Estoque baixo" filtra a lista
+  await page.getByRole('button', { name: 'Estoque baixo' }).click();
   await expect(page.getByText('Mostrando só produtos com estoque no mínimo ou abaixo.')).toBeVisible();
 
   // 3. OS com itens

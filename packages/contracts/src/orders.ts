@@ -201,6 +201,15 @@ export const orderSchemas = {
       equipmentId: id.optional(),
       /** Só OS abertas sem mudança de status há 7 dias ou mais. */
       staleOnly: z.boolean().optional(),
+      /** Período de entrada da OS (dias no horário de Brasília, AAAA-MM-DD). */
+      enteredFrom: z
+        .string()
+        .regex(/^\d{4}-\d{2}-\d{2}$/)
+        .optional(),
+      enteredTo: z
+        .string()
+        .regex(/^\d{4}-\d{2}-\d{2}$/)
+        .optional(),
       limit: z.number().int().min(1).max(200).default(50),
       offset: z.number().int().min(0).default(0),
     })

@@ -149,6 +149,8 @@ class SqliteOrderRepository implements OrderRepository {
     customerId?: string;
     equipmentId?: string;
     staleBefore?: Date;
+    enteredFrom?: Date;
+    enteredBefore?: Date;
     limit: number;
     offset: number;
   }) {
@@ -158,6 +160,8 @@ class SqliteOrderRepository implements OrderRepository {
     if (q.equipmentId) conds.push(eq(serviceOrders.equipmentId, q.equipmentId));
     if (q.staleBefore)
       conds.push(inArray(serviceOrders.status, OPEN_STATUSES), lt(serviceOrders.statusChangedAt, q.staleBefore.toISOString()));
+    if (q.enteredFrom) conds.push(gte(serviceOrders.enteredAt, q.enteredFrom.toISOString()));
+    if (q.enteredBefore) conds.push(lt(serviceOrders.enteredAt, q.enteredBefore.toISOString()));
     const text = normalizeSearch(q.query);
     if (text) {
       const d = onlyDigits(q.query);

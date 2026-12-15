@@ -337,3 +337,7 @@ Igual à Etapa 1 (`pnpm dev`). A migration `0001_dados_empresa` é aplicada auto
 - As OS do SHOficina devolvidas sem reparo ou condenadas e sem pagamento passam de Entregue para Recusada (migration 0014). Não geram valor no caixa nem no faturamento.
 - Ao recusar uma OS, campo **Taxa de avaliação cobrada** (com opção de receber na hora). A taxa vira o valor da OS e conta no faturamento pela data da recusa (migration 0015).
 - A via de abertura da OS traz o aviso da taxa de avaliação (R$ 70,00 a R$ 150,00 por equipamento, só se o orçamento não for aprovado).
+
+### Ajustes 0.3.4 (2026-12-15)
+- Tela de OS: filtro pelo período de entrada (De/Até, Este mês, Mês passado, Todas as datas), guardado no endereço (`/os?de=AAAA-MM-DD&ate=AAAA-MM-DD`).
+- Início sem o quadro de alertas (pedido do Scharlles). Em Produtos, botão "Estoque baixo" substitui o atalho que vinha do alerta.

@@ -31,6 +31,8 @@ import {
   type ParsedInput,
   type PhotoDTO,
   EVALUATION_FEE_NOTICE,
+  addDays,
+  localDayStart,
 } from '@enova/contracts';
 import { escapeHtml } from '@enova/documents';
 import type { ActorContext } from './context';
@@ -188,6 +190,8 @@ export class OrderService {
       customerId: q?.customerId,
       equipmentId: q?.equipmentId,
       staleBefore: q?.staleOnly ? new Date(this.clock.now().getTime() - STALE_DAYS * DAY) : undefined,
+      enteredFrom: q?.enteredFrom ? localDayStart(q.enteredFrom) : undefined,
+      enteredBefore: q?.enteredTo ? localDayStart(addDays(q.enteredTo, 1)) : undefined,
       limit: q?.limit ?? 50,
       offset: q?.offset ?? 0,
     });

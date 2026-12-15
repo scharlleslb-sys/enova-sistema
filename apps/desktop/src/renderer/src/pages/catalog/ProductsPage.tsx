@@ -101,6 +101,19 @@ export function ProductsPage() {
               { value: 'todos', label: 'Todos' },
             ]}
           />
+          <Button
+            variant={lowOnly ? 'filled' : 'default'}
+            color="orange"
+            onClick={() => {
+              const p = new URLSearchParams(params);
+              if (lowOnly) p.delete('baixo');
+              else p.set('baixo', '1');
+              setParams(p, { replace: true });
+              setPage(1);
+            }}
+          >
+            Estoque baixo
+          </Button>
         </Group>
         {lowOnly && (
           <Alert color="orange" mb="md" withCloseButton onClose={() => (params.delete('baixo'), setParams(params, { replace: true }))}>

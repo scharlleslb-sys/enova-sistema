@@ -46,13 +46,10 @@ test('dados da empresa, logo, cor da marca, modelo de documento e alertas do In�
   await page.getByRole('button', { name: 'Cadastrar administrador' }).click();
   await expect(page.getByRole('heading', { name: 'Olá, Scharlles' })).toBeVisible();
 
-  // Alertas reais no Início
-  await expect(page.getByRole('link', { name: 'Dados da Empresa não cadastrados' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Nenhum backup feito' })).toBeVisible();
-  await page.screenshot({ path: 'test-results/10-inicio-alertas.png' });
-
-  // O alerta leva direto à aba Dados da Empresa
-  await page.getByRole('link', { name: 'Dados da Empresa não cadastrados' }).click();
+  // Início sem alertas (pedido do Scharlles); vai para Dados da Empresa pelo menu
+  await expect(page.getByRole('link', { name: 'Dados da Empresa não cadastrados' })).toHaveCount(0);
+  await page.getByLabel('Configurações').first().click();
+  await page.getByRole('tab', { name: 'Dados da Empresa' }).click();
   await expect(page.getByRole('tab', { name: 'Dados da Empresa', selected: true })).toBeVisible();
 
   // Validação: CNPJ inválido é recusado
@@ -106,11 +103,8 @@ test('dados da empresa, logo, cor da marca, modelo de documento e alertas do In�
   expect(bytes.length).toBeGreaterThan(2000);
   writeFileSync('test-results/14-modelo.pdf', bytes);
 
-  // No Início, o alerta da empresa some; o de backup continua
+  // Início mostra o nome da empresa cadastrada
   await page.getByLabel('Início').first().click();
-  await expect(page.getByRole('link', { name: 'Nenhum backup feito' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Dados da Empresa não cadastrados' })).toHaveCount(0);
-  await expect(page.getByRole('link', { name: 'Logo não cadastrada' })).toHaveCount(0);
   await expect(page.getByText('Enova Informática · situação atual do sistema.')).toBeVisible();
 
   // Tudo continua depois de reabrir: logo na tela de login e dados salvos

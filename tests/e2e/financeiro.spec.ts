@@ -122,11 +122,11 @@ test('financeiro: taxa do cartão, compra a prazo, conta vencida no painel, paga
 
   // Painel mostra o alerta e os indicadores
   await page.getByLabel('Início').first().click();
-  await expect(page.getByRole('link', { name: '1 conta(s) a pagar vencida(s)' })).toBeVisible();
   await expect(page.getByLabel('A pagar', { exact: true })).toContainText('R$ 660,00');
 
   // Pagar a luz fora do caixa (PIX da conta)
-  await page.getByRole('link', { name: '1 conta(s) a pagar vencida(s)' }).click();
+  await page.getByLabel('Financeiro').first().click();
+  await page.getByRole('tab', { name: 'Contas a pagar e a receber' }).click();
   await page.getByRole('button', { name: 'Quitar: conta 2' }).click();
   dlg = page.getByRole('dialog', { name: 'Pagar conta nº 2' });
   await dlg.getByText('Fora do caixa (conta bancária)').click();
