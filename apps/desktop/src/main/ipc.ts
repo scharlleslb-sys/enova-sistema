@@ -258,6 +258,7 @@ function buildRegistry(): Registry {
     'products.removePhoto': { access: 'session', handle: (input, { rt, ctx }) => rt.catalog.removeProductPhoto(ctx, input.id) },
     'products.photo': { access: 'session', handle: (input, { rt, ctx }) => rt.catalog.productPhoto(ctx, input.id) },
     'quotes.setDiscounts': { access: 'session', handle: (input, { rt, ctx }) => rt.payments.setDiscounts(ctx, input) },
+    'quotes.setPaymentTerms': { access: 'session', handle: (input, { rt, ctx }) => rt.payments.setPaymentTerms(ctx, input) },
     'quotes.decide': { access: 'session', handle: (input, { rt, ctx }) => rt.payments.decide(ctx, input) },
     'quotes.print': {
       access: 'session',

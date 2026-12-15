@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Alert,
   Badge,
@@ -33,6 +33,40 @@ import { call } from '../../lib/api';
 import { formatDateTime } from '../../lib/format';
 import { notify } from '../../lib/notify';
 import { useSession } from '../../lib/session';
+
+/** Formas/condições de pagamento do orçamento: saem no PDF e na mensagem de WhatsApp do orçamento. */
+function PaymentTermsField({ detail, editable, onSaved }: { detail: OsDetailDTO; editable: boolean; onSaved(): void }) {
+  const saved = detail.quote.paymentTerms ?? '';
+  const [text, setText] = useState(saved);
+  useEffect(() => setText(saved), [saved, detail.order.version]);
+  const save = useMutation({
+    mutationFn: () =>
+      call('quotes.setPaymentTerms', { orderId: detail.order.id, version: detail.order.version, paymentTerms: text || null }),
+    onSuccess: () => (onSaved(), notify.ok('Formas de pagamento salvas.')),
+    onError: notify.error,
+  });
+  return (
+    <Stack gap={6} mt="md" pt="sm" style={{ borderTop: '1px solid var(--mantine-color-gray-3)' }}>
+      <Textarea
+        label="Formas de pagamento"
+        description="Sai no PDF e no WhatsApp do orçamento. Pode mudar só para esta OS; apagar tudo e salvar volta ao texto padrão."
+        autosize
+        minRows={2}
+        maxLength={2000}
+        readOnly={!editable}
+        value={text}
+        onChange={(e) => setText(e.currentTarget.value)}
+      />
+      {editable && (
+        <Group justify="flex-end">
+          <Button size="xs" onClick={() => save.mutate()} disabled={text.trim() === saved} loading={save.isPending}>
+            Salvar formas de pagamento
+          </Button>
+        </Group>
+      )}
+    </Stack>
+  );
+}
 
 /** Composição do orçamento (descontos por grupo e geral) e decisão do cliente. */
 export function QuotePanel({ detail, editable, onChange }: { detail: OsDetailDTO; editable: boolean; onChange(): void }) {
@@ -142,6 +176,7 @@ export function QuotePanel({ detail, editable, onChange }: { detail: OsDetailDTO
           </Group>
         </Stack>
       </Group>
+      <PaymentTermsField detail={detail} editable={can('os.editar')} onSaved={onChange} />
       {discounts && <DiscountsModal detail={detail} onClose={() => setDiscounts(false)} onSaved={onChange} />}
       {decision && <DecisionModal detail={detail} decision={decision} onClose={() => setDecision(null)} onSaved={onChange} />}
     </Card>

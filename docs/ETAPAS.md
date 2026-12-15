@@ -379,3 +379,7 @@ Igual à Etapa 1 (`pnpm dev`). A migration `0001_dados_empresa` é aplicada auto
 
 ### Ajustes 0.3.14 (2026-12-15)
 - PDF do laudo da OS sem o quadro de serviços e peças (pedido do Scharlles): só identificação, defeito, avaliação visual e laudo.
+
+### Ajustes 0.3.15 (2026-12-15)
+- Orçamento: campo "Formas de pagamento" (texto). Sai no PDF do orçamento e na mensagem de WhatsApp do orçamento. Texto padrão (DEFAULT_PAYMENT_TERMS) com as regras do Scharlles: à vista PIX/dinheiro; crédito até 12x e débito com acréscimo da maquininha; peças pagas antes; peças+serviço no crédito pago antes; só serviço na entrega (pode pagar antes). Pode mudar por OS; apagar volta ao padrão. Alteração fica no histórico.
+- Migration 0018: coluna service_orders.payment_terms.

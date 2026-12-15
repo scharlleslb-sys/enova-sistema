@@ -72,6 +72,8 @@ export interface QuoteDTO extends OsTotalsDTO {
   customerName: string | null;
   channel: ApprovalChannel | null;
   note: string | null;
+  /** Formas/condições de pagamento informadas no orçamento. */
+  paymentTerms: string | null;
   /** Total no momento da aprovação/recusa. */
   decidedTotalCents: number | null;
 }
@@ -191,6 +193,15 @@ export function financialSummary(totalCents: number, payments: Pick<PaymentDTO, 
   return { totalCents, paidCents, balanceCents, creditCents, status };
 }
 
+/** Formas de pagamento padrão do orçamento (vale enquanto a OS não tiver um texto próprio). */
+export const DEFAULT_PAYMENT_TERMS =
+  'À vista: PIX ou dinheiro.\n' +
+  'Cartão de crédito: em até 12x, com acréscimo das taxas da maquininha.\n' +
+  'Cartão de débito: com acréscimo da taxa da maquininha.\n' +
+  'Quando é preciso comprar peças, o valor das peças é pago antes, para fazer a compra.\n' +
+  'Com peças e serviço pagos no cartão de crédito, o valor total é pago antes, para dar andamento à compra das peças.\n' +
+  'Só serviço: pagamento na entrega (se preferir, pode pagar antes).';
+
 // ---------- Operações ----------
 
 export const paymentSchemas = {
@@ -201,6 +212,7 @@ export const paymentSchemas = {
     products: discount,
     general: discount,
   }),
+  'quotes.setPaymentTerms': z.object({ orderId: id, version: z.number().int(), paymentTerms: optText(2000) }),
   'quotes.decide': z
     .object({
       orderId: id,
@@ -254,6 +266,7 @@ export const paymentSchemas = {
 
 export interface PaymentOutputs {
   'quotes.setDiscounts': QuoteDTO;
+  'quotes.setPaymentTerms': QuoteDTO;
   'quotes.decide': QuoteDTO;
   'quotes.print': { filePath: string };
   'paymentMethods.list': PaymentMethodDTO[];

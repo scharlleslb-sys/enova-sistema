@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import {
   companyInputSchema,
+  DEFAULT_PAYMENT_TERMS,
   computeQuote,
   customerInputSchema,
   equipmentInputSchema,
@@ -413,8 +414,22 @@ describe('pagamentos', () => {
       expect(env.pdf.last).toContain(t);
     await env.payments.receipt(ctx, p3.id);
     expect(env.pdf.last).toContain('ESTORNADO');
+    // Formas de pagamento do orçamento: saem no PDF e ficam no histórico
+    expect((await env.orders.get(ctx, os.id)).quote.paymentTerms).toBe(DEFAULT_PAYMENT_TERMS);
+    const ver = (await env.orders.get(ctx, os.id)).order.version;
+    const q = await env.payments.setPaymentTerms(
+      ctx,
+      schemas['quotes.setPaymentTerms'].parse({
+        orderId: os.id,
+        version: ver,
+        paymentTerms: 'PIX à vista com 5% de desconto\nCartão em até 3x',
+      }),
+    );
+    expect(q.paymentTerms).toBe('PIX à vista com 5% de desconto\nCartão em até 3x');
+    expect((await env.orders.get(ctx, os.id)).events.some((e) => e.summary === 'Alterou as formas de pagamento do orçamento.')).toBe(true);
     await env.payments.printQuote(ctx, os.id);
-    for (const t of ['Orçamento', 'Reparo de placa', 'Conector DC', 'Total final', 'R$ 400,00']) expect(env.pdf.last).toContain(t);
+    for (const t of ['Orçamento', 'Reparo de placa', 'Conector DC', 'Total final', 'R$ 400,00', 'Formas de pagamento', 'Cartão em até 3x'])
+      expect(env.pdf.last).toContain(t);
   });
 
   it('OS cancelada não recebe; formas de pagamento cadastráveis', async () => {

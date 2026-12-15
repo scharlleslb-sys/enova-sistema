@@ -18,6 +18,7 @@ import {
   type PaymentMethodDTO,
   type QuoteDiscounts,
   type QuoteDTO,
+  DEFAULT_PAYMENT_TERMS,
 } from '@enova/contracts';
 import { escapeHtml } from '@enova/documents';
 import type { ActorContext } from './context';
@@ -79,6 +80,7 @@ export function toQuoteDTO(o: OrderRecord, items: Pick<OsItemDTO, 'kind' | 'gros
     customerName: o.quoteCustomerName ?? null,
     channel: o.quoteChannel ?? null,
     note: o.quoteNote ?? null,
+    paymentTerms: o.paymentTerms ?? DEFAULT_PAYMENT_TERMS,
     decidedTotalCents: o.quoteDecidedTotalCents ?? null,
   };
 }
@@ -181,6 +183,25 @@ export class PaymentService {
   }
 
   // ---------------- Orçamento ----------------
+
+  /** Formas de pagamento do orçamento: texto livre, não muda valores nem a decisão do cliente. */
+  async setPaymentTerms(ctx: ActorContext, input: ParsedInput<'quotes.setPaymentTerms'>): Promise<QuoteDTO> {
+    requirePermission(ctx, 'os.editar');
+    const at = this.clock.now();
+    return this.uow.run(async (repos) => {
+      const o = await this.order(repos, input.orderId);
+      // Texto igual ao padrão não precisa ser gravado: a OS continua seguindo o padrão.
+      const value = input.paymentTerms === DEFAULT_PAYMENT_TERMS ? null : input.paymentTerms;
+      if ((o.paymentTerms ?? null) === value) return this.quoteOf(repos, o);
+      const saved = await repos.orders.update(o.id, input.version, { paymentTerms: value }, meta(ctx, at));
+      if (!saved) throw errors.conflict('Esta OS foi alterada por outra pessoa. Abra de novo e refaça a alteração.');
+      await this.event(repos, ctx, at, o.id, 'orcamento', 'Alterou as formas de pagamento do orçamento.', {
+        before: o.paymentTerms ?? DEFAULT_PAYMENT_TERMS,
+        after: value ?? DEFAULT_PAYMENT_TERMS,
+      });
+      return this.quoteOf(repos, saved);
+    });
+  }
 
   async setDiscounts(ctx: ActorContext, input: ParsedInput<'quotes.setDiscounts'>): Promise<QuoteDTO> {
     requirePermission(ctx, 'os.editar');
@@ -541,6 +562,7 @@ export class PaymentService {
           <tr class="grand"><th>Total final</th><td>${money(q.finalCents)}</td></tr>
         </table>
       </div>
+      ${q.paymentTerms ? `<div class="box"><h3>Formas de pagamento</h3><p>${escapeHtml(q.paymentTerms).replace(/\n/g, '<br/>')}</p></div>` : ''}
       ${decision}`;
     const issued = await this.documents.issue(ctx, {
       docType: 'orcamento',

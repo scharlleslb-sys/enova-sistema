@@ -427,6 +427,8 @@ export const serviceOrders = sqliteTable(
       enum: ['presencial', 'telefone', 'whatsapp', 'email', 'outro'],
     }),
     quoteNote: text('quote_note'),
+    /** Formas/condições de pagamento combinadas no orçamento (texto livre; sai no PDF e no WhatsApp). */
+    paymentTerms: text('payment_terms'),
     quoteDecidedTotalCents: integer('quote_decided_total_cents'),
     /** Quando as peças da OS saíram do estoque (Etapa 8). Depois disso, mudanças nas peças movimentam o estoque na hora. */
     stockConsumedAt: text('stock_consumed_at'),

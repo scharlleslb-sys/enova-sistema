@@ -60,6 +60,7 @@ class SqliteOrderRepository implements OrderRepository {
       quoteCustomerName: r.quoteCustomerName,
       quoteChannel: r.quoteChannel,
       quoteNote: r.quoteNote,
+      paymentTerms: r.paymentTerms,
       quoteDecidedTotalCents: r.quoteDecidedTotalCents,
       stockConsumedAt: date(r.stockConsumedAt),
       createdBy: r.createdBy,

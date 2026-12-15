@@ -333,6 +333,8 @@ export interface OrderQuoteFields {
   quoteCustomerName: string | null;
   quoteChannel: ApprovalChannel | null;
   quoteNote: string | null;
+  /** Formas/condições de pagamento do orçamento. */
+  paymentTerms?: string | null;
   quoteDecidedTotalCents: number | null;
   /** Etapa 8: quando as peças saíram do estoque. */
   stockConsumedAt: Date | null;
@@ -363,6 +365,7 @@ export type OrderPatch = Partial<
     | 'evaluationFeeCents'
     | 'cancelledAt'
     | 'cancelReason'
+    | 'paymentTerms'
   > &
     OrderQuoteFields
 >;

@@ -1,0 +1,1 @@
+ALTER TABLE `service_orders` ADD `payment_terms` text;

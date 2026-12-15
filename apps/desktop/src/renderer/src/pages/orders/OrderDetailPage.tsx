@@ -958,7 +958,9 @@ function osWhatsAppTemplates(d: OsDetailDTO, company: string | null): WhatsAppTe
       label: 'Orçamento',
       text:
         `Olá, ${first}!${from}\n\nO orçamento da OS nº ${o.number} (${eq}) ficou pronto:\n` +
-        `${items || '(sem itens lançados)'}\n\nTotal: ${formatMoney(d.quote.finalCents)}\n\nPodemos seguir com o serviço?`,
+        `${items || '(sem itens lançados)'}\n\nTotal: ${formatMoney(d.quote.finalCents)}` +
+        (d.quote.paymentTerms ? `\n\nFormas de pagamento:\n${d.quote.paymentTerms}` : '') +
+        `\n\nPodemos seguir com o serviço?`,
     },
     {
       key: 'retirada',
