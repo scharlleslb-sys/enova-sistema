@@ -10,7 +10,9 @@ const PORT = 18455;
 
 async function launch(): Promise<{ app: ElectronApplication; page: Page }> {
   const app = await electron.launch({
-    args: [appDir, ...(process.platform === 'linux' ? ['--no-sandbox'] : [])],
+    // "enova-celular" aponta para este computador, mas o navegador o trata como no celular
+    // (http numa rede, página não segura), igual a http://192.168.x.x.
+    args: [appDir, '--host-resolver-rules=MAP enova-celular 127.0.0.1', ...(process.platform === 'linux' ? ['--no-sandbox'] : [])],
     env: { ...process.env, ENOVA_DATA_DIR: join(base, 'dados'), ENOVA_USER_DATA: join(base, 'perfil'), ELECTRON_RENDERER_URL: '' },
   });
   const page = await app.firstWindow();
@@ -55,10 +57,11 @@ test('celular no Wi-Fi da loja: login, abrir OS com fotos, consultar e incluir f
     w.webContents.setUserAgent(
       'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36',
     );
-    void w.loadURL(`http://127.0.0.1:${port}/`);
+    void w.loadURL(`http://enova-celular:${port}/`);
   }, PORT);
   const m = await opened;
   await m.waitForLoadState('domcontentloaded');
+  expect(await m.evaluate(() => window.isSecureContext)).toBe(false);
   await m.getByLabel('Usuário ou e-mail').fill('admin');
   await m.getByLabel('Senha').fill('1234');
   await m.getByRole('button', { name: 'Entrar' }).click();
@@ -112,6 +115,12 @@ test('celular no Wi-Fi da loja: login, abrir OS com fotos, consultar e incluir f
   await expect(m.getByText('Bruna Celular').first()).toBeVisible();
   await m.waitForTimeout(500);
   await m.screenshot({ path: 'test-results/93-celular-lista.png' });
+  // Abrir a OS pela lista e mudar o status pelo celular
+  await m.getByText('OS nº 1').click();
+  await expect(m.getByRole('heading', { name: 'OS nº 1' })).toBeVisible();
+  await m.getByRole('button', { name: 'Em avaliação' }).click();
+  await m.getByRole('dialog', { name: 'Mudar status da OS nº 1' }).getByRole('button', { name: 'Confirmar' }).click();
+  await expect(m.getByText('OS nº 1: Em avaliação.')).toBeVisible();
 
   // O computador vê a OS aberta pelo celular
   await page.getByLabel('Ordens de Serviço').first().click();

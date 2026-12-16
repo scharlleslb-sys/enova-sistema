@@ -135,7 +135,46 @@ async function desktopOp(name: string): Promise<Result<unknown>> {
   }
 }
 
+/**
+ * Pelo endereço da rede (http://192.168…) o Chrome não libera algumas funções que só existem em
+ * páginas "seguras" (https). Sem elas a tela ficava em branco; aqui ficam versões equivalentes.
+ */
+function polyfillInsecureContext(): void {
+  if (typeof crypto.randomUUID !== 'function') {
+    Object.defineProperty(crypto, 'randomUUID', {
+      configurable: true,
+      value: () => {
+        const b = crypto.getRandomValues(new Uint8Array(16));
+        b[6] = (b[6]! & 0x0f) | 0x40;
+        b[8] = (b[8]! & 0x3f) | 0x80;
+        const h = Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+        return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+      },
+    });
+  }
+  if (!navigator.clipboard) {
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: async (text: string) => {
+          const t = document.createElement('textarea');
+          t.value = text;
+          t.setAttribute('readonly', '');
+          t.style.position = 'fixed';
+          t.style.opacity = '0';
+          document.body.appendChild(t);
+          t.select();
+          const ok = document.execCommand('copy');
+          t.remove();
+          if (!ok) throw new Error('Não foi possível copiar.');
+        },
+      },
+    });
+  }
+}
+
 export function installMobileBridge(): void {
+  polyfillInsecureContext();
   window.enovaMobile = true;
   (window as unknown as { enova: unknown }).enova = {
     call: (name: string, input?: unknown) => post(name, input),

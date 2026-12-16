@@ -421,3 +421,6 @@ Igual à Etapa 1 (`pnpm dev`). A migration `0001_dados_empresa` é aplicada auto
 - Fotos pela câmera/galeria (reduzidas a 2400 px) e anexos: enviados para uma pasta temporária e referenciados como `celular:<id>`; o celular nunca pode passar caminhos do computador. Backup, importação, atualizações e config do celular são bloqueados pelo celular.
 - PDFs gerados a partir do celular são baixados no celular (link aleatório válido por 15 min), não abrem no computador.
 - Atalho na tela inicial (manifest + ícone). Firewall do Windows pode pedir permissão em "Redes privadas" na primeira vez.
+
+### Correção 0.4.1 (2026-12-16)
+- Celular: a OS abria em branco pelo endereço da rede (http://192.168…), porque o Chrome não libera crypto.randomUUID e a área de transferência fora de https. A ponte do celular agora traz versões equivalentes. O e2e passa a abrir o celular por um endereço não seguro (enova-celular).
