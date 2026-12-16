@@ -424,3 +424,6 @@ Igual à Etapa 1 (`pnpm dev`). A migration `0001_dados_empresa` é aplicada auto
 
 ### Correção 0.4.1 (2026-12-16)
 - Celular: a OS abria em branco pelo endereço da rede (http://192.168…), porque o Chrome não libera crypto.randomUUID e a área de transferência fora de https. A ponte do celular agora traz versões equivalentes. O e2e passa a abrir o celular por um endereço não seguro (enova-celular).
+
+### Ajuste 0.4.2 (2026-12-16)
+- Fotos podem ser incluídas em OS encerrada (entregue, recusada ou cancelada), no computador e no celular. Editar ou excluir fotos de OS encerrada continua bloqueado.

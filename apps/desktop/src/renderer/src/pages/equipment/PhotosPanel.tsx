@@ -23,12 +23,15 @@ export function PhotosPanel({
   orderId,
   photos,
   editable,
+  canAdd = editable,
 }: {
   equipmentId: string;
   /** Quando informado, as fotos novas ficam ligadas à OS. */
   orderId?: string;
   photos: PhotoDTO[];
   editable: boolean;
+  /** Incluir fotos novas (liberado também em OS encerrada). Padrão: igual a editable. */
+  canAdd?: boolean;
 }) {
   const qc = useQueryClient();
   const [picked, setPicked] = useState<Picked[] | null>(null);
@@ -93,7 +96,7 @@ export function PhotosPanel({
               Relatório fotográfico
             </Button>
           )}
-          {editable && (
+          {canAdd && (
             <Button size="xs" leftSection={<IconPhotoPlus size={14} />} onClick={choose}>
               Adicionar fotos
             </Button>
@@ -103,7 +106,7 @@ export function PhotosPanel({
 
       {!photos.length ? (
         <Text size="sm" c="dimmed">
-          Nenhuma foto. {editable ? 'Use “Adicionar fotos” para escolher arquivos do computador.' : ''}
+          Nenhuma foto. {canAdd ? 'Use “Adicionar fotos” para escolher arquivos do computador.' : ''}
         </Text>
       ) : (
         <Stack gap="lg">

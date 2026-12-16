@@ -294,7 +294,13 @@ export function OrderDetailPage() {
           <InspectionCard detail={d} />
         </Tabs.Panel>
         <Tabs.Panel value="fotos">
-          <PhotosPanel equipmentId={d.equipment.id} orderId={o.id} photos={d.photos} editable={!final && session.can('os.editar')} />
+          <PhotosPanel
+            equipmentId={d.equipment.id}
+            orderId={o.id}
+            photos={d.photos}
+            editable={!final && session.can('os.editar')}
+            canAdd={session.can('os.editar')}
+          />
         </Tabs.Panel>
         <Tabs.Panel value="anexos">
           <AttachmentsPanel orderId={o.id} attachments={d.attachments} editable={session.can('os.editar')} />

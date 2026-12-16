@@ -276,6 +276,9 @@ describe('ordens de serviço', () => {
     expect(photos[0]!.serviceOrderId).toBe(os.id);
     expect((await env.orders.get(ctx, os.id)).photos).toHaveLength(1);
     expect((await env.equipment.get(ctx, e.id)).photos).toHaveLength(1);
+    // OS encerrada (cancelada) ainda aceita fotos novas
+    const late = await env.orders.addPhotos(ctx, { id: os2.id, filePaths: ['/b.jpg'], category: 'completo', description: 'Na saída' });
+    expect(late[0]!.serviceOrderId).toBe(os2.id);
     // equipamento com OS não pode ser excluído
     expect(await code(env.equipment.remove(ctx, e.id))).toBe('INVALID_STATE');
   });

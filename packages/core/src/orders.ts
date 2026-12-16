@@ -371,8 +371,8 @@ export class OrderService {
 
   async addPhotos(ctx: ActorContext, input: ParsedInput<'orders.addPhotos'>): Promise<PhotoDTO[]> {
     requirePermission(ctx, 'os.editar');
+    // Fotos podem entrar mesmo depois da entrega (ex.: registro do equipamento na saída).
     const r = await this.mustGet(this.uow.read, input.id);
-    if (FINAL.includes(r.status)) throw errors.invalidState('Esta OS está encerrada.');
     const photos = await this.equipment.storePhotos(
       ctx,
       {
