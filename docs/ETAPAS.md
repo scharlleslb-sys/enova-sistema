@@ -414,3 +414,10 @@ Igual à Etapa 1 (`pnpm dev`). A migration `0001_dados_empresa` é aplicada auto
 - OS › Pagamentos: "Emitir NFS-e" abre o Emissor Nacional (https://www.nfse.gov.br/EmissorNacional, login gov.br) e mostra os dados para copiar (tomador, endereço, descrição, valor dos serviços com descontos, total).
 - Número e data da nota ficam na OS (nfse_number, nfse_issued_on; migration 0020) e no histórico. Anexos aceitam .xml.
 - Emissão automática pela API nacional exige certificado A1: fica para depois (o Scharlles escolheu fazer sem certificado).
+
+### Versão 0.4.0 (2026-12-16) — ENOVA no celular (Wi-Fi da loja)
+- Configurações › Celular (admin liga/desliga, porta padrão 8455): o ENOVA do computador atende o navegador do celular pela rede local (só IPs privados), com o mesmo login e as mesmas regras (mesmo despachante das operações da janela, `dispatch` em main/ipc.ts).
+- Tela do celular = a mesma tela do computador (renderer/mobile.html) com ponte por HTTP (`src/mobile/bridge.ts`) e menu próprio (`MobileShell`): lista de OS em cartões, abrir OS (mesmo assistente), consultar OS, clientes e equipamentos.
+- Fotos pela câmera/galeria (reduzidas a 2400 px) e anexos: enviados para uma pasta temporária e referenciados como `celular:<id>`; o celular nunca pode passar caminhos do computador. Backup, importação, atualizações e config do celular são bloqueados pelo celular.
+- PDFs gerados a partir do celular são baixados no celular (link aleatório válido por 15 min), não abrem no computador.
+- Atalho na tela inicial (manifest + ícone). Firewall do Windows pode pedir permissão em "Redes privadas" na primeira vez.

@@ -1,0 +1,13 @@
+{
+  "name": "ENOVA — Ordens de Serviço",
+  "short_name": "ENOVA",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#F4F6F8",
+  "theme_color": "#006359",
+  "lang": "pt-BR",
+  "icons": [
+    { "src": "icone-celular.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icone-celular-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

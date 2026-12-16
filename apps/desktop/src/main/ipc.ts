@@ -1,4 +1,5 @@
 import { app, dialog, ipcMain, shell, type BrowserWindow } from 'electron';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { cp, readdir, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
@@ -14,12 +15,44 @@ import { previewImage } from './adapters';
 import { log } from './log';
 import { checkForUpdates, downloadUpdate, installUpdate, updateStatus } from './updater';
 import { previewShImport, runShImport } from './shoficina';
+import { mobileStatus, saveMobileSettings } from './mobile-server';
+
+/**
+ * Arquivos que uma operação quer mostrar (PDF gerado, anexo). No computador abrem no Windows;
+ * quando a operação veio do celular, vão para a lista e o celular baixa cada um.
+ */
+export interface FileSink {
+  files: string[];
+}
+export const fileSink = new AsyncLocalStorage<FileSink>();
+
+async function openFile(filePath: string): Promise<string> {
+  const sink = fileSink.getStore();
+  if (sink) {
+    sink.files.push(filePath);
+    return '';
+  }
+  return shell.openPath(filePath);
+}
+
+function revealFile(filePath: string): void {
+  const sink = fileSink.getStore();
+  if (sink) sink.files.push(filePath);
+  else shell.showItemInFolder(filePath);
+}
 
 type Access = 'public' | 'session';
 
+/** Onde fica o token da sessão: a janela do Windows (SessionStore) ou uma requisição do celular. */
+export interface TokenStore {
+  get(): string | null;
+  set(token: string, persist: boolean): void;
+  clear(): void;
+}
+
 interface HandlerEnv {
   rt: Runtime;
-  store: SessionStore;
+  store: TokenStore;
   ctx: ActorContext;
 }
 
@@ -40,6 +73,29 @@ const afterReply = (fn: () => Promise<void>) => setTimeout(() => void fn(), 300)
 function buildRegistry(): Registry {
   return {
     'updates.status': { access: 'session', handle: async () => updateStatus() },
+    'mobile.status': {
+      access: 'session',
+      handle: async (_i, { rt, ctx }) => {
+        requirePermission(ctx, 'configuracoes.visualizar');
+        return mobileStatus(rt);
+      },
+    },
+    'mobile.configure': {
+      access: 'session',
+      handle: async (i, { rt, ctx }) => {
+        if (ctx.role !== 'admin') throw errors.forbidden('Só o administrador liga ou desliga o acesso pelo celular.');
+        const st = await saveMobileSettings(rt, { actorId: ctx.userId, deviceId: ctx.deviceId }, i.enabled, i.port);
+        await rt.uow.run((repos) =>
+          recordAudit(repos, ctx, new Date(), {
+            action: 'configuracoes.celular',
+            entity: 'settings',
+            entityId: 'mobile',
+            summary: i.enabled ? `Ligou o acesso pelo celular (porta ${i.port}).` : 'Desligou o acesso pelo celular.',
+          }),
+        );
+        return st;
+      },
+    },
     'updates.check': { access: 'session', handle: () => checkForUpdates() },
     'updates.download': {
       access: 'session',
@@ -68,7 +124,7 @@ function buildRegistry(): Registry {
       access: 'session',
       handle: async (i, { rt }) => {
         if (!i.path.startsWith(rt.dataDir)) throw errors.forbidden();
-        await shell.openPath(i.path);
+        await openFile(i.path);
         return { ok: true as const };
       },
     },
@@ -197,7 +253,7 @@ function buildRegistry(): Registry {
         const bytes = await rt.documents.preview(ctx);
         const filePath = join(tmpdir(), `ENOVA-modelo-${Date.now()}.pdf`);
         await writeFile(filePath, bytes);
-        await shell.openPath(filePath);
+        await openFile(filePath);
         return { filePath };
       },
     },
@@ -237,7 +293,7 @@ function buildRegistry(): Registry {
       access: 'session',
       handle: async (input, { rt, ctx }) => {
         const filePath = rt.files.absolute(await rt.orders.attachmentPath(ctx, input.id));
-        const err = await shell.openPath(filePath);
+        const err = await openFile(filePath);
         if (err) throw errors.invalidState(`O Windows não conseguiu abrir o arquivo: ${err}`);
         return { filePath };
       },
@@ -268,8 +324,8 @@ function buildRegistry(): Registry {
       handle: async (input, { rt, ctx }) => {
         const issued = await rt.payments.printQuote(ctx, input.orderId);
         const filePath = rt.files.absolute(issued.relativePath);
-        if (input.reveal) shell.showItemInFolder(filePath);
-        else await shell.openPath(filePath);
+        if (input.reveal) revealFile(filePath);
+        else await openFile(filePath);
         return { filePath };
       },
     },
@@ -287,7 +343,7 @@ function buildRegistry(): Registry {
       handle: async (input, { rt, ctx }) => {
         const issued = await rt.payments.receipt(ctx, input.id);
         const filePath = rt.files.absolute(issued.relativePath);
-        await shell.openPath(filePath);
+        await openFile(filePath);
         return { filePath };
       },
     },
@@ -306,7 +362,7 @@ function buildRegistry(): Registry {
       handle: async (input, { rt, ctx }) => {
         const issued = await rt.finance.reportPdf(ctx, input);
         const filePath = rt.files.absolute(issued.relativePath);
-        await shell.openPath(filePath);
+        await openFile(filePath);
         return { filePath };
       },
     },
@@ -332,8 +388,8 @@ function buildRegistry(): Registry {
       handle: async (input, { rt, ctx }) => {
         const issued = await rt.aftersales.reportPdf(ctx, input.id);
         const filePath = rt.files.absolute(issued.relativePath);
-        if (input.reveal) shell.showItemInFolder(filePath);
-        else await shell.openPath(filePath);
+        if (input.reveal) revealFile(filePath);
+        else await openFile(filePath);
         return { filePath };
       },
     },
@@ -352,7 +408,7 @@ function buildRegistry(): Registry {
       handle: async (input, { rt, ctx }) => {
         const issued = await rt.aftersales.warrantyPdf(ctx, input.id);
         const filePath = rt.files.absolute(issued.relativePath);
-        await shell.openPath(filePath);
+        await openFile(filePath);
         return { filePath };
       },
     },
@@ -363,7 +419,7 @@ function buildRegistry(): Registry {
       handle: async (input, { rt, ctx }) => {
         const issued = await rt.reports.pdf(ctx, input);
         const filePath = rt.files.absolute(issued.relativePath);
-        await shell.openPath(filePath);
+        await openFile(filePath);
         return { filePath };
       },
     },
@@ -372,7 +428,7 @@ function buildRegistry(): Registry {
       handle: async (input, { rt, ctx }) => {
         const saved = await rt.reports.csv(ctx, input);
         const filePath = rt.files.absolute(saved.relativePath);
-        await shell.openPath(filePath);
+        await openFile(filePath);
         return { filePath };
       },
     },
@@ -391,7 +447,7 @@ function buildRegistry(): Registry {
       handle: async (input, { rt, ctx }) => {
         const issued = await rt.cash.report(ctx, input.id);
         const filePath = rt.files.absolute(issued.relativePath);
-        await shell.openPath(filePath);
+        await openFile(filePath);
         return { filePath };
       },
     },
@@ -403,7 +459,7 @@ function buildRegistry(): Registry {
       handle: async (input, { rt, ctx }) => {
         const issued = await rt.orders.print(ctx, input.id);
         const filePath = rt.files.absolute(issued.relativePath);
-        await shell.openPath(filePath);
+        await openFile(filePath);
         return { filePath };
       },
     },
@@ -412,7 +468,7 @@ function buildRegistry(): Registry {
       handle: async (input, { rt, ctx }) => {
         const issued = await rt.orders.deliveryTerm(ctx, input.id);
         const filePath = rt.files.absolute(issued.relativePath);
-        await shell.openPath(filePath);
+        await openFile(filePath);
         return { filePath };
       },
     },
@@ -421,8 +477,8 @@ function buildRegistry(): Registry {
       handle: async (input, { rt, ctx }) => {
         const issued = await rt.orders.printReport(ctx, input.id);
         const filePath = rt.files.absolute(issued.relativePath);
-        if (input.reveal) shell.showItemInFolder(filePath);
-        else await shell.openPath(filePath);
+        if (input.reveal) revealFile(filePath);
+        else await openFile(filePath);
         return { filePath };
       },
     },
@@ -431,7 +487,7 @@ function buildRegistry(): Registry {
       handle: async (input, { rt, ctx }) => {
         const issued = await rt.equipment.photoReport(ctx, input.equipmentId);
         const filePath = rt.files.absolute(issued.relativePath);
-        await shell.openPath(filePath);
+        await openFile(filePath);
         return { filePath };
       },
     },
@@ -545,30 +601,49 @@ function toError(e: unknown): ErrorPayload {
   return { code: 'INTERNAL', message: 'Ocorreu um erro inesperado. Os detalhes foram registrados no log.' };
 }
 
-export function registerIpc(getRuntime: () => Runtime, store: SessionStore, getWindow: () => BrowserWindow | null): void {
-  const registry = buildRegistry();
+let sharedRegistry: Registry | null = null;
 
-  ipcMain.handle('enova:call', async (event, name: string, rawInput: unknown): Promise<Result<unknown>> => {
-    try {
-      if (event.senderFrame?.url && !isTrustedUrl(event.senderFrame.url)) throw errors.forbidden('Origem não autorizada.');
-      if (!Object.hasOwn(registry, name)) throw errors.validation(`Operação desconhecida: ${name}`);
-      const op = name as OperationName;
-      const def = registry[op] as Def<OperationName>;
-      const input = schemas[op].parse(rawInput) as ParsedInput<OperationName>;
-      const rt = getRuntime();
-      let ctx = null as unknown as ActorContext;
-      if (def.access === 'session') {
-        const resolved = await rt.auth.resolve(store.get());
-        if (resolved.locked && !def.always) throw errors.locked('Tela bloqueada por inatividade. Digite sua senha para continuar.');
-        if (resolved.session.user.mustChangePassword && !def.always) throw errors.forbidden('Troque sua senha antes de continuar.');
-        ctx = resolved.ctx;
-      }
-      const data = await def.handle(input, { rt, store, ctx });
-      return { ok: true, data };
-    } catch (e) {
-      if (e instanceof AppError && e.code === 'UNAUTHENTICATED') store.clear();
-      return { ok: false, error: toError(e) };
+/**
+ * Executa uma operação com as mesmas regras para a janela do Windows e para o celular:
+ * valida a entrada, confere a sessão (bloqueio, troca de senha) e chama o serviço.
+ */
+export async function dispatch(rt: Runtime, store: TokenStore, name: string, rawInput: unknown): Promise<Result<unknown>> {
+  const registry = (sharedRegistry ??= buildRegistry());
+  try {
+    if (!Object.hasOwn(registry, name)) throw errors.validation(`Operação desconhecida: ${name}`);
+    const op = name as OperationName;
+    const def = registry[op] as Def<OperationName>;
+    const input = schemas[op].parse(rawInput) as ParsedInput<OperationName>;
+    let ctx = null as unknown as ActorContext;
+    if (def.access === 'session') {
+      const resolved = await rt.auth.resolve(store.get());
+      if (resolved.locked && !def.always) throw errors.locked('Tela bloqueada por inatividade. Digite sua senha para continuar.');
+      if (resolved.session.user.mustChangePassword && !def.always) throw errors.forbidden('Troque sua senha antes de continuar.');
+      ctx = resolved.ctx;
     }
+    const data = await def.handle(input, { rt, store, ctx });
+    return { ok: true, data };
+  } catch (e) {
+    if (e instanceof AppError && e.code === 'UNAUTHENTICATED') store.clear();
+    return { ok: false, error: toError(e) };
+  }
+}
+
+/** Sessão já resolvida (para rotas do celular que não são operações, como envio de fotos). */
+export async function resolveSession(rt: Runtime, token: string | null): Promise<ActorContext> {
+  const resolved = await rt.auth.resolve(token);
+  if (resolved.locked) throw errors.locked('Sessão bloqueada por inatividade. Entre de novo.');
+  if (resolved.session.user.mustChangePassword) throw errors.forbidden('Troque sua senha no computador antes de usar o celular.');
+  return resolved.ctx;
+}
+
+export { toError };
+
+export function registerIpc(getRuntime: () => Runtime, store: SessionStore, getWindow: () => BrowserWindow | null): void {
+  ipcMain.handle('enova:call', async (event, name: string, rawInput: unknown): Promise<Result<unknown>> => {
+    if (event.senderFrame?.url && !isTrustedUrl(event.senderFrame.url))
+      return { ok: false, error: toError(errors.forbidden('Origem não autorizada.')) };
+    return dispatch(getRuntime(), store, name, rawInput);
   });
 
   // Operações que só existem no aplicativo Windows (janelas do sistema).

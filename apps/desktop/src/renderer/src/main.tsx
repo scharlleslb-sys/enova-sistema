@@ -23,7 +23,7 @@ function BrandedUi({ children }: { children: ReactNode }) {
   return (
     <MantineProvider theme={theme} defaultColorScheme="light">
       <ModalsProvider labels={{ confirm: 'Confirmar', cancel: 'Cancelar' }}>
-        <Notifications position="top-right" />
+        <Notifications position={window.enovaMobile ? 'top-center' : 'top-right'} />
         {children}
       </ModalsProvider>
     </MantineProvider>

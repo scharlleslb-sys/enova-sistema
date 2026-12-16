@@ -25,6 +25,7 @@ import {
   IconBuildingStore,
   IconCreditCard,
   IconDatabaseExport,
+  IconDeviceMobile,
   IconFolder,
   IconHistory,
   IconRestore,
@@ -36,6 +37,7 @@ import { CompanyTab } from './settings/CompanyTab';
 import { PaymentMethodsTab } from './settings/PaymentMethodsTab';
 import { ShImportTab } from './settings/ShImportTab';
 import { TextsTab } from './settings/TextsTab';
+import { MobileTab } from './settings/MobileTab';
 import type { BackupInspectDTO, SecuritySettingsDTO } from '@enova/contracts';
 import { call, desktop } from '../lib/api';
 import { formatBytes, formatDateTime } from '../lib/format';
@@ -50,6 +52,7 @@ export function SettingsPage() {
     can('configuracoes.visualizar') && { value: 'empresa', label: 'Dados da Empresa', icon: IconBuildingStore },
     can('configuracoes.visualizar') && { value: 'pagamentos', label: 'Formas de pagamento', icon: IconCreditCard },
     can('configuracoes.visualizar') && { value: 'textos', label: 'Textos padrão', icon: IconTextCaption },
+    can('configuracoes.visualizar') && { value: 'celular', label: 'Celular', icon: IconDeviceMobile },
     can('configuracoes.visualizar') && { value: 'seguranca', label: 'Segurança', icon: IconShieldLock },
     (can('backup.executar') || can('backup.restaurar')) && { value: 'backup', label: 'Backup', icon: IconDatabaseExport },
     can('configuracoes.visualizar') && { value: 'dados', label: 'Pasta de dados', icon: IconFolder },
@@ -87,6 +90,9 @@ export function SettingsPage() {
         </Tabs.Panel>
         <Tabs.Panel value="textos">
           <TextsTab />
+        </Tabs.Panel>
+        <Tabs.Panel value="celular">
+          <MobileTab />
         </Tabs.Panel>
         <Tabs.Panel value="seguranca">
           <SecurityTab />

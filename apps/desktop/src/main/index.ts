@@ -6,6 +6,7 @@ import { registerIpc, setDevServerUrl } from './ipc';
 import { log, setLogDir } from './log';
 import { startRuntime, type Runtime } from './runtime';
 import { SessionStore } from './session-store';
+import { startMobileServer, stopMobileServer } from './mobile-server';
 
 let mainWindow: BrowserWindow | null = null;
 let runtime: Runtime | null = null;
@@ -98,9 +99,11 @@ async function main(): Promise<void> {
     () => mainWindow,
   );
   mainWindow = createWindow();
+  void startMobileServer(() => runtime!);
 
   app.on('window-all-closed', () => app.quit());
   app.on('before-quit', () => {
+    void stopMobileServer();
     try {
       runtime?.close();
     } catch {

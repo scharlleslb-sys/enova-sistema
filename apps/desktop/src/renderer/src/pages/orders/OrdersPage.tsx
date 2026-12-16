@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, Button, Card, Chip, Group, Loader, Pagination, SegmentedControl, Table, Text, TextInput } from '@mantine/core';
+import { Alert, Button, Card, Chip, Group, Loader, Pagination, SegmentedControl, Stack, Table, Text, TextInput } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import { IconPlus, IconSearch } from '@tabler/icons-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -169,56 +169,80 @@ export function OrdersPage() {
           </Text>
         ) : (
           <>
-            <Table highlightOnHover verticalSpacing="sm">
-              <Table.Thead>
-                <Table.Tr>
-                  <Table.Th>Nº</Table.Th>
-                  <Table.Th>Status</Table.Th>
-                  <Table.Th>Cliente</Table.Th>
-                  <Table.Th>Equipamento</Table.Th>
-                  <Table.Th>Entrada</Table.Th>
-                  <Table.Th>Saída</Table.Th>
-                  <Table.Th>Sem mudança</Table.Th>
-                </Table.Tr>
-              </Table.Thead>
-              <Table.Tbody>
+            {window.enovaMobile ? (
+              <Stack gap="xs">
                 {list.data.items.map((o) => (
-                  <Table.Tr key={o.id} style={{ cursor: 'pointer' }} onClick={() => navigate(`/os/${o.id}`)}>
-                    <Table.Td fw={700}>{o.number}</Table.Td>
-                    <Table.Td>
-                      <OsStatusBadge status={o.status} />
-                    </Table.Td>
-                    <Table.Td>
-                      <Text size="sm" fw={500}>
-                        {o.customerName}
-                      </Text>
-                      {o.customerPhone && (
-                        <Text size="xs" c="dimmed">
-                          {formatPhone(o.customerPhone)}
-                        </Text>
-                      )}
-                    </Table.Td>
-                    <Table.Td>
-                      <Text size="sm">{o.equipmentLabel}</Text>
-                      <Text size="xs" c="dimmed" lineClamp={1} maw={320}>
-                        {o.reportedDefect}
-                      </Text>
-                    </Table.Td>
-                    <Table.Td>{formatDateTime(o.enteredAt)}</Table.Td>
-                    <Table.Td>{o.leftAt ? formatDateTime(o.leftAt) : '—'}</Table.Td>
-                    <Table.Td>
-                      {FINAL.includes(o.status) ? (
-                        '—'
-                      ) : (
-                        <Text size="sm" c={o.daysSinceChange >= 7 ? 'orange.8' : undefined} fw={o.daysSinceChange >= 7 ? 600 : undefined}>
-                          {o.daysSinceChange === 0 ? 'hoje' : `${o.daysSinceChange} dia(s)`}
-                        </Text>
-                      )}
-                    </Table.Td>
-                  </Table.Tr>
+                  <Card key={o.id} withBorder padding="sm" style={{ cursor: 'pointer' }} onClick={() => navigate(`/os/${o.id}`)}>
+                    <Group justify="space-between" wrap="nowrap" mb={4}>
+                      <Text fw={700}>OS nº {o.number}</Text>
+                      <OsStatusBadge status={o.status} size="sm" />
+                    </Group>
+                    <Text size="sm" fw={500}>
+                      {o.customerName}
+                    </Text>
+                    <Text size="sm">{o.equipmentLabel}</Text>
+                    <Text size="xs" c="dimmed" lineClamp={1}>
+                      {o.reportedDefect}
+                    </Text>
+                    <Text size="xs" c="dimmed" mt={4}>
+                      Entrada {formatDateTime(o.enteredAt)}
+                      {o.leftAt ? ` · Saída ${formatDateTime(o.leftAt)}` : ''}
+                    </Text>
+                  </Card>
                 ))}
-              </Table.Tbody>
-            </Table>
+              </Stack>
+            ) : (
+              <Table highlightOnHover verticalSpacing="sm">
+                <Table.Thead>
+                  <Table.Tr>
+                    <Table.Th>Nº</Table.Th>
+                    <Table.Th>Status</Table.Th>
+                    <Table.Th>Cliente</Table.Th>
+                    <Table.Th>Equipamento</Table.Th>
+                    <Table.Th>Entrada</Table.Th>
+                    <Table.Th>Saída</Table.Th>
+                    <Table.Th>Sem mudança</Table.Th>
+                  </Table.Tr>
+                </Table.Thead>
+                <Table.Tbody>
+                  {list.data.items.map((o) => (
+                    <Table.Tr key={o.id} style={{ cursor: 'pointer' }} onClick={() => navigate(`/os/${o.id}`)}>
+                      <Table.Td fw={700}>{o.number}</Table.Td>
+                      <Table.Td>
+                        <OsStatusBadge status={o.status} />
+                      </Table.Td>
+                      <Table.Td>
+                        <Text size="sm" fw={500}>
+                          {o.customerName}
+                        </Text>
+                        {o.customerPhone && (
+                          <Text size="xs" c="dimmed">
+                            {formatPhone(o.customerPhone)}
+                          </Text>
+                        )}
+                      </Table.Td>
+                      <Table.Td>
+                        <Text size="sm">{o.equipmentLabel}</Text>
+                        <Text size="xs" c="dimmed" lineClamp={1} maw={320}>
+                          {o.reportedDefect}
+                        </Text>
+                      </Table.Td>
+                      <Table.Td>{formatDateTime(o.enteredAt)}</Table.Td>
+                      <Table.Td>{o.leftAt ? formatDateTime(o.leftAt) : '—'}</Table.Td>
+                      <Table.Td>
+                        {FINAL.includes(o.status) ? (
+                          '—'
+                        ) : (
+                          <Text size="sm" c={o.daysSinceChange >= 7 ? 'orange.8' : undefined} fw={o.daysSinceChange >= 7 ? 600 : undefined}>
+                            {o.daysSinceChange === 0 ? 'hoje' : `${o.daysSinceChange} dia(s)`}
+                          </Text>
+                        )}
+                      </Table.Td>
+                    </Table.Tr>
+                  ))}
+                </Table.Tbody>
+              </Table>
+            )}
             <Group justify="space-between" mt="md">
               <Text size="sm" c="dimmed">
                 {list.data.total} OS

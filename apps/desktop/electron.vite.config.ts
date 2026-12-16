@@ -15,5 +15,14 @@ export default defineConfig({
   renderer: {
     resolve: { alias: { '@renderer': resolve(import.meta.dirname, 'src/renderer/src') } },
     plugins: [react()],
+    build: {
+      rollupOptions: {
+        input: {
+          index: resolve(import.meta.dirname, 'src/renderer/index.html'),
+          // Tela do celular (servida pelo ENOVA na rede da loja).
+          mobile: resolve(import.meta.dirname, 'src/renderer/mobile.html'),
+        },
+      },
+    },
   },
 });

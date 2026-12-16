@@ -6,6 +6,7 @@ import { LoginScreen } from './screens/LoginScreen';
 import { LockScreen } from './screens/LockScreen';
 import { ChangePasswordScreen } from './screens/ChangePasswordScreen';
 import { Shell } from './Shell';
+import { MobileShell } from './mobile/MobileShell';
 
 export function App() {
   const { loading, status, session } = useSession();
@@ -22,9 +23,5 @@ export function App() {
   if (session.locked) return <LockScreen />;
   if (session.user.mustChangePassword) return <ChangePasswordScreen forced />;
 
-  return (
-    <HashRouter>
-      <Shell />
-    </HashRouter>
-  );
+  return <HashRouter>{window.enovaMobile ? <MobileShell /> : <Shell />}</HashRouter>;
 }
