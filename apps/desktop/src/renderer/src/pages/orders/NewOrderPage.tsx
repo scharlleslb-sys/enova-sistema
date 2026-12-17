@@ -54,6 +54,51 @@ interface PhotoBatch {
   description: string;
 }
 
+/**
+ * Rascunho da OS em abertura. No celular o navegador recarrega a página quando o técnico sai
+ * do app (ou abre a câmera); o rascunho volta tudo como estava.
+ */
+const DRAFT_KEY = 'enova-rascunho-nova-os';
+interface Draft {
+  step: number;
+  customerId: string | null;
+  equipmentId: string | null;
+  defect: string;
+  notes: string;
+  condition: GeneralCondition | null;
+  items: Marks;
+  accessories: Marks;
+  inspectionNotes: string;
+  batches: PhotoBatch[];
+}
+function readDraft(): Draft | null {
+  try {
+    const raw = localStorage.getItem(DRAFT_KEY);
+    return raw ? (JSON.parse(raw) as Draft) : null;
+  } catch {
+    return null;
+  }
+}
+function writeDraft(d: Draft) {
+  try {
+    localStorage.setItem(DRAFT_KEY, JSON.stringify(d));
+  } catch {
+    // Sem espaço: guarda sem as miniaturas das fotos.
+    try {
+      localStorage.setItem(DRAFT_KEY, JSON.stringify({ ...d, batches: [] }));
+    } catch {
+      /* sem armazenamento disponível */
+    }
+  }
+}
+const clearDraft = () => {
+  try {
+    localStorage.removeItem(DRAFT_KEY);
+  } catch {
+    /* nada */
+  }
+};
+
 const STEPS = ['Cliente', 'Equipamento', 'Defeito relatado', 'Avaliação e acessórios', 'Fotos', 'Confirmar'];
 
 /** Abertura guiada da OS (entrada do equipamento). */
@@ -62,17 +107,20 @@ export function NewOrderPage() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const [params] = useSearchParams();
-  const [step, setStep] = useState(0);
-  const [customerId, setCustomerId] = useState<string | null>(params.get('cliente'));
+  // Vindo da ficha do cliente/equipamento começa do zero; senão retoma o rascunho, se houver.
+  const [draft] = useState(() => (params.get('cliente') ? null : readDraft()));
+  const [restored, setRestored] = useState(!!draft);
+  const [step, setStep] = useState(draft?.step ?? 0);
+  const [customerId, setCustomerId] = useState<string | null>(draft ? draft.customerId : params.get('cliente'));
   const [customerName, setCustomerName] = useState<string | undefined>();
-  const [equipmentId, setEquipmentId] = useState<string | null>(params.get('equipamento'));
-  const [defect, setDefect] = useState('');
-  const [notes, setNotes] = useState('');
-  const [condition, setCondition] = useState<GeneralCondition | null>(null);
-  const [items, setItems] = useState<Marks>({});
-  const [accessories, setAccessories] = useState<Marks>({});
-  const [inspectionNotes, setInspectionNotes] = useState('');
-  const [batches, setBatches] = useState<PhotoBatch[]>([]);
+  const [equipmentId, setEquipmentId] = useState<string | null>(draft ? draft.equipmentId : params.get('equipamento'));
+  const [defect, setDefect] = useState(draft?.defect ?? '');
+  const [notes, setNotes] = useState(draft?.notes ?? '');
+  const [condition, setCondition] = useState<GeneralCondition | null>(draft?.condition ?? null);
+  const [items, setItems] = useState<Marks>(draft?.items ?? {});
+  const [accessories, setAccessories] = useState<Marks>(draft?.accessories ?? {});
+  const [inspectionNotes, setInspectionNotes] = useState(draft?.inspectionNotes ?? '');
+  const [batches, setBatches] = useState<PhotoBatch[]>(draft?.batches ?? []);
   const [saving, setSaving] = useState(false);
   const [custOpen, custForm] = useDisclosure(false);
   const [eqOpen, eqForm] = useDisclosure(false);
@@ -91,8 +139,31 @@ export function NewOrderPage() {
   useEffect(() => {
     if (customer.data) setCustomerName(customer.data.customer.name);
   }, [customer.data]);
+  useEffect(() => {
+    const empty = !customerId && !equipmentId && !defect && !notes && !condition && !inspectionNotes && !batches.length && step === 0;
+    if (empty) clearDraft();
+    else writeDraft({ step, customerId, equipmentId, defect, notes, condition, items, accessories, inspectionNotes, batches });
+  }, [step, customerId, equipmentId, defect, notes, condition, items, accessories, inspectionNotes, batches]);
+
+  const startOver = () => {
+    clearDraft();
+    setRestored(false);
+    setStep(0);
+    setCustomerId(null);
+    setCustomerName(undefined);
+    setEquipmentId(null);
+    setDefect('');
+    setNotes('');
+    setCondition(null);
+    setItems({});
+    setAccessories({});
+    setInspectionNotes('');
+    setBatches([]);
+  };
+
   // Se vier com cliente e equipamento escolhidos (da ficha), começa no defeito.
   useEffect(() => {
+    if (draft) return;
     if (params.get('cliente') && params.get('equipamento')) setStep(2);
     else if (params.get('cliente')) setStep(1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -163,6 +234,7 @@ export function NewOrderPage() {
       void qc.invalidateQueries({ queryKey: ['dashboard'] });
       void qc.invalidateQueries({ queryKey: ['customer'] });
       void qc.invalidateQueries({ queryKey: ['equipment'] });
+      clearDraft();
       notify.ok(`OS nº ${os.number} aberta.${photoError ? ' Algumas fotos não foram salvas; adicione de novo na OS.' : ''}`);
       navigate(`/os/${os.id}`);
     } catch (e) {
@@ -179,6 +251,16 @@ export function NewOrderPage() {
   return (
     <>
       <PageHeader title="Nova Ordem de Serviço" description="Entrada do equipamento, passo a passo." />
+      {restored && (
+        <Alert color="green" mb="md" withCloseButton onClose={() => setRestored(false)} title="OS em andamento recuperada">
+          <Group justify="space-between" gap="xs">
+            <Text size="sm">Continuamos de onde você parou.</Text>
+            <Button size="xs" variant="default" onClick={startOver}>
+              Começar do zero
+            </Button>
+          </Group>
+        </Alert>
+      )}
       <Card>
         <Stepper active={step} onStepClick={(s) => s < step && setStep(s)} size="sm" mb="lg" allowNextStepsSelect={false}>
           {STEPS.map((label) => (

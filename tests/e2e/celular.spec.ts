@@ -94,7 +94,12 @@ test('celular no Wi-Fi da loja: login, abrir OS com fotos, consultar e incluir f
   await (await chooser).setFiles([foto1, foto2]);
   await expect(m.locator('img[src^="data:image/jpeg"]')).toHaveCount(2);
   await m.screenshot({ path: 'test-results/91-celular-fotos.png' });
+  // O navegador do celular recarrega a página ao sair do app: a OS em andamento volta como estava.
+  await m.reload();
+  await expect(m.getByText('OS em andamento recuperada')).toBeVisible();
+  await expect(m.locator('img[src^="data:image/jpeg"]')).toHaveCount(2);
   await m.getByRole('button', { name: 'Continuar' }).click();
+  await expect(m.getByText('Tela piscando.')).toBeVisible();
   await m.getByRole('button', { name: 'Abrir OS' }).click();
   await expect(m.getByRole('heading', { name: 'OS nº 1' })).toBeVisible();
   await m.getByRole('tab', { name: /Fotos/ }).click();

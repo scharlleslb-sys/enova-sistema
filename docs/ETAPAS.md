@@ -427,3 +427,6 @@ Igual à Etapa 1 (`pnpm dev`). A migration `0001_dados_empresa` é aplicada auto
 
 ### Ajuste 0.4.2 (2026-12-16)
 - Fotos podem ser incluídas em OS encerrada (entregue, recusada ou cancelada), no computador e no celular. Editar ou excluir fotos de OS encerrada continua bloqueado.
+
+### Ajuste 0.4.3 (2026-12-17)
+- Nova OS guarda um rascunho a cada passo (cliente, equipamento, defeito, avaliação, acessórios e fotos). Se o celular recarregar a página ao sair do app, a OS volta como estava, com aviso e botão "Começar do zero".
