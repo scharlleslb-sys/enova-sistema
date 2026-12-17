@@ -433,3 +433,6 @@ Igual à Etapa 1 (`pnpm dev`). A migration `0001_dados_empresa` é aplicada auto
 
 ### Ajuste 0.4.4 (2026-12-17)
 - Fechamento mais firme do ENOVA: desliga o acesso pelo celular (inclusive conexões abertas) antes de instalar a atualização, e sai sozinho em até 8 s se algo segurar o processo. Evita o instalador parado esperando o ENOVA fechar.
+
+### Ajuste 0.4.5 (2026-12-17)
+- Celular: o atalho da tela inicial volta para a última tela aberta (OS, cliente, equipamento) nas últimas 12 h, em vez de abrir sempre a lista de OS.

@@ -123,6 +123,9 @@ test('celular no Wi-Fi da loja: login, abrir OS com fotos, consultar e incluir f
   // Abrir a OS pela lista e mudar o status pelo celular
   await m.getByText('OS nº 1').click();
   await expect(m.getByRole('heading', { name: 'OS nº 1' })).toBeVisible();
+  // O atalho da tela inicial abre o começo do ENOVA: volta para a OS que estava aberta.
+  await m.goto(m.url().split('#')[0]);
+  await expect(m.getByRole('heading', { name: 'OS nº 1' })).toBeVisible();
   await m.getByRole('button', { name: 'Em avaliação' }).click();
   await m.getByRole('dialog', { name: 'Mudar status da OS nº 1' }).getByRole('button', { name: 'Confirmar' }).click();
   await expect(m.getByText('OS nº 1: Em avaliação.')).toBeVisible();

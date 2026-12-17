@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ActionIcon, AppShell, Burger, Group, NavLink, Stack, Text } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { IconAddressBook, IconClipboardList, IconDeviceLaptop, IconLogout, IconPlus } from '@tabler/icons-react';
@@ -15,6 +15,30 @@ import { CustomerDetailPage } from '../pages/customers/CustomerDetailPage';
 import { EquipmentPage } from '../pages/equipment/EquipmentPage';
 import { EquipmentDetailPage } from '../pages/equipment/EquipmentDetailPage';
 
+/**
+ * Última tela aberta no celular. O atalho da tela inicial sempre abre o começo do ENOVA;
+ * com isso ele volta para a tela em que o técnico estava (OS, cliente...).
+ */
+const LAST_SCREEN_KEY = 'enova-celular-ultima-tela';
+const LAST_SCREEN_MAX_AGE_MS = 12 * 60 * 60 * 1000;
+
+function rememberScreen(path: string) {
+  try {
+    localStorage.setItem(LAST_SCREEN_KEY, JSON.stringify({ path, at: Date.now() }));
+  } catch {
+    /* sem armazenamento */
+  }
+}
+function lastScreen(): string {
+  try {
+    const v = JSON.parse(localStorage.getItem(LAST_SCREEN_KEY) ?? 'null') as { path?: string; at?: number } | null;
+    if (v?.path?.startsWith('/') && v.path !== '/' && Date.now() - (v.at ?? 0) < LAST_SCREEN_MAX_AGE_MS) return v.path;
+  } catch {
+    /* ignora */
+  }
+  return '/os';
+}
+
 /** Tela do celular: menu recolhido e só o que se usa no balcão e na bancada. */
 export function MobileShell() {
   const { session, refresh, can } = useSession();
@@ -22,6 +46,10 @@ export function MobileShell() {
   const navigate = useNavigate();
   const location = useLocation();
   const [leaving, setLeaving] = useState(false);
+
+  useEffect(() => {
+    if (location.pathname !== '/') rememberScreen(location.pathname + location.search);
+  }, [location.pathname, location.search]);
 
   const items = [
     { to: '/os', label: 'Ordens de Serviço', icon: IconClipboardList, show: can('os.visualizar') },
@@ -84,7 +112,7 @@ export function MobileShell() {
       </AppShell.Navbar>
       <AppShell.Main>
         <Routes>
-          <Route path="/" element={<Navigate to="/os" replace />} />
+          <Route path="/" element={<Navigate to={lastScreen()} replace />} />
           {can('os.visualizar') && <Route path="/os" element={<OrdersPage />} />}
           {can('os.cadastrar') && <Route path="/os/nova" element={<NewOrderPage />} />}
           {can('os.visualizar') && <Route path="/os/:id" element={<OrderDetailPage />} />}
