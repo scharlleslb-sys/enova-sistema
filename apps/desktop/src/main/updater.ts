@@ -2,6 +2,7 @@ import { app } from 'electron';
 import electronUpdater from 'electron-updater';
 import type { UpdateStatusDTO } from '@enova/contracts';
 import { log } from './log';
+import { stopMobileServer } from './mobile-server';
 
 /*
  * Atualização automática. Os instaladores ficam no repositório público scharlleslb-sys/enova-atualizacoes
@@ -94,6 +95,7 @@ export async function downloadUpdate(): Promise<UpdateStatusDTO> {
 /** Fecha o ENOVA, instala a nova versão e abre de novo. */
 export function installUpdate() {
   if (status.state !== 'downloaded') return false;
-  setImmediate(() => autoUpdater.quitAndInstall(false, true));
+  // Desliga o acesso pelo celular antes, para o ENOVA fechar na hora e o instalador não ficar esperando.
+  void stopMobileServer().finally(() => autoUpdater.quitAndInstall(false, true));
   return true;
 }

@@ -430,3 +430,6 @@ Igual à Etapa 1 (`pnpm dev`). A migration `0001_dados_empresa` é aplicada auto
 
 ### Ajuste 0.4.3 (2026-12-17)
 - Nova OS guarda um rascunho a cada passo (cliente, equipamento, defeito, avaliação, acessórios e fotos). Se o celular recarregar a página ao sair do app, a OS volta como estava, com aviso e botão "Começar do zero".
+
+### Ajuste 0.4.4 (2026-12-17)
+- Fechamento mais firme do ENOVA: desliga o acesso pelo celular (inclusive conexões abertas) antes de instalar a atualização, e sai sozinho em até 8 s se algo segurar o processo. Evita o instalador parado esperando o ENOVA fechar.

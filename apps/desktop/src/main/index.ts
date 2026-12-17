@@ -104,6 +104,8 @@ async function main(): Promise<void> {
   app.on('window-all-closed', () => app.quit());
   app.on('before-quit', () => {
     void stopMobileServer();
+    // Garantia: se algo segurar o processo, sai mesmo assim (o instalador espera o ENOVA fechar).
+    setTimeout(() => app.exit(0), 8000).unref();
     try {
       runtime?.close();
     } catch {

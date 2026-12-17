@@ -127,7 +127,11 @@ export async function applyMobileSettings(rt: Runtime): Promise<void> {
 async function stop(): Promise<void> {
   const s = server;
   server = null;
-  if (s) await new Promise<void>((r) => s.close(() => r()));
+  if (!s) return;
+  // Fecha também as conexões abertas pelo celular; senão o ENOVA demora a sair (e o instalador fica esperando).
+  const closed = new Promise<void>((r) => s.close(() => r()));
+  s.closeAllConnections();
+  await Promise.race([closed, new Promise<void>((r) => setTimeout(r, 2000))]);
 }
 
 export async function startMobileServer(rtGetter: () => Runtime): Promise<void> {
